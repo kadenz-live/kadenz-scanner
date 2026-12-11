@@ -40,6 +40,11 @@ if [ -f "$PATCH_DIR/ios/Info.plist.patch.plist" ]; then
   echo "✓ Replaced ios/Runner/Info.plist with camera-enabled version"
 fi
 
+if [ -f "$PATCH_DIR/android/AndroidManifest.debug.xml" ]; then
+  cp "$PATCH_DIR/android/AndroidManifest.debug.xml" android/app/src/debug/AndroidManifest.xml
+  echo "✓ Allowed cleartext HTTP in Android debug builds only"
+fi
+
 if [ -f "$PATCH_DIR/android/AndroidManifest.xml" ]; then
   cp "$PATCH_DIR/android/AndroidManifest.xml" android/app/src/main/AndroidManifest.xml
   echo "✓ Replaced android/app/src/main/AndroidManifest.xml with camera-enabled version"
