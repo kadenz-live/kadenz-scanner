@@ -21,6 +21,9 @@ enum ManifestRejection {
   /// Signed by a key this build does not hold, on a device that has already
   /// verified one.
   signatureUnknownKey,
+
+  /// A usable manifest, but for a different event than the one being scanned.
+  wrongEvent,
 }
 
 /// Compile-time policy for the transition (ADR-0055 §C).

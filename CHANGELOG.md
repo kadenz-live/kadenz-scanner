@@ -6,6 +6,22 @@ project aims to follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- A ticket admitted offline is refused on the same device after reconcile and
+  an app relaunch. The stored manifest still listed it as active, and the only
+  dedupe record was the queue that reconcile emptied.
+- Scans taken while a reconcile request is in flight are no longer deleted with
+  the batch that was sent.
+- Queued scans stay visible, and can be reconciled, when the stored manifest is
+  refused.
+
+### Security
+
+- A manifest is only accepted for the event it names.
+- Offline validation admits only tickets with status `active`; any other status
+  is refused.
+
 ### Changed
 
 - The scanned QR token is now documented and test-locked as **opaque** to this

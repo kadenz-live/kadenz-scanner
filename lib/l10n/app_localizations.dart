@@ -506,6 +506,12 @@ abstract class AppLocalizations {
   /// **'Unlesbares Manifest'**
   String get manifestRejectionMalformed;
 
+  /// No description provided for @manifestRejectionWrongEvent.
+  ///
+  /// In de, this message translates to:
+  /// **'Manifest gehört zu einem anderen Event'**
+  String get manifestRejectionWrongEvent;
+
   /// No description provided for @offlineManifestUnverified.
   ///
   /// In de, this message translates to:
