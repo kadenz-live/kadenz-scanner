@@ -36,24 +36,17 @@ Out of scope:
 
 ## How the scanner protects tickets
 
-The design goal is that **the client can recognise valid tickets but cannot
-forge or mint them**, online or offline.
-
-- **No signing secret on the device.** Offline validation is digest-matching:
-  the server publishes SHA-256 digests of the tokens it has already HMAC-signed;
-  the scanner hashes a scanned token and looks it up. The HMAC secret stays
-  server-side. A stolen or reverse-engineered device leaks no signing key.
-- **Auth tokens live in the platform keychain** via `flutter_secure_storage`,
-  not in shared preferences or plaintext.
-- **HTTPS is enforced for production hosts.** Plain `http://` is only permitted
-  to localhost / `*.local` / RFC1918 for local development (ATS exception in
-  `_native_overrides/ios/Info.plist.patch.plist`); it does not widen for public
-  hosts. The login screen warns loudly on a non-HTTPS or unhealthy endpoint.
-- **Device attestation (App Attest).** A scanner client attests to the backend
-  before it is trusted (`lib/services/attestation_service.dart`).
-- **Hardened release builds.** CI builds ship with `--obfuscate` and
-  `--split-debug-info`, so a reversed binary reveals opaque symbols rather than
-  method names.
+- **No signing secret on the device.** Offline validation matches SHA-256
+  digests of tokens the server has already signed.
+- **Manifest signatures** are verified with Ed25519 public keys. No production
+  key is pinned yet (#76), so release builds do not verify them today.
+- **Auth tokens** are stored with `flutter_secure_storage`.
+- **Transport.** The default endpoint is HTTPS. iOS permits plain HTTP only for
+  local networking, Android only in debug builds. The login screen warns about a
+  non-HTTPS or unhealthy endpoint.
+- **No device attestation yet.** The client code for it is not wired in (#77).
+- Release builds use `--obfuscate` and `--split-debug-info`. This is hardening,
+  not a security boundary.
 
 ## Supported versions
 

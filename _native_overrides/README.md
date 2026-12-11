@@ -12,7 +12,7 @@ two files that we need to override with project-specific values:
   QR scanner to use the camera, and `NSAllowsLocalNetworking` so the app can talk
   to your dev API over HTTP.
 - **`android/app/src/main/AndroidManifest.xml`** — needs `<uses-permission android:name="android.permission.CAMERA"/>`
-  and `android:usesCleartextTraffic="true"` for HTTP dev API access.
+  and the internet permission. `AndroidManifest.debug.xml` permits cleartext HTTP in debug builds only.
 
 `setup.sh` automatically copies the patched versions over the generated ones.
 
