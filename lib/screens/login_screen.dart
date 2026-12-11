@@ -15,8 +15,8 @@ class LoginScreen extends StatefulWidget {
   const LoginScreen({
     super.key,
     required this.authService,
-    LoginNextScreenBuilder nextScreenBuilder = _defaultLoginNext,
-  }) : _nextScreenBuilder = nextScreenBuilder;
+    this._nextScreenBuilder = _defaultLoginNext,
+  });
   final AuthService authService;
   final LoginNextScreenBuilder _nextScreenBuilder;
 

@@ -104,7 +104,7 @@ class _EventPickerScreenState extends State<EventPickerScreen> {
               if (i == 0) return _eventCard(context, null);
               return _eventCard(context, events[i - 1]);
             },
-            separatorBuilder: (_, __) => const SizedBox(height: 10),
+            separatorBuilder: (_, _) => const SizedBox(height: 10),
             itemCount: events.length + 1,
           );
         },

@@ -98,7 +98,7 @@ class AttestationService {
         'platform': platform,
         'nonce': nonce,
         'attestation_token': attestationToken,
-        if (keyId != null) 'key_id': keyId,
+        'key_id': ?keyId,
       }),
     );
     _ensureOk(res);

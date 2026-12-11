@@ -28,7 +28,7 @@ class ApiService {
       headers: await _headers(),
       body: jsonEncode({
         'payload': payload,
-        if (eventId != null) 'event_id': eventId,
+        'event_id': ?eventId,
       }),
     );
     return parseValidation(res);

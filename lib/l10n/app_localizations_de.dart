@@ -275,7 +275,10 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String reconcileConflictDevices(
-      String deviceA, String timeA, String deviceB) {
+    String deviceA,
+    String timeA,
+    String deviceB,
+  ) {
     return 'Gerät $deviceA $timeA / Gerät $deviceB';
   }
 

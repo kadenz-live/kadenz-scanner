@@ -20,11 +20,10 @@ class SplashScreen extends StatefulWidget {
   const SplashScreen({
     super.key,
     required this.authService,
-    SplashRouteBuilder loggedInBuilder = _defaultLoggedIn,
-    SplashRouteBuilder loggedOutBuilder = _defaultLoggedOut,
+    this._loggedInBuilder = _defaultLoggedIn,
+    this._loggedOutBuilder = _defaultLoggedOut,
     this.minDisplay = const Duration(milliseconds: 700),
-  })  : _loggedInBuilder = loggedInBuilder,
-        _loggedOutBuilder = loggedOutBuilder;
+  });
 
   final AuthService authService;
   final SplashRouteBuilder _loggedInBuilder;

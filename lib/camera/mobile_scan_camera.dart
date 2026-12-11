@@ -69,7 +69,7 @@ class MobileScanCamera implements ScanCamera {
       // Faults are rendered by the screen from [status], so there is exactly
       // one place deciding what the operator sees. Keep the preview slot black
       // rather than letting the plugin stack its own error icon underneath.
-      errorBuilder: (_, __) => const ColoredBox(color: Color(0xFF000000)),
+      errorBuilder: (_, _) => const ColoredBox(color: Color(0xFF000000)),
     );
   }
 
