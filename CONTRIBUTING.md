@@ -13,7 +13,7 @@ keep them focused and discuss anything non-trivial in an issue first.
 
 ## Development setup
 
-You need the Flutter SDK (`>=3.24.0`, Dart `>=3.5.0`). Then:
+You need Flutter 3.50.3 (Dart 3.14), the version CI uses. Then:
 
 ```bash
 ./setup.sh          # materialises ios/ + android/ and runs flutter pub get
@@ -22,7 +22,7 @@ flutter run         # against production; see README for local API overrides
 
 ## Before you open a PR
 
-The CI runs exactly these — please make sure they pass locally:
+CI runs these, plus an OSV scan and a debug build for Android and iOS:
 
 ```bash
 flutter analyze --fatal-warnings --fatal-infos
