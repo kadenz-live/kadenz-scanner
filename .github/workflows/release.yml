@@ -60,13 +60,19 @@ permissions:
 env:
   FLUTTER_VERSION: 3.50.3
   ORG_ID: live.kadenz
+  # Public keys only (kid:base64[,...]), from a repository variable. Empty means
+  # the build verifies against the keys pinned in the source.
+  MANIFEST_SIGNING_KEYS: ${{ vars.KADENZ_MANIFEST_SIGNING_KEYS }}
 
 jobs:
   ios-testflight:
     name: iOS — build + upload to TestFlight
     runs-on: macos-26
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
 
       - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2  # v2.23.0
         with:
@@ -136,11 +142,11 @@ jobs:
 
       - name: Determine build number
         id: buildno
+        env:
+          INPUT_BUILD_NUMBER: ${{ github.event.inputs.build_number }}
         run: |
-          BN="${{ github.event.inputs.build_number }}"
-          if [ -z "$BN" ]; then
-            BN="${{ github.run_number }}"
-          fi
+          BN="${INPUT_BUILD_NUMBER:-$GITHUB_RUN_NUMBER}"
+          [[ "$BN" =~ ^[0-9]+$ ]] || { echo "::error::build_number must be numeric" >&2; exit 1; }
           echo "build_number=$BN" >> "$GITHUB_OUTPUT"
           echo "Using iOS build number: $BN"
 
@@ -175,6 +181,7 @@ jobs:
             --tree-shake-icons \
             --build-number "$BUILD_NUMBER" \
             --dart-define=KADENZ_API=https://kadenz.live \
+            --dart-define="KADENZ_MANIFEST_SIGNING_KEYS=${MANIFEST_SIGNING_KEYS}" \
             --export-options-plist ios/ExportOptions.plist
 
           IPA_PATH="$(find build/ios/ipa -name '*.ipa' | head -n1)"
@@ -206,8 +213,11 @@ jobs:
   android:
     name: Android — build app bundle (artifact)
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
 
       - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2  # v2.23.0
         with:
@@ -235,7 +245,8 @@ jobs:
             --split-debug-info=build/symbols/android \
             --tree-shake-icons \
             --build-number "${{ github.run_number }}" \
-            --dart-define=KADENZ_API=https://kadenz.live
+            --dart-define=KADENZ_API=https://kadenz.live \
+            --dart-define="KADENZ_MANIFEST_SIGNING_KEYS=${MANIFEST_SIGNING_KEYS}"
 
       - name: Upload .aab as workflow artifact
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2

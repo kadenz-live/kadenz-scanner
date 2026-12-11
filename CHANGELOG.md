@@ -6,6 +6,14 @@ project aims to follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Security
+
+- Android release builds no longer permit cleartext HTTP; only debug builds do.
+- CI: checksum-verified gitleaks 8.30.1 and osv-scanner 2.7.1, checkouts without
+  persisted credentials, job timeouts.
+- Release builds accept manifest public keys from the
+  `KADENZ_MANIFEST_SIGNING_KEYS` repository variable.
+
 ### Build
 
 - Flutter 3.50.3. CI now compiles the Android and iOS apps.
