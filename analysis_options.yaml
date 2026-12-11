@@ -14,6 +14,9 @@ analyzer:
     # Treat unused imports/code as errors locally too (CI already fails on them).
     unused_import: error
     dead_code: error
+    # Flutter 3.50 deprecates package:flutter/material.dart in favour of
+    # material_ui. Remove once the app and its plugins have migrated.
+    deprecated_member_use: ignore
 
 linter:
   rules:
