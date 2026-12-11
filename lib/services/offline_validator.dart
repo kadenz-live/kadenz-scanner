@@ -83,12 +83,14 @@ class OfflineValidator {
     if (entry == null) {
       return _reject('not_found', 'Ticket nicht im Manifest (offline)');
     }
-    if (entry.status == 'void') {
-      return _reject('void', 'Ticket ungültig (storniert/erstattet)');
-    }
     if (entry.status == 'used') {
       // Used at sync time — already admitted online before going offline.
       return _reject('already_used', 'Bereits eingecheckt (vor Offline-Sync)');
+    }
+    // Allow-list: only `active` admits. `void`, and any status a newer server
+    // may introduce, is refused.
+    if (entry.status != 'active') {
+      return _reject('void', 'Ticket ungültig (storniert/erstattet)');
     }
     if (_alreadyScanned.contains(entry.id)) {
       return _reject('already_used', 'Bereits offline gescannt');

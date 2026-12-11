@@ -48,6 +48,17 @@ class OfflineStore {
 
   String _manifestKey(String eventId) => 'offline_manifest_$eventId';
   String _queueKey(String eventId) => 'offline_queue_$eventId';
+  String _admittedKey(String eventId) => 'offline_admitted_$eventId';
+
+  /// Tail of the queue-mutation chain. Every mutation is a read-modify-write
+  /// across awaits, so they run one at a time.
+  Future<void> _tail = Future<void>.value();
+
+  Future<T> _serialised<T>(Future<T> Function() action) {
+    final result = _tail.then((_) => action());
+    _tail = result.then<void>((_) {}, onError: (_) {});
+    return result;
+  }
 
   /// Set once this device has ever verified a signed manifest (kadenz#1823).
   ///
@@ -111,19 +122,42 @@ class OfflineStore {
         .toList();
   }
 
-  Future<void> enqueue(String eventId, QueuedScan scan) async {
-    final queue = await loadQueue(eventId);
-    queue.add(scan);
-    await _saveQueue(eventId, queue);
-  }
+  Future<void> enqueue(String eventId, QueuedScan scan) => _serialised(() async {
+        // Ledger first: a crash in between refuses a second entry rather than
+        // forgetting that the first one happened.
+        final admitted = await admittedTicketIds(eventId)..add(scan.ticketId);
+        await _kv.write(_admittedKey(eventId), jsonEncode(admitted.toList()));
+        final queue = await loadQueue(eventId)..add(scan);
+        await _saveQueue(eventId, queue);
+      });
 
-  Future<void> clearQueue(String eventId) => _kv.delete(_queueKey(eventId));
+  /// Drops [sent] from the queue and returns how many scans remain.
+  Future<int> removeFromQueue(String eventId, List<QueuedScan> sent) => _serialised(() async {
+        String keyOf(QueuedScan s) => jsonEncode(s.toJson());
+        final sentKeys = sent.map(keyOf).toSet();
+        final remaining = (await loadQueue(eventId))
+            .where((s) => !sentKeys.contains(keyOf(s)))
+            .toList();
+        if (remaining.isEmpty) {
+          await _kv.delete(_queueKey(eventId));
+        } else {
+          await _saveQueue(eventId, remaining);
+        }
+        return remaining.length;
+      });
 
   Future<void> _saveQueue(String eventId, List<QueuedScan> queue) =>
       _kv.write(_queueKey(eventId), jsonEncode(queue.map((s) => s.toJson()).toList()));
 
-  /// Ticket ids already queued offline — seeds the validator's dedupe set so
-  /// a relaunch mid-window keeps rejecting same-device double scans.
-  Future<Set<String>> queuedTicketIds(String eventId) async =>
-      (await loadQueue(eventId)).map((s) => s.ticketId).toSet();
+  /// Ticket ids this device has admitted offline for the event. Seeds the
+  /// validator's dedupe set and, unlike the queue, survives reconcile: the
+  /// stored manifest still lists those tickets as active.
+  Future<Set<String>> admittedTicketIds(String eventId) async {
+    final raw = await _kv.read(_admittedKey(eventId));
+    return {
+      if (raw != null) ...(jsonDecode(raw) as List).cast<String>(),
+      // Queued by a build that predates the ledger.
+      ...(await loadQueue(eventId)).map((s) => s.ticketId),
+    };
+  }
 }

@@ -25,6 +25,9 @@ class FakeApi extends ApiService {
       const ReconcileResult(acceptedCount: 0, conflicts: []);
   bool shouldThrowOnReconcile = false;
 
+  /// Runs while the reconcile request is "in flight".
+  Future<void> Function()? duringReconcile;
+
   @override
   Future<String> manifestDocument(String eventId) async => manifestDocumentData;
 
@@ -32,6 +35,7 @@ class FakeApi extends ApiService {
   Future<ReconcileResult> reconcile(String eventId, List<QueuedScan> scans) async {
     if (shouldThrowOnReconcile) throw Exception('simulated network failure');
     reconciledWith = scans;
+    await duringReconcile?.call();
     return reconcileResponse;
   }
 }
@@ -72,6 +76,61 @@ void main() {
       api = FakeApi(sampleManifest());
       store = OfflineStore(InMemoryKeyValueStore());
       controller = buildController(api, store);
+    });
+
+    test('a reconciled ticket is still refused after a relaunch', () async {
+      await controller.prepareOffline();
+      await controller.validateOffline('A.sig');
+      await controller.reconcile();
+
+      final relaunched = buildController(api, store);
+      await relaunched.restore();
+
+      expect((await relaunched.validateOffline('A.sig')).status, 'already_used');
+    });
+
+    test('a scan taken while reconcile is in flight stays queued', () async {
+      await controller.prepareOffline();
+      await controller.validateOffline('A.sig');
+      api.duringReconcile = () async => controller.validateOffline('B.sig');
+
+      await controller.reconcile();
+
+      expect(controller.queuedCount, 1);
+      expect((await store.loadQueue('evt-1')).single.ticketId, 't2');
+    });
+
+    test('a manifest for another event is refused on sync and on restore', () async {
+      final foreign = ManifestFixtures.unsigned(ManifestFixtures.document(eventId: 'evt-2'));
+      api.manifestDocumentData = foreign;
+      await expectLater(controller.prepareOffline(), throwsA(isA<ManifestRejectedException>()));
+      expect(await store.loadRawManifest('evt-1'), isNull);
+
+      await store.saveRawManifest('evt-1', foreign);
+      await controller.restore();
+      expect(controller.isReady, false);
+      expect(controller.lastRejection, ManifestRejection.wrongEvent);
+    });
+
+    test('queued scans stay visible when the stored manifest is refused', () async {
+      await controller.prepareOffline();
+      await controller.validateOffline('A.sig');
+      await store.saveRawManifest('evt-1', 'not json');
+
+      final relaunched = buildController(api, store);
+      await relaunched.restore();
+
+      expect(relaunched.isReady, false);
+      expect(relaunched.queuedCount, 1);
+    });
+
+    test('an unknown ticket status admits nobody', () async {
+      api.manifestDocumentData = ManifestFixtures.unsigned(ManifestFixtures.document(tickets: [
+        {'id': 't1', 'digest': ManifestFixtures.digestOf('A.sig'), 'status': 'suspended'},
+      ]));
+      await controller.prepareOffline();
+
+      expect((await controller.validateOffline('A.sig')).ok, false);
     });
 
     test('prepareOffline loads and persists the manifest', () async {

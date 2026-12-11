@@ -142,6 +142,7 @@
   "manifestRejectionSignatureMissing": "Keine Signatur – Server signiert nicht",
   "manifestRejectionSignatureUnknownKey": "Unbekannter Signaturschlüssel – App-Update nötig",
   "manifestRejectionMalformed": "Unlesbares Manifest",
+  "manifestRejectionWrongEvent": "Manifest gehört zu einem anderen Event",
   "offlineManifestUnverified": "Manifest unsigniert – noch nicht kryptografisch geprüft",
   "offlineSnackReconcileFailed": "Abgleich fehlgeschlagen: {error}",
   "@offlineSnackReconcileFailed": {

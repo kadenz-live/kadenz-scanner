@@ -339,13 +339,26 @@ void main() {
 
       final queue = await store.loadQueue('evt-1');
       expect(queue.map((s) => s.ticketId), ['t1', 't2']);
-      expect(await store.queuedTicketIds('evt-1'), {'t1', 't2'});
+      expect(await store.admittedTicketIds('evt-1'), {'t1', 't2'});
     });
 
-    test('clears the queue after a successful reconcile', () async {
-      await store.enqueue('evt-1', QueuedScan(ticketId: 't1', scannedAt: DateTime.utc(2030), deviceId: 'd1'));
-      await store.clearQueue('evt-1');
-      expect(await store.loadQueue('evt-1'), isEmpty);
+    test('removes only the sent scans and keeps the admission ledger', () async {
+      final first = QueuedScan(ticketId: 't1', scannedAt: DateTime.utc(2030), deviceId: 'd1');
+      await store.enqueue('evt-1', first);
+      await store.enqueue('evt-1', QueuedScan(ticketId: 't2', scannedAt: DateTime.utc(2030), deviceId: 'd1'));
+
+      expect(await store.removeFromQueue('evt-1', [first]), 1);
+      expect((await store.loadQueue('evt-1')).map((s) => s.ticketId), ['t2']);
+      expect(await store.admittedTicketIds('evt-1'), {'t1', 't2'});
+    });
+
+    test('concurrent enqueues do not overwrite each other', () async {
+      await Future.wait([
+        for (final id in ['t1', 't2', 't3'])
+          store.enqueue('evt-1', QueuedScan(ticketId: id, scannedAt: DateTime.utc(2030), deviceId: 'd1')),
+      ]);
+      expect((await store.loadQueue('evt-1')).length, 3);
+      expect(await store.admittedTicketIds('evt-1'), {'t1', 't2', 't3'});
     });
 
     test('queues are isolated per event', () async {

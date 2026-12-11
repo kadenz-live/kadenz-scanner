@@ -68,16 +68,16 @@ class OfflineController extends ChangeNotifier {
   /// one does. A manifest that was edited in local storage after it was synced
   /// is refused here, which is the point: storage is not a trust boundary.
   Future<void> restore() async {
+    // Loaded first: queued scans must stay visible and reconcilable even when
+    // the stored manifest is missing or refused.
+    _queued = (await _store.loadQueue(eventId)).length;
     final raw = await _store.loadRawManifest(eventId);
     if (raw == null) {
       notifyListeners();
       return;
     }
 
-    final verification = await _verifier.verify(
-      raw,
-      hasSeenSignedManifest: await _store.hasSeenSignedManifest(),
-    );
+    final verification = await _verify(raw);
     if (!verification.accepted) {
       // Refuse to load it. With no validator, offline validation returns
       // `no_manifest` and admits nobody — the safe direction.
@@ -90,10 +90,22 @@ class OfflineController extends ChangeNotifier {
 
     _lastRejection = null;
     _manifest = verification.manifest;
-    final scanned = await _store.queuedTicketIds(eventId);
-    _validator = OfflineValidator(_manifest!, alreadyScanned: scanned);
-    _queued = (await _store.loadQueue(eventId)).length;
+    final admitted = await _store.admittedTicketIds(eventId);
+    _validator = OfflineValidator(_manifest!, alreadyScanned: admitted);
     notifyListeners();
+  }
+
+  /// Signature policy plus the event binding: a signature proves the server
+  /// produced the document, not that it belongs to this door.
+  Future<ManifestVerification> _verify(String raw) async {
+    final verification = await _verifier.verify(
+      raw,
+      hasSeenSignedManifest: await _store.hasSeenSignedManifest(),
+    );
+    if (verification.accepted && verification.manifest!.eventId != eventId) {
+      return const ManifestVerification.rejected(ManifestRejection.wrongEvent);
+    }
+    return verification;
   }
 
   /// "Offline-Modus vorbereiten" — pull, verify and persist the manifest.
@@ -112,10 +124,7 @@ class OfflineController extends ChangeNotifier {
     _setBusy(true);
     try {
       final raw = await api.manifestDocument(eventId);
-      final verification = await _verifier.verify(
-        raw,
-        hasSeenSignedManifest: await _store.hasSeenSignedManifest(),
-      );
+      final verification = await _verify(raw);
 
       if (!verification.accepted) {
         _lastRejection = verification.rejection;
@@ -131,8 +140,8 @@ class OfflineController extends ChangeNotifier {
       await _store.saveRawManifest(eventId, raw);
       _lastRejection = null;
       _manifest = verification.manifest;
-      final scanned = await _store.queuedTicketIds(eventId);
-      _validator = OfflineValidator(_manifest!, alreadyScanned: scanned);
+      final admitted = await _store.admittedTicketIds(eventId);
+      _validator = OfflineValidator(_manifest!, alreadyScanned: admitted);
       _queued = (await _store.loadQueue(eventId)).length;
     } finally {
       _setBusy(false);
@@ -172,15 +181,15 @@ class OfflineController extends ChangeNotifier {
     return outcome.result;
   }
 
-  /// Push the queue to the server. On success the local queue is cleared and
-  /// the conflict list is returned for review.
+  /// Push the queue to the server. On success the scans that were sent leave
+  /// the queue and the conflict list is returned for review. Scans taken while
+  /// the request was in flight stay queued for the next run.
   Future<ReconcileResult> reconcile() async {
     _setBusy(true);
     try {
       final queue = await _store.loadQueue(eventId);
       final result = await api.reconcile(eventId, queue);
-      await _store.clearQueue(eventId);
-      _queued = 0;
+      _queued = await _store.removeFromQueue(eventId, queue);
       _offline = false;
       return result;
     } finally {

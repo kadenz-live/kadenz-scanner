@@ -248,6 +248,10 @@ class AppLocalizationsDe extends AppLocalizations {
   String get manifestRejectionMalformed => 'Unlesbares Manifest';
 
   @override
+  String get manifestRejectionWrongEvent =>
+      'Manifest gehört zu einem anderen Event';
+
+  @override
   String get offlineManifestUnverified =>
       'Manifest unsigniert – noch nicht kryptografisch geprüft';
 

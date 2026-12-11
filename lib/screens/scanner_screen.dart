@@ -243,6 +243,7 @@ class _ScannerScreenState extends State<ScannerScreen> with WidgetsBindingObserv
         ManifestRejection.signatureMissing => l.manifestRejectionSignatureMissing,
         ManifestRejection.signatureUnknownKey => l.manifestRejectionSignatureUnknownKey,
         ManifestRejection.malformed => l.manifestRejectionMalformed,
+        ManifestRejection.wrongEvent => l.manifestRejectionWrongEvent,
       };
 
   Future<void> _reconcile() async {

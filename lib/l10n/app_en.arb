@@ -96,6 +96,7 @@
   "manifestRejectionSignatureMissing": "No signature — the server does not sign",
   "manifestRejectionSignatureUnknownKey": "Unknown signing key — app update required",
   "manifestRejectionMalformed": "Unreadable manifest",
+  "manifestRejectionWrongEvent": "Manifest belongs to a different event",
   "offlineManifestUnverified": "Manifest unsigned — not cryptographically verified yet",
   "offlineSnackReconcileFailed": "Reconcile failed: {error}",
 
