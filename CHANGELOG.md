@@ -6,6 +6,11 @@ project aims to follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Build
+
+- Flutter 3.50.3. CI now compiles the Android and iOS apps.
+- Android compiles against API 37, which `permission_handler` requires.
+
 ### Fixed
 
 - A ticket admitted offline is refused on the same device after reconcile and

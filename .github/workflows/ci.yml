@@ -35,9 +35,7 @@ jobs:
             --platforms ios,android \
             --no-overwrite \
             .
-      - run: flutter pub get
-      - name: TEMP print lockfile diff
-        run: git diff pubspec.lock
+      - run: flutter pub get --enforce-lockfile
       - name: OSV-Scanner — check pubspec.lock for known CVEs
         # Run osv-scanner as a release-pinned, SHA256-verified host binary
         # (not the Docker action) so it works on any runner. Exits non-zero

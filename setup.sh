@@ -24,6 +24,11 @@ flutter create \
   --no-overwrite \
   .
 
+# permission_handler_android needs a newer compileSdk than Flutter's default.
+sed -i.bak 's/compileSdk = flutter.compileSdkVersion/compileSdk = 37/' android/app/build.gradle.kts
+rm android/app/build.gradle.kts.bak
+grep -q 'compileSdk = 37' android/app/build.gradle.kts
+
 # 2. Pull dependencies.
 flutter pub get
 
