@@ -58,13 +58,13 @@ permissions:
   contents: read
 
 env:
-  FLUTTER_VERSION: 3.44.x
+  FLUTTER_VERSION: 3.50.3
   ORG_ID: live.kadenz
 
 jobs:
   ios-testflight:
     name: iOS — build + upload to TestFlight
-    runs-on: macos-14
+    runs-on: macos-26
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
 

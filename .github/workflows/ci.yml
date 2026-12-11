@@ -24,7 +24,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
       - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2  # v2.23.0
         with:
-          flutter-version: 3.44.x
+          flutter-version: 3.50.3
           channel: stable
           cache: true
       - name: Materialise native projects
@@ -36,6 +36,8 @@ jobs:
             --no-overwrite \
             .
       - run: flutter pub get
+      - name: TEMP print lockfile diff
+        run: git diff pubspec.lock
       - name: OSV-Scanner — check pubspec.lock for known CVEs
         # Run osv-scanner as a release-pinned, SHA256-verified host binary
         # (not the Docker action) so it works on any runner. Exits non-zero
@@ -50,3 +52,36 @@ jobs:
       - run: flutter analyze --fatal-warnings --fatal-infos
       - name: Run tests with coverage
         run: flutter test --coverage --reporter expanded
+
+  # Native compile check: analyze + test never build the platform plugins.
+  build-android:
+    name: Android debug build
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2  # v2.23.0
+        with:
+          flutter-version: 3.50.3
+          channel: stable
+          cache: true
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880  # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "17"
+      - run: ./setup.sh
+      - run: flutter build apk --debug
+
+  build-ios:
+    name: iOS build (no codesign)
+    runs-on: macos-26
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2  # v2.23.0
+        with:
+          flutter-version: 3.50.3
+          channel: stable
+          cache: true
+      - run: ./setup.sh
+      - run: flutter build ios --debug --no-codesign
