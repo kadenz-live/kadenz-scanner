@@ -53,7 +53,7 @@ void main() {
     expect(asset.assetName, 'assets/brand/wordmark.png');
   });
 
-  testWidgets('uses brand purple as scaffold background', (tester) async {
+  testWidgets('uses the logo ground as scaffold background', (tester) async {
     await tester.pumpWidget(_harness(_UnauthFake(), minDisplay: const Duration(seconds: 30)));
     await tester.pump();
 
@@ -61,7 +61,8 @@ void main() {
       of: find.byType(SplashScreen),
       matching: find.byType(Scaffold),
     ));
-    expect(scaffold.backgroundColor, KadenzBrand.primary);
+    expect(scaffold.backgroundColor, KadenzBrand.logoGround);
+    expect(KadenzBrand.logoGround.toARGB32(), 0xFF1C1C1C);
   });
 
   testWidgets('exposes a screen-reader label for the brand mark', (tester) async {

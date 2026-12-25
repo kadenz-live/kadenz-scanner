@@ -6,6 +6,12 @@ project aims to follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+
+- App icon, splash screens and word mark show the current Kadenz logo: the
+  repeat sign of music, off-white and bronze on near-black. The splash
+  background is near-black.
+
 ### Security
 
 - Android release builds no longer permit cleartext HTTP; only debug builds do.

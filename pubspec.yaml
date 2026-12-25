@@ -47,17 +47,20 @@ flutter_launcher_icons:
   remove_alpha_ios: true
   android: "launcher_icon"
   min_sdk_android: 21
-  adaptive_icon_background: "#7C3AED"
-  adaptive_icon_foreground: "assets/brand/icon_1024.png"
+  adaptive_icon_background: "#1C1C1C"
+  # The mark alone, already inside the adaptive safe zone, hence no inset.
+  adaptive_icon_foreground: "assets/brand/icon_foreground_1024.png"
+  adaptive_icon_foreground_inset: 0
 
 # Native splash — iOS LaunchImage + Android 12+ Window splash.
 # Background matches the in-app SplashScreen so transition is seamless.
 # Re-run after editing: `dart run flutter_native_splash:create`.
 flutter_native_splash:
-  color: "#7C3AED"
+  color: "#1C1C1C"
   image: "assets/brand/splash_logo.png"
   android_12:
+    color: "#1C1C1C"
     image: "assets/brand/splash_logo.png"
-    icon_background_color: "#7C3AED"
+    icon_background_color: "#1C1C1C"
   ios_content_mode: center
   fullscreen: false

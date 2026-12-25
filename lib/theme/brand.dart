@@ -11,7 +11,10 @@ class KadenzBrand {
   /// dark theme used across Kadenz product surfaces).
   static const Color primary = Color(0xFF7C3AED);
 
-  /// Cyan accent (mirrors the icon mark dot).
+  /// Ground of the logo; the splash screens stand on it.
+  static const Color logoGround = Color(0xFF1C1C1C);
+
+  /// Cyan accent.
   static const Color accent = Color(0xFF22D3EE);
 
   /// Deep canvas background for dark scaffolds.
