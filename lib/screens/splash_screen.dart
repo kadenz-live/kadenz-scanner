@@ -11,8 +11,8 @@ typedef SplashRouteBuilder = Widget Function(AuthService auth);
 Widget _defaultLoggedIn(AuthService a) => EventPickerScreen(authService: a);
 Widget _defaultLoggedOut(AuthService a) => LoginScreen(authService: a);
 
-/// First screen on app launch. Renders the Kadenz wordmark on the brand
-/// canvas for at least [minDisplay] (so the native splash-to-Flutter
+/// First screen on app launch. Renders the Kadenz wordmark on the logo's
+/// ground for at least [minDisplay] (so the native splash-to-Flutter
 /// transition reads as one coherent moment) while it resolves the stored
 /// session, then pushes either the event picker or the login screen via
 /// [loggedInBuilder] / [loggedOutBuilder] — these are injectable for tests.
@@ -86,7 +86,7 @@ class _SplashScreenState extends State<SplashScreen>
   Widget build(BuildContext context) {
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
     return Scaffold(
-      backgroundColor: KadenzBrand.primary,
+      backgroundColor: KadenzBrand.logoGround,
       body: Semantics(
         label: 'Kadenz Einlasskontrolle',
         child: Center(
