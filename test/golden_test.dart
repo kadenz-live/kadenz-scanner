@@ -34,8 +34,15 @@ void main() {
     Future<void> Function(Door door)? then,
     bool signedIn = true,
     double scale = 1,
+    bool sideways = false,
   }) async {
     useDesignPhone(tester);
+    if (sideways) {
+      const notch = FakeViewPadding(left: 47, right: 47, bottom: 21);
+      tester.view.physicalSize = const Size(844, 390);
+      tester.view.padding = notch;
+      tester.view.viewPadding = notch;
+    }
     final door = Door.make(tester, signedIn: signedIn);
     await tester.pumpWidget(inApp(screen(door), textScale: scale));
     await settle(tester);
@@ -131,6 +138,20 @@ void main() {
       );
     });
   }
+
+  testWidgets('yes, held sideways', skip: skipGoldens, (tester) async {
+    await picture(
+      tester,
+      'scan_yes_landscape',
+      (d) => ScannerScreen(services: d.services, event: d.event),
+      sideways: true,
+      then: (d) async {
+        d.camera.emit('fake:ok');
+        await settle(tester, 2);
+        await tester.pump(const Duration(milliseconds: 400));
+      },
+    );
+  });
 
   testWidgets('no door', skip: skipGoldens, (tester) async {
     await picture(

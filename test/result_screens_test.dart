@@ -101,7 +101,7 @@ void main() {
     expect(
       node.label,
       'SCHON DRIN. Seit 20:41 Uhr. Mirko Tarnow, Ticket 1. '
-      '„Mit dem Ticket ist schon jemand drin. Habt Ihr noch ein zweites?“. '
+      '„Mit dem Ticket ist schon jemand drin. Hast Du noch eins?“. '
       'Stempel auf der Hand? Dann rein.',
     );
     handle.dispose();

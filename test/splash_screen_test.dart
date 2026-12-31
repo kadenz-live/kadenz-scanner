@@ -141,7 +141,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 100));
     await tester.pump(const Duration(seconds: 1));
 
-    expect(find.text('Anmelden und weiter scannen'), findsOneWidget);
+    expect(find.text('Anmelden und weiterscannen'), findsOneWidget);
     expect(find.text('LOGGED_IN_STUB'), findsNothing);
   });
 }

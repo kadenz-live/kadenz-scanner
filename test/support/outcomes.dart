@@ -24,12 +24,12 @@ final List<(String, Outcome, List<String>, List<String>)> outcomes = [
   (
     'yes from the list',
     Outcome(Verdict.yes, listAt: _listAt),
+    ['JA', '1 Person', 'Ohne Netz geprüft, Stand 19:42 Uhr. Darum kein Name.'],
     [
-      'JA',
-      '1 Person',
-      'Mit der Liste von 19:42 Uhr geprüft. Darin stehen keine Namen.',
+      'YES',
+      '1 person',
+      'Checked without signal, as of 19:42. That’s why there’s no name.',
     ],
-    ['YES', '1 person', 'Checked with the list from 19:42. It holds no names.'],
   ),
   (
     'already in',
@@ -57,8 +57,8 @@ final List<(String, Outcome, List<String>, List<String>)> outcomes = [
   (
     'other event',
     const Outcome(Verdict.otherEvent),
-    ['ANDERES', 'EVENT', 'Das Ticket gilt nicht für Pflasterkrawall.'],
-    ['OTHER', 'EVENT', 'This ticket isn’t for Pflasterkrawall.'],
+    ['FALSCHES', 'EVENT', 'Das Ticket gilt nicht für Pflasterkrawall.'],
+    ['WRONG', 'EVENT', 'This ticket isn’t for Pflasterkrawall.'],
   ),
   (
     'other day',
@@ -68,41 +68,77 @@ final List<(String, Outcome, List<String>, List<String>)> outcomes = [
       eventStartsAt: DateTime(2027, 2, 5, 18),
     ),
     [
-      'ANDERER',
+      'FALSCHER',
       'TAG',
-      'Lautes Wochenende ist ab Freitag, 5.\u00a0Februar.',
-      '„Dein Ticket ist erst für Freitag. Heute kommst Du damit nicht rein.“',
+      'Lautes Wochenende beginnt am Freitag, 5.\u00a0Februar.',
+      '„Dein Ticket ist erst für Freitag, 5.\u00a0Februar. '
+          'Heute leider noch nicht.“',
     ],
     [
-      'OTHER',
+      'WRONG',
       'DAY',
       'Lautes Wochenende starts on Friday 5\u00a0February.',
-      '“Your ticket is for Friday. It won’t get you in today.”',
+      '“Sorry, your ticket is for Friday 5\u00a0February, not for today.”',
     ],
   ),
   (
     'a day that has passed',
     Outcome(Verdict.otherDay, eventStartsAt: DateTime(2027, 1, 10)),
-    ['Pflasterkrawall ist nicht heute.'],
-    ['Pflasterkrawall isn’t today.'],
+    ['Pflasterkrawall ist an einem anderen Tag.'],
+    ['Pflasterkrawall is on another day.'],
   ),
   (
     'not valid',
     const Outcome(Verdict.notValid, reason: Reason.withdrawn),
-    ['NICHT', 'GÜLTIG', 'Zurückgegeben oder beendet.'],
-    ['NOT', 'VALID', 'Returned or ended.'],
+    [
+      'UNGÜLTIG',
+      'Dieses Ticket gibt es nicht mehr.',
+      '„Das Ticket gilt leider nicht. Schau bitte mal in Deine Mails.“',
+    ],
+    ['NOT', 'VALID', 'This ticket no longer exists.'],
   ),
   (
     'cancelled',
     const Outcome(Verdict.notValid, reason: Reason.cancelled),
-    ['Das Event ist abgesagt.'],
-    ['The event is cancelled.'],
+    [
+      'Das Event ist abgesagt.',
+      '„Das Event ist leider abgesagt. Schau bitte in Deine Mails.“',
+    ],
+    [
+      'The event is cancelled.',
+      '“Sorry, the event is cancelled. Please check your email.”',
+    ],
+  ),
+  (
+    'old code',
+    const Outcome(Verdict.notValid, reason: Reason.outdatedCode),
+    [
+      'Es gibt einen neueren Code.',
+      '„Das ist ein alter Code. Hast Du eine neuere Mail?“',
+    ],
+    [
+      'There’s a newer code.',
+      '“This is an old code. Do you have a newer email?”',
+    ],
+  ),
+  (
+    'stopped event',
+    const Outcome(Verdict.notValid, reason: Reason.held),
+    [
+      'Für dieses Event gibt es gerade keinen Einlass. '
+          'Frag bei den Veranstaltern.',
+      '„Gerade darf ich niemanden reinlassen. Ich frag kurz nach.“',
+    ],
+    [
+      'There’s no entry for this event right now. Ask the promoter.',
+      '“I can’t let anyone in right now. I’ll quickly ask.”',
+    ],
   ),
   (
     'no ticket',
     const Outcome(Verdict.noTicket),
     ['KEIN', 'TICKET', 'Der Code ist nicht von Kadenz.'],
-    ['NOT A', 'TICKET', 'This code isn’t from Kadenz.'],
+    ['NO', 'TICKET', 'This code isn’t from Kadenz.'],
   ),
   (
     'retrying',
@@ -111,7 +147,7 @@ final List<(String, Outcome, List<String>, List<String>)> outcomes = [
       'NICHT',
       'GEPRÜFT',
       'Kadenz antwortet gerade nicht.',
-      '„Moment, lass das Handy bitte noch kurz da.“',
+      '„Moment bitte, halt das Ticket noch kurz hin.“',
       'Die App versucht es von allein weiter.',
     ],
     [
@@ -124,33 +160,41 @@ final List<(String, Outcome, List<String>, List<String>)> outcomes = [
   (
     'no list',
     const Outcome(Verdict.notChecked, reason: Reason.noList),
-    ['Kein Netz, und auf diesem Handy ist noch keine Liste.', 'Scan noch mal.'],
-    ['No network, and there’s no list on this phone yet.', 'Scan it again.'],
+    [
+      'Kein Netz, keine Ticketliste.',
+      'Frag bei den Veranstaltern. Sobald Netz da ist, scann noch mal.',
+    ],
+    [
+      'No signal, no ticket list.',
+      'Ask the promoter. Scan again once there’s signal.',
+    ],
   ),
   (
     'an unknown answer',
-    const Outcome(
-      Verdict.notChecked,
-      reason: Reason.unknownAnswer,
-      message: 'Ticket ist gerade draußen.',
-    ),
-    ['Ticket ist gerade draußen.', 'Noch nicht einlassen.'],
-    ['Ticket ist gerade draußen.', 'Don’t let them in yet.'],
+    const Outcome(Verdict.notChecked, reason: Reason.unknownAnswer),
+    [
+      'Die App versteht die Antwort nicht.',
+      'Noch nicht einlassen. Scann noch mal.',
+    ],
+    [
+      'The app doesn’t understand the answer.',
+      'Don’t let them in yet. Scan again.',
+    ],
   ),
   (
     'not in the list',
     Outcome(Verdict.notInList, listAt: _listAt),
     [
-      'NICHT IN',
-      'DER LISTE',
+      'NICHT',
+      'GEFUNDEN',
       'Vielleicht erst nach 19:42 Uhr gebucht.',
-      'Mit Netz noch mal scannen.',
+      'Frag bei den Veranstaltern. Sobald Netz da ist, scann noch mal.',
     ],
     [
-      'NOT ON',
-      'THE LIST',
+      'NOT',
+      'FOUND',
       'Maybe booked after 19:42.',
-      'Scan again once there’s a network.',
+      'Ask the promoter. Scan again once there’s signal.',
     ],
   ),
 ];

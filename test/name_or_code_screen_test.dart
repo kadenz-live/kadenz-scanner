@@ -69,10 +69,63 @@ void main() {
     await tester.tap(find.text('Einlassen').first);
     await settle(tester, 20);
 
-    expect(find.text('drin seit 20:40 Uhr'), findsOneWidget);
+    expect(find.text('JA, drin seit 20:40 Uhr'), findsOneWidget);
     expect(find.text('Einlassen'), findsNWidgets(2));
     expect(door.feedback.played, [Tone.yes]);
     expect(machine.inside, 138);
+  });
+
+  testWidgets('letting in and the number of results are announced', (
+    tester,
+  ) async {
+    await show(tester);
+    await type(tester, 'bran');
+    expect(
+      tester.getSemantics(find.text('2 Treffer')),
+      containsSemantics(isLiveRegion: true),
+    );
+    await tester.tap(find.text('Einlassen').first);
+    await settle(tester, 20);
+    expect(
+      tester.getSemantics(find.text('JA, drin seit 20:40 Uhr')),
+      containsSemantics(isLiveRegion: true),
+    );
+  });
+
+  testWidgets('a let-in that fails sounds "open"', (tester) async {
+    final door = await show(tester);
+    await type(tester, 'bran');
+    door.server.offline = true;
+    await tester.tap(find.text('Einlassen').first);
+    await settle(tester, 20);
+    expect(door.feedback.played, [Tone.open]);
+  });
+
+  testWidgets('the progress bar has a name', (tester) async {
+    await show(tester);
+    await tester.enterText(find.byType(TextField), 'bran');
+    await tester.testTextInput.receiveAction(TextInputAction.search);
+    await tester.pump();
+    final bar = find.byType(LinearProgressIndicator);
+    if (bar.evaluate().isNotEmpty) {
+      expect(
+        tester.widget<LinearProgressIndicator>(bar).semanticsLabel,
+        'Lädt',
+      );
+    }
+    await settle(tester);
+  });
+
+  testWidgets('the search key of the keyboard does not wait', (tester) async {
+    await show(tester);
+    await tester.enterText(find.byType(TextField), 'bran');
+    await tester.testTextInput.receiveAction(TextInputAction.search);
+    // Less than the pause after typing.
+    for (var i = 0; i < 5; i++) {
+      await tester.pump(const Duration(milliseconds: 10));
+    }
+    expect(find.text('Jule Brandt'), findsOneWidget);
+    await settle(tester);
   });
 
   testWidgets('somebody faster is shown as "SCHON DRIN"', (tester) async {
@@ -160,6 +213,9 @@ void main() {
     final door = await show(tester);
     door.server.offline = true;
     await type(tester, 'bran');
-    expect(find.text('Kein Netz. Die Suche braucht Netz.'), findsOneWidget);
+    expect(
+      find.text('Kein Netz. Versuch es noch mal, sobald Netz da ist.'),
+      findsOneWidget,
+    );
   });
 }

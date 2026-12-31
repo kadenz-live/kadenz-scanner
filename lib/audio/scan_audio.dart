@@ -2,10 +2,10 @@ import 'package:audioplayers/audioplayers.dart';
 
 /// Plays short audio cues for the scanner result panel.
 ///
-/// Four cues are bundled, one per kind of answer: `success.m4a` (a short high
-/// beep, 1100 Hz), `fail.m4a` (a longer low one, 220 Hz), and `already.wav`
-/// and `open.wav`, which `tool/make_sounds.py` writes. Door staff can tell
-/// them apart without looking.
+/// Four cues are bundled, one per kind of answer, all written by
+/// `tool/make_sounds.py`: `success.wav` (a short high tone), `fail.wav` (a long
+/// low one), `already.wav` and `open.wav`. Door staff can tell them apart
+/// without looking.
 ///
 /// Each play allocates its own `AudioPlayer` instance — the cues are short
 /// enough that overlapping presses simply layer (a rapid double-scan plays
@@ -23,8 +23,8 @@ class ScanAudio {
 
   final AudioPlayer Function() _playerFactory;
 
-  Future<void> playSuccess() => _play('sounds/success.m4a');
-  Future<void> playFail() => _play('sounds/fail.m4a');
+  Future<void> playSuccess() => _play('sounds/success.wav');
+  Future<void> playFail() => _play('sounds/fail.wav');
 
   /// Two equal tones: already in.
   Future<void> playAlready() => _play('sounds/already.wav');

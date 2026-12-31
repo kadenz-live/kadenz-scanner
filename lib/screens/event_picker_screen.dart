@@ -11,6 +11,7 @@ import '../services/api_service.dart';
 import '../services/offline_controller.dart';
 import '../theme/brand.dart';
 import '../widgets/controls.dart';
+import '../widgets/focus_ring.dart';
 import '../widgets/type.dart';
 import 'conflict_list_screen.dart';
 import 'login_screen.dart';
@@ -407,46 +408,52 @@ class _Card extends StatelessWidget {
       child: MergeSemantics(
         child: Semantics(
           button: true,
-          child: Material(
-            color: KadenzBrand.card,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(12),
-              side: const BorderSide(color: KadenzBrand.cardBorder, width: 1.5),
-            ),
-            child: InkWell(
-              borderRadius: BorderRadius.circular(12),
-              onTap: onTap,
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(20, 14, 20, 16),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    LayoutBuilder(
-                      builder: (context, box) {
-                        final style = KadenzBrand.display(36, height: 1.25);
-                        var size = MediaQuery.textScalerOf(context).scale(36);
-                        for (final word in event.title.split(' ')) {
-                          size = fitSize(word, style, box.maxWidth, size);
-                        }
-                        return Text(
-                          event.title,
-                          textScaler: TextScaler.noScaling,
-                          style: style.copyWith(fontSize: size),
-                        );
-                      },
-                    ),
-                    Text(
-                      venue == null
-                          ? l.eventTime(time)
-                          : l.eventVenueTime(venue, time),
-                      style: KadenzBrand.text(17, weight: FontWeight.w600),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      l.eventTickets(event.ticketsTotal),
-                      style: KadenzBrand.text(15, color: KadenzBrand.muted),
-                    ),
-                  ],
+          child: FocusRing(
+            radius: 12,
+            child: Material(
+              color: KadenzBrand.card,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+                side: const BorderSide(
+                  color: KadenzBrand.cardBorder,
+                  width: 1.5,
+                ),
+              ),
+              child: InkWell(
+                borderRadius: BorderRadius.circular(12),
+                onTap: onTap,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 14, 20, 16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      LayoutBuilder(
+                        builder: (context, box) {
+                          final style = KadenzBrand.display(36, height: 1.25);
+                          var size = MediaQuery.textScalerOf(context).scale(36);
+                          for (final word in event.title.split(' ')) {
+                            size = fitSize(word, style, box.maxWidth, size);
+                          }
+                          return Text(
+                            event.title,
+                            textScaler: TextScaler.noScaling,
+                            style: style.copyWith(fontSize: size),
+                          );
+                        },
+                      ),
+                      Text(
+                        venue == null
+                            ? l.eventTime(time)
+                            : l.eventVenueTime(venue, time),
+                        style: KadenzBrand.text(17, weight: FontWeight.w600),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        l.eventTickets(event.ticketsTotal),
+                        style: KadenzBrand.text(15, color: KadenzBrand.muted),
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ),
@@ -474,26 +481,31 @@ class _Row extends StatelessWidget {
     return MergeSemantics(
       child: Semantics(
         button: true,
-        child: InkWell(
-          onTap: onTap,
-          child: Container(
-            constraints: const BoxConstraints(minHeight: 48),
-            padding: const EdgeInsets.symmetric(vertical: 12),
-            decoration: const BoxDecoration(
-              border: Border(bottom: BorderSide(color: KadenzBrand.cardBorder)),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Text(
-                  event.title,
-                  style: KadenzBrand.text(17, weight: FontWeight.w600),
+        child: FocusRing(
+          radius: 4,
+          child: InkWell(
+            onTap: onTap,
+            child: Container(
+              constraints: const BoxConstraints(minHeight: 48),
+              padding: const EdgeInsets.symmetric(vertical: 12),
+              decoration: const BoxDecoration(
+                border: Border(
+                  bottom: BorderSide(color: KadenzBrand.cardBorder),
                 ),
-                Text(
-                  venue == null ? date : '$date, $venue',
-                  style: KadenzBrand.text(15, color: KadenzBrand.muted),
-                ),
-              ],
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(
+                    event.title,
+                    style: KadenzBrand.text(17, weight: FontWeight.w600),
+                  ),
+                  Text(
+                    venue == null ? date : '$date, $venue',
+                    style: KadenzBrand.text(15, color: KadenzBrand.muted),
+                  ),
+                ],
+              ),
             ),
           ),
         ),

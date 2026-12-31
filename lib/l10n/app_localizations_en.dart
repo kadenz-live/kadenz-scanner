@@ -12,7 +12,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get appTitle => 'Kadenz Scanner';
 
   @override
-  String get settingsLicenses => 'Open-source licenses';
+  String get settingsLicenses => 'Open-source licences';
 
   @override
   String get loginEmail => 'Email';
@@ -41,30 +41,58 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get manifestRejectionSignatureInvalid =>
-      'The list was changed on its way.';
+      'It was changed on the way. Load it again.';
 
   @override
   String get manifestRejectionSignatureMissing =>
-      'The list is not signed by Kadenz.';
+      'It isn’t signed by Kadenz. Load it again.';
 
   @override
   String get manifestRejectionSignatureUnknownKey =>
-      'This app does not know the signature. Get the new version.';
+      'This app is too old for it. Get the update.';
 
   @override
-  String get manifestRejectionMalformed => 'The list cannot be read.';
+  String get manifestRejectionMalformed => 'It can’t be read. Load it again.';
 
   @override
   String get manifestRejectionWrongEvent =>
-      'The list belongs to another event.';
+      'It belongs to another event. Load it again.';
 
   @override
   String get offlineManifestUnverified =>
-      'This app cannot check yet whether the list is from Kadenz.';
+      'This app can’t check yet whether the ticket list is genuine. You can still scan.';
 
   @override
   String get buildRefused =>
-      'This version of the app is not safe and will not start. Get the new version.';
+      'This version of the app isn’t safe and won’t start. Get the update.';
+
+  @override
+  String get fieldMissing => 'This is still empty.';
+
+  @override
+  String get stripHeld => 'Staying. Tap to close.';
+
+  @override
+  String searchAdmitted(String time) {
+    return 'YES, in since $time';
+  }
+
+  @override
+  String searchCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count matches',
+      one: '1 match',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get moreReloadHint => 'Tap to load it again.';
+
+  @override
+  String get moreListLoaded => 'Ticket list loaded.';
 
   @override
   String get splashLabel => 'Kadenz door check';
@@ -100,14 +128,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get loginForgot => 'Forgot password';
 
   @override
-  String get loginForgotBody =>
-      'Reset it on the web at kadenz.live, then sign in here.';
+  String get loginForgotBody => 'Reset it at kadenz.live, then sign in here.';
 
   @override
   String get loginWrong => 'Email or password is wrong.';
 
   @override
-  String get loginNoNetwork => 'No network. You need one to sign in.';
+  String get loginNoNetwork => 'No signal. You need it to sign in.';
 
   @override
   String get loginFailed => 'Signing in didn’t work. Try again.';
@@ -129,7 +156,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get codeFieldLabel => 'Six-digit code';
 
   @override
-  String get codeOtherWay => 'Confirm another way';
+  String get codeOtherWay => 'Use a recovery code';
 
   @override
   String get codeWrong => 'That code is wrong. Use the new one from the app.';
@@ -139,7 +166,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get codeUnreadable =>
-      'Your authenticator app no longer matches. Set it up again on the web.';
+      'Your authenticator app no longer matches. Set it up again at kadenz.live.';
 
   @override
   String get recoveryHeadline => 'Your recovery code.';
@@ -161,21 +188,23 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get passkeyBody =>
-      'Sign in another way: set up an authenticator app in Kadenz on the web, then it works here.';
+      'Set up an authenticator app at kadenz.live. Then you can sign in here.';
 
   @override
   String get reloginHeadline => 'Sign in\nagain.';
 
   @override
-  String get reloginLead => 'Your 24 hours are up.';
+  String get reloginLead => 'You’re signed out. A sign-in lasts 24 hours.';
 
   @override
   String reloginWaiting(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: '$count entries are still on this phone and are sent afterwards.',
-      one: '1 entry is still on this phone and is sent afterwards.',
+      other:
+          '$count people aren’t logged yet. The app does that once you’re signed in.',
+      one:
+          '1 person isn’t logged yet. The app does that once you’re signed in.',
     );
     return '$_temp0';
   }
@@ -184,11 +213,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get reloginButton => 'Sign in and keep scanning';
 
   @override
-  String get sessionHeadline => 'Sign in\nonce more.';
+  String get sessionHeadline => 'Sign in\nagain.';
 
   @override
   String sessionBody(String time) {
-    return 'Otherwise you’ll be signed out at $time, in the middle of the door. A sign-in lasts 24 hours.';
+    return 'Otherwise you’ll be signed out at $time, with people still coming in. A sign-in lasts 24 hours.';
   }
 
   @override
@@ -198,7 +227,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sessionLater => 'Later';
 
   @override
-  String get eventsHeadline => 'Where’s your\ndoor today?';
+  String get eventsHeadline => 'Which door\nare you on?';
 
   @override
   String eventsToday(String date) {
@@ -243,7 +272,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get eventsNoneBody =>
-      'You aren’t down for the door at any event. The promoter does that.';
+      'You’re not down for the door at any event. The promoter can add you.';
 
   @override
   String get eventsNoneTell => 'Give them this address:';
@@ -252,10 +281,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get eventsReload => 'Check again';
 
   @override
-  String get eventsStored => 'No network. This is the list from earlier.';
+  String get eventsStored => 'No signal. These are the events from last time.';
 
   @override
-  String get eventsNoNetwork => 'No network.';
+  String get eventsNoNetwork => 'No signal.';
 
   @override
   String get eventsNoAnswer => 'Kadenz isn’t answering right now.';
@@ -277,7 +306,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get scannerNameOrCode => 'Name or code';
 
   @override
-  String get scannerNameNeedsNetwork => 'Name needs network';
+  String get scannerNameNeedsNetwork => 'Search needs signal';
 
   @override
   String get scannerMore => 'More';
@@ -289,48 +318,49 @@ class AppLocalizationsEn extends AppLocalizations {
   String get scannerChecking => 'Checking';
 
   @override
-  String get offlineTitle => 'No network. Just keep scanning.';
+  String get offlineTitle => 'No signal. Just keep scanning.';
 
   @override
   String offlineWaiting(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: '$count entries are waiting here and are sent later by itself.',
-      one: '1 entry is waiting here and is sent later by itself.',
-      zero: 'Who you let in is sent later by itself.',
+      other: 'The app will log $count people later.',
+      one: 'The app will log 1 person later.',
+      zero: 'The app remembers who you let in.',
     );
     return '$_temp0';
   }
 
   @override
-  String get offlineNoList => 'No network. There’s no list on this phone yet.';
+  String get offlineNoList =>
+      'No signal, no ticket list. Find some signal first.';
 
   @override
-  String get backTitle => 'The network is back.';
+  String get backTitle => 'Signal’s back.';
 
   @override
   String backSending(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: '$count entries are being sent. You can keep scanning.',
-      one: '1 entry is being sent. You can keep scanning.',
+      other: 'Keep scanning. The app is logging $count people.',
+      one: 'Keep scanning. The app is logging 1 person.',
     );
     return '$_temp0';
   }
 
   @override
-  String get cameraDenied => 'The app may not use the camera.';
+  String get cameraDenied => 'The app isn’t allowed to use the camera.';
 
   @override
   String get cameraDeniedHint => 'Allow the camera in your phone’s settings.';
 
   @override
-  String get cameraUnsupported => 'No camera available';
+  String get cameraUnsupported => 'No camera found.';
 
   @override
-  String get cameraError => 'Camera error';
+  String get cameraError => 'The camera isn’t working.';
 
   @override
   String get cameraFaultHint => 'Use “Name or code”.';
@@ -345,22 +375,22 @@ class AppLocalizationsEn extends AppLocalizations {
   String get verdictAlreadyIn => 'ALREADY\nIN';
 
   @override
-  String get verdictOtherEvent => 'OTHER\nEVENT';
+  String get verdictOtherEvent => 'WRONG\nEVENT';
 
   @override
-  String get verdictOtherDay => 'OTHER\nDAY';
+  String get verdictOtherDay => 'WRONG\nDAY';
 
   @override
   String get verdictNotValid => 'NOT\nVALID';
 
   @override
-  String get verdictNoTicket => 'NOT A\nTICKET';
+  String get verdictNoTicket => 'NO\nTICKET';
 
   @override
   String get verdictNotChecked => 'NOT\nCHECKED';
 
   @override
-  String get verdictNotInList => 'NOT ON\nTHE LIST';
+  String get verdictNotInList => 'NOT\nFOUND';
 
   @override
   String get resultOnePerson => '1 person';
@@ -397,54 +427,56 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String detailOtherDay(String event) {
-    return '$event isn’t today.';
+    return '$event is on another day.';
   }
 
   @override
-  String get detailWithdrawn => 'Returned or ended.';
+  String get detailWithdrawn => 'This ticket no longer exists.';
 
   @override
   String get detailCancelled => 'The event is cancelled.';
 
   @override
-  String get detailHeld => 'There’s no entry for this event right now.';
+  String get detailHeld =>
+      'There’s no entry for this event right now. Ask the promoter.';
 
   @override
-  String get detailOver => 'Entry has closed.';
+  String get detailOver => 'The event is over.';
 
   @override
-  String get detailOutdatedCode => 'This is an old code.';
+  String get detailOutdatedCode => 'There’s a newer code.';
 
   @override
-  String get detailListInvalid => 'The list says: not valid.';
+  String get detailListInvalid => 'That’s what the ticket list says.';
 
   @override
   String get detailNoTicket => 'This code isn’t from Kadenz.';
 
   @override
-  String get detailTypedUnknown => 'There’s no such code here.';
+  String get detailTypedUnknown => 'No such code. Typo?';
 
   @override
   String get detailServerSilent => 'Kadenz isn’t answering right now.';
 
   @override
-  String get detailNoList =>
-      'No network, and there’s no list on this phone yet.';
+  String get detailNoList => 'No signal, no ticket list.';
 
   @override
-  String get detailListTooOld => 'No network, and the list is too old.';
+  String get detailListTooOld => 'No signal, ticket list too old.';
 
   @override
-  String get detailNotAllowed => 'You aren’t down for the door at this event.';
+  String get detailNotAllowed =>
+      'You’re no longer down for the door at that event. Ask the promoter.';
 
   @override
-  String get detailUnknownAnswer => 'This app can’t read the answer.';
+  String get detailUnknownAnswer => 'The app doesn’t understand the answer.';
 
   @override
-  String get detailEventGone => 'This event is gone. Choose it again.';
+  String get detailEventGone =>
+      'This event is gone. Pick another under “More”.';
 
   @override
-  String get detailCodeNeedsNetwork => 'Typed codes need a network.';
+  String get detailCodeNeedsNetwork => 'Without signal you can only scan.';
 
   @override
   String detailNotInList(String time) {
@@ -453,34 +485,45 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get sayAlreadyIn =>
-      '“Someone is already in with this ticket. Do you have a second one?”';
+      '“Someone’s already in with this ticket. Do you have another one?”';
 
   @override
   String get sayOtherEvent =>
-      '“That’s for another event. See if you have another one.”';
+      '“This is for a different event. Do you have another ticket?”';
 
   @override
-  String sayOtherDayFrom(String weekday) {
-    return '“Your ticket is for $weekday. It won’t get you in today.”';
+  String sayOtherDayFrom(String date) {
+    return '“Sorry, your ticket is for $date, not for today.”';
   }
 
   @override
   String get sayOtherDay =>
-      '“Your ticket is for another day. It won’t get you in today.”';
+      '“Sorry, your ticket is for another day. Do you have another one?”';
 
   @override
   String get sayNotValid =>
-      '“Your ticket is no longer valid. Please check your email, it says more.”';
+      '“Sorry, this ticket isn’t valid. Please check your email.”';
 
   @override
   String get sayNoTicket =>
-      '“That’s a different code. Do you have the email with the ticket?”';
+      '“This code doesn’t work here. Do you have the email with your ticket?”';
 
   @override
-  String get sayNotChecked => '“One moment, please leave your phone here.”';
+  String get sayNotChecked => '“One moment, please hold your ticket there.”';
 
   @override
   String get sayNotInList => '“Please step aside for a moment, I’ll ask.”';
+
+  @override
+  String get sayOldCode => '“This is an old code. Do you have a newer email?”';
+
+  @override
+  String get sayCancelled =>
+      '“Sorry, the event is cancelled. Please check your email.”';
+
+  @override
+  String get sayBlocked =>
+      '“I can’t let anyone in right now. I’ll quickly ask.”';
 
   @override
   String get noteRetrying => 'The app keeps trying by itself.';
@@ -489,24 +532,25 @@ class AppLocalizationsEn extends AppLocalizations {
   String get noteStamp => 'Stamp on the hand? Let them in.';
 
   @override
-  String get noteNotYet => 'Don’t let them in yet.';
+  String get noteNotYet => 'Don’t let them in yet. Scan again.';
 
   @override
-  String get noteScanAgain => 'Scan it again.';
+  String get noteScanAgain => 'Scan again.';
 
   @override
-  String get noteScanWithNetwork => 'Scan again once there’s a network.';
+  String get noteScanWithNetwork =>
+      'Ask the promoter. Scan again once there’s signal.';
 
   @override
   String noteCheckedWithList(String time) {
-    return 'Checked with the list from $time. It holds no names.';
+    return 'Checked without signal, as of $time. That’s why there’s no name.';
   }
 
   @override
-  String get stripNext => 'Next ticket in view here';
+  String get stripNext => 'Hold the next ticket here';
 
   @override
-  String get stripKeep => 'Keep the phone in view here';
+  String get stripKeep => 'Keep the ticket here';
 
   @override
   String countInside(int count) {
@@ -555,27 +599,28 @@ class AppLocalizationsEn extends AppLocalizations {
   String get searchMore => 'There are more matches. Type more of the name.';
 
   @override
-  String get searchNoNetwork => 'No network. The search needs one.';
+  String get searchNoNetwork => 'No signal. Try again once it’s back.';
 
   @override
-  String get searchNoAnswer => 'Kadenz isn’t answering. Tap again.';
+  String get searchNoAnswer => 'Kadenz isn’t answering. Try again.';
 
   @override
-  String get searchOtherDay => 'There’s no entry for it today.';
+  String get searchOtherDay => 'Wrong day. This ticket isn’t for today.';
 
   @override
-  String get searchGone => 'That ticket is gone.';
+  String get searchGone =>
+      'This ticket no longer exists. Search for the name again.';
 
   @override
-  String get searchFailed => 'That didn’t work.';
+  String get searchFailed => 'That didn’t work. Try again.';
 
   @override
   String doublesPassed(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: '$count are fine.',
-      one: '1 is fine.',
+      other: '$count logged.',
+      one: '$count logged.',
     );
     return '$_temp0';
   }
@@ -585,8 +630,8 @@ class AppLocalizationsEn extends AppLocalizations {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: '$count were double.',
-      one: '1 was double.',
+      other: '$count were scanned twice.',
+      one: '$count was scanned twice.',
     );
     return '$_temp0';
   }
@@ -596,19 +641,19 @@ class AppLocalizationsEn extends AppLocalizations {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: '$count don’t fit.',
-      one: '1 doesn’t fit.',
+      other: '$count were refused.',
+      one: '$count was refused.',
     );
     return '$_temp0';
   }
 
   @override
   String get doublesBody =>
-      'Without a network two phones couldn’t know about each other. The people are in, there’s nothing for you to do.';
+      'Without signal, two phones don’t know about each other. You don’t have to do anything about tickets scanned twice.';
 
   @override
   String get doublesRefusedBody =>
-      'Kadenz didn’t accept some entries. Tell the promoter.';
+      'Kadenz didn’t accept every ticket. The people are already in. Tell the promoter.';
 
   @override
   String doublesTicket(String suffix) {
@@ -626,10 +671,10 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get reasonNotEligible => 'Ticket not valid';
+  String get reasonNotEligible => 'Not valid';
 
   @override
-  String get reasonDoorClosed => 'Another day';
+  String get reasonDoorClosed => 'Wrong day';
 
   @override
   String get reasonUnknown => 'Unknown ticket';
@@ -650,7 +695,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get moreSounds => 'How it sounds';
 
   @override
-  String get moreSoundNo => 'No';
+  String get moreSoundNo => 'NO';
 
   @override
   String get moreDoor => 'Door';
@@ -673,7 +718,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get moreCameraFront => 'front';
 
   @override
-  String get moreReady => 'Ready without network';
+  String get moreReady => 'Works without signal';
 
   @override
   String moreReadyDetail(int count, String time) {
@@ -687,14 +732,15 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get moreNotReady => 'Not ready without network yet';
+  String get moreNotReady => 'Doesn’t work without signal yet';
 
   @override
-  String get moreNotReadyDetail => 'The list isn’t loaded. Tap to load it.';
+  String get moreNotReadyDetail =>
+      'Tap here to load the ticket list while you have signal.';
 
   @override
   String moreListRejected(String reason) {
-    return 'New list refused: $reason';
+    return 'New ticket list refused. $reason';
   }
 
   @override
@@ -702,13 +748,13 @@ class AppLocalizationsEn extends AppLocalizations {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: '$count entries are still waiting on the phone.',
-      one: '1 entry is still waiting on the phone.',
+      other: '$count people aren’t logged yet.',
+      one: '1 person isn’t logged yet.',
     );
     return '$_temp0';
   }
 
   @override
   String get signOutWaitingBody =>
-      'Entries are still waiting on this phone. They are only sent once you sign in with this account again.';
+      'Some people aren’t logged yet. That only happens once you sign in here with this account again.';
 }

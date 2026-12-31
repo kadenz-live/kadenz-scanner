@@ -157,7 +157,7 @@ Antonio and Inter are bundled under the SIL Open Font License 1.1; the licence
 texts lie beside the files in [`assets/fonts`](assets/fonts) and are shown in the
 app under the open-source licences.
 
-The sounds `already.wav` and `open.wav` are made by
+The sounds `success.wav`, `fail.wav`, `already.wav` and `open.wav` are made by
 [`tool/make_sounds.py`](tool/make_sounds.py) (Python standard library only).
 
 ## Golden tests

@@ -20,6 +20,7 @@ class ResultView extends StatefulWidget {
     required this.now,
     this.retrying = false,
     this.serial = 0,
+    this.onTap,
   });
 
   final Outcome outcome;
@@ -29,6 +30,13 @@ class ResultView extends StatefulWidget {
 
   /// A new number is a new announcement, also for the same words again.
   final int serial;
+
+  /// Holds or closes the answer.
+  final VoidCallback? onTap;
+
+  /// Below this height the answer is set tighter, so that the word and the
+  /// name still show: a phone held sideways.
+  static const double shortPanel = 320;
 
   @override
   State<ResultView> createState() => _ResultViewState();
@@ -77,6 +85,7 @@ class _ResultViewState extends State<ResultView> {
       if (verdict == Verdict.yes) ?outcome.holderName,
       if (verdict == Verdict.yes && outcome.number != null)
         l.resultTicketNumber(outcome.number!),
+      if (verdict == Verdict.yes) ?outcome.ticketType,
       if (outcome.guestOf case final host?) l.resultGuestOf(host),
       ?text.detail,
       ?text.say,
@@ -90,61 +99,69 @@ class _ResultViewState extends State<ResultView> {
         container: true,
         liveRegion: true,
         label: announcement,
-        child: ColoredBox(
-          color: verdict.ground,
-          child: ExcludeSemantics(
-            child: SafeArea(
-              bottom: false,
-              child: LayoutBuilder(
-                builder: (context, box) {
-                  const padding = EdgeInsets.fromLTRB(24, 14, 24, 20);
-                  final width = box.maxWidth - padding.horizontal;
-                  // The bar shows only where large text makes the answer
-                  // taller than its panel.
-                  return RawScrollbar(
-                    thumbVisibility: true,
-                    thumbColor: ink,
-                    thickness: 5,
-                    controller: _scroll,
-                    child: SingleChildScrollView(
+        onTap: widget.onTap,
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          excludeFromSemantics: true,
+          onTap: widget.onTap,
+          child: ColoredBox(
+            color: verdict.ground,
+            child: ExcludeSemantics(
+              child: SafeArea(
+                bottom: false,
+                child: LayoutBuilder(
+                  builder: (context, box) {
+                    const padding = EdgeInsets.fromLTRB(24, 14, 24, 20);
+                    final height = box.maxHeight;
+                    final width = box.maxWidth - padding.horizontal;
+                    // The bar shows only where large text makes the answer
+                    // taller than its panel.
+                    return RawScrollbar(
+                      thumbVisibility: true,
+                      thumbColor: ink,
+                      thickness: 5,
                       controller: _scroll,
-                      padding: padding,
-                      child: ConstrainedBox(
-                        constraints: BoxConstraints(
-                          minHeight: math.max(
-                            0,
-                            box.maxHeight - padding.vertical,
+                      child: SingleChildScrollView(
+                        controller: _scroll,
+                        padding: padding,
+                        child: ConstrainedBox(
+                          constraints: BoxConstraints(
+                            minHeight: math.max(
+                              0,
+                              box.maxHeight - padding.vertical,
+                            ),
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: verdict == Verdict.yes
+                                    ? _yesTop(l, ink, width, height, scale)
+                                    : _otherTop(
+                                        l,
+                                        ink,
+                                        width,
+                                        height,
+                                        scaler,
+                                        since,
+                                        text,
+                                      ),
+                              ),
+                              Padding(
+                                padding: const EdgeInsets.only(top: 12),
+                                child: verdict == Verdict.yes
+                                    ? _yesBottom(l, ink, text)
+                                    : _say(ink, text),
+                              ),
+                            ],
                           ),
                         ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            Column(
-                              crossAxisAlignment: CrossAxisAlignment.stretch,
-                              children: verdict == Verdict.yes
-                                  ? _yesTop(l, ink, width, scale)
-                                  : _otherTop(
-                                      l,
-                                      ink,
-                                      width,
-                                      scaler,
-                                      since,
-                                      text,
-                                    ),
-                            ),
-                            Padding(
-                              padding: const EdgeInsets.only(top: 12),
-                              child: verdict == Verdict.yes
-                                  ? _yesBottom(l, ink, text)
-                                  : _say(ink, text),
-                            ),
-                          ],
-                        ),
                       ),
-                    ),
-                  );
-                },
+                    );
+                  },
+                ),
               ),
             ),
           ),
@@ -170,13 +187,24 @@ class _ResultViewState extends State<ResultView> {
     AppLocalizations l,
     Color ink,
     double width,
+    double height,
     double scale,
   ) {
-    final compact = scale > 1.15;
-    final check = compact ? 72.0 : 112.0;
+    final short = height < ResultView.shortPanel;
+    final compact = short || scale > 1.15;
+    final check = short
+        ? 56.0
+        : compact
+        ? 72.0
+        : 112.0;
     final word = l.verdictYes;
     final style = KadenzBrand.display(100, height: 1.16);
-    final size = fitSize(word, style, width - check - 8, _wordSize(256, scale));
+    final size = fitSize(
+      word,
+      style,
+      width - check - 8,
+      math.min(_wordSize(256, scale), height * (short ? 0.36 : 0.45)),
+    );
     final name = outcome.holderName;
     return [
       SizedBox(height: compact ? 0 : 14),
@@ -191,8 +219,8 @@ class _ResultViewState extends State<ResultView> {
           SymbolIcon(Symbol.check, size: check, color: ink),
         ],
       ),
-      const SizedBox(height: 14),
-      Headline(name ?? l.resultOnePerson, size: 50, color: ink),
+      SizedBox(height: short ? 2 : 14),
+      Headline(name ?? l.resultOnePerson, size: short ? 32 : 50, color: ink),
       if (outcome.guestOf case final host?)
         Text(
           l.resultGuestOf(host),
@@ -241,15 +269,50 @@ class _ResultViewState extends State<ResultView> {
     AppLocalizations l,
     Color ink,
     double width,
+    double height,
     TextScaler scaler,
     String? since,
     OutcomeText text,
   ) {
     final scale = scaler.scale(16) / 16;
+    final short = height < ResultView.shortPanel;
     final compact = scale > 1.15;
-    final symbol = compact ? 60.0 : 84.0;
+    final symbol = short
+        ? 48.0
+        : compact
+        ? 60.0
+        : 84.0;
     final style = KadenzBrand.display(100);
-    final max = _wordSize(142, scale);
+    final max = math.min(_wordSize(142, scale), height * (short ? 0.36 : 0.24));
+    final detail = [
+      if (text.detail case final detail?)
+        Padding(
+          padding: EdgeInsets.only(top: short ? 2 : 8),
+          child: Text(
+            detail,
+            style: KadenzBrand.text(18, weight: FontWeight.w600, color: ink),
+          ),
+        ),
+    ];
+    // Sideways: symbol and word on one line.
+    if (short) {
+      final word = outcome.verdict.label(l);
+      return [
+        Row(
+          children: [
+            SymbolIcon(outcome.verdict.symbol, size: symbol, color: ink),
+            const SizedBox(width: 16),
+            _huge(word, ink, fitSize(word, style, width - symbol - 16, max)),
+          ],
+        ),
+        ...detail,
+        if (since != null)
+          Text(
+            since,
+            style: KadenzBrand.text(18, weight: FontWeight.w600, color: ink),
+          ),
+      ];
+    }
     return [
       Row(
         children: [
@@ -276,14 +339,7 @@ class _ResultViewState extends State<ResultView> {
       SizedBox(height: compact ? 4 : 12),
       for (final line in outcome.verdict.words(l).split('\n'))
         _huge(line, ink, fitSize(line, style, width, max)),
-      if (text.detail case final detail?)
-        Padding(
-          padding: const EdgeInsets.only(top: 8),
-          child: Text(
-            detail,
-            style: KadenzBrand.text(18, weight: FontWeight.w600, color: ink),
-          ),
-        ),
+      ...detail,
     ];
   }
 

@@ -10,6 +10,7 @@ import '../scanning/verdict.dart';
 import '../services/api_service.dart';
 import '../theme/brand.dart';
 import '../widgets/controls.dart';
+import '../widgets/focus_ring.dart';
 import '../widgets/symbols.dart';
 import '../widgets/type.dart';
 import 'scanner_status_labels.dart';
@@ -115,18 +116,39 @@ class _NameOrCodeScreenState extends State<NameOrCodeScreen> {
     });
   }
 
+  /// The search key of the keyboard: a whole code is checked, a name searched
+  /// at once.
+  void _submit(String value) {
+    final code = wholeTicketCode(value);
+    if (code != null) {
+      Navigator.pop(context, code);
+      return;
+    }
+    final term = value.trim();
+    if (term.length < 3) return;
+    _wait?.cancel();
+    unawaited(_search(term, ++_asked));
+  }
+
   Future<void> _letIn(DoorTicket ticket) async {
     if (!_busy.add(ticket.id)) return;
     setState(() {});
     final outcome = await widget.machine.letIn(ticket.id);
     _busy.remove(ticket.id);
     if (!mounted) return;
-    if (outcome == LetIn.admitted) unawaited(widget.feedback.play(Tone.yes));
-    if (outcome == LetIn.alreadyIn || outcome == LetIn.someoneFaster) {
-      unawaited(widget.feedback.play(Tone.already));
-    }
-    setState(() => _outcomes[ticket.id] = outcome);
-    await _loadTimes();
+    final tone = switch (outcome) {
+      LetIn.admitted => Tone.yes,
+      LetIn.alreadyIn || LetIn.someoneFaster => Tone.already,
+      _ => Tone.open,
+    };
+    unawaited(widget.feedback.play(tone));
+    // The time first, so that the line is complete when it is announced.
+    final times = await widget.machine.list.admissionTimes();
+    if (!mounted) return;
+    setState(() {
+      _times = times;
+      _outcomes[ticket.id] = outcome;
+    });
   }
 
   @override
@@ -156,6 +178,7 @@ class _NameOrCodeScreenState extends State<NameOrCodeScreen> {
               autofocus: true,
               textInputAction: TextInputAction.search,
               onChanged: _changed,
+              onSubmitted: _submit,
               prefix: const Padding(
                 padding: EdgeInsets.only(left: 18, right: 10),
                 // The field would stretch the symbol to its own height.
@@ -184,7 +207,8 @@ class _NameOrCodeScreenState extends State<NameOrCodeScreen> {
                       ),
                     ),
             ),
-            if (_searching) const LinearProgressIndicator(minHeight: 2),
+            if (_searching)
+              LinearProgressIndicator(minHeight: 2, semanticsLabel: l.loading),
             if (code != null) ...[
               const SizedBox(height: 16),
               PrimaryButton(
@@ -214,6 +238,16 @@ class _NameOrCodeScreenState extends State<NameOrCodeScreen> {
             else if (result.bookings.isEmpty)
               ..._nobody(l)
             else ...[
+              Padding(
+                padding: const EdgeInsets.only(top: 14),
+                child: Semantics(
+                  liveRegion: true,
+                  child: Text(
+                    l.searchCount(result.bookings.length),
+                    style: KadenzBrand.text(16, color: KadenzBrand.soft),
+                  ),
+                ),
+              ),
               for (final booking in result.bookings) _booking(l, booking),
               if (result.more)
                 Padding(
@@ -294,20 +328,20 @@ class _NameOrCodeScreenState extends State<NameOrCodeScreen> {
                   style: KadenzBrand.text(18, weight: FontWeight.w600),
                 ),
                 if (outcome == LetIn.someoneFaster)
-                  Semantics(
-                    liveRegion: true,
-                    child: Text(
-                      [
-                        Verdict.alreadyIn.label(l),
-                        if (at != null)
-                          l.resultSince(clockTime(at, l.localeName)),
-                      ].join('\n'),
-                      style: KadenzBrand.text(
-                        18,
-                        weight: FontWeight.w600,
-                        color: KadenzBrand.alreadyGround,
-                      ),
-                    ),
+                  _LetInResult(
+                    verdict: Verdict.alreadyIn,
+                    text: [
+                      Verdict.alreadyIn.label(l),
+                      if (at != null)
+                        l.resultSince(clockTime(at, l.localeName)),
+                    ].join('\n'),
+                  )
+                else if (outcome == LetIn.admitted)
+                  _LetInResult(
+                    verdict: Verdict.yes,
+                    text: at == null
+                        ? Verdict.yes.label(l)
+                        : l.searchAdmitted(clockTime(at, l.localeName)),
                   )
                 else if (inside)
                   Semantics(
@@ -329,27 +363,29 @@ class _NameOrCodeScreenState extends State<NameOrCodeScreen> {
                     label: l.searchLetInLabel(booking.name, ticket.number),
                     excludeSemantics: true,
                     onTap: () => unawaited(_letIn(ticket)),
-                    child: FilledButton(
-                      onPressed: _busy.contains(ticket.id)
-                          ? null
-                          : () => unawaited(_letIn(ticket)),
-                      style: FilledButton.styleFrom(
-                        backgroundColor: KadenzBrand.paper,
-                        foregroundColor: KadenzBrand.onPaper,
-                        disabledBackgroundColor: KadenzBrand.muted,
-                        disabledForegroundColor: KadenzBrand.onPaper,
-                        minimumSize: const Size(64, 48),
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 24,
-                          vertical: 8,
+                    child: FocusRing(
+                      child: FilledButton(
+                        onPressed: _busy.contains(ticket.id)
+                            ? null
+                            : () => unawaited(_letIn(ticket)),
+                        style: FilledButton.styleFrom(
+                          backgroundColor: KadenzBrand.paper,
+                          foregroundColor: KadenzBrand.onPaper,
+                          disabledBackgroundColor: KadenzBrand.muted,
+                          disabledForegroundColor: KadenzBrand.onPaper,
+                          minimumSize: const Size(64, 48),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 24,
+                            vertical: 8,
+                          ),
+                          textStyle: KadenzBrand.text(
+                            17,
+                            weight: FontWeight.w600,
+                          ),
+                          shape: const StadiumBorder(),
                         ),
-                        textStyle: KadenzBrand.text(
-                          17,
-                          weight: FontWeight.w600,
-                        ),
-                        shape: const StadiumBorder(),
+                        child: Text(l.searchLetIn),
                       ),
-                      child: Text(l.searchLetIn),
                     ),
                   ),
               ],
@@ -363,7 +399,7 @@ class _NameOrCodeScreenState extends State<NameOrCodeScreen> {
                 style: KadenzBrand.text(
                   16,
                   weight: FontWeight.w600,
-                  color: const Color(0xFFFFB4AB),
+                  color: KadenzBrand.problem,
                 ),
               ),
             ),
@@ -371,4 +407,35 @@ class _NameOrCodeScreenState extends State<NameOrCodeScreen> {
       ),
     );
   }
+}
+
+/// What came of "let in": colour and symbol as on the answer screen.
+class _LetInResult extends StatelessWidget {
+  const _LetInResult({required this.verdict, required this.text});
+
+  final Verdict verdict;
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    container: true,
+    liveRegion: true,
+    child: Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        SymbolIcon(verdict.symbol, size: 24, color: verdict.ground),
+        const SizedBox(width: 8),
+        Flexible(
+          child: Text(
+            text,
+            style: KadenzBrand.text(
+              18,
+              weight: FontWeight.w600,
+              color: verdict.ground,
+            ),
+          ),
+        ),
+      ],
+    ),
+  );
 }

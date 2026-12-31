@@ -56,7 +56,6 @@ class Outcome {
     this.eventTitle,
     this.eventStartsAt,
     this.listAt,
-    this.message,
   });
 
   final Verdict verdict;
@@ -75,9 +74,6 @@ class Outcome {
 
   /// Set when the list on this phone answered: the time the list was made.
   final DateTime? listAt;
-
-  /// The server's own words, kept for answers this build does not know.
-  final String? message;
 
   bool get fromList => listAt != null;
 }

@@ -235,7 +235,6 @@ void main() {
         rig.server.onCheck = (_) => answer();
         await rig.see(code);
         expect(rig.verdict, Verdict.notChecked, reason: code);
-        expect(rig.outcome!.message, 'says checked_out', reason: code);
       }
       expect(rig.machine.inside, 137);
       await rig.close();

@@ -10,13 +10,21 @@
   "scannerManualEntryHint": "TIX-XXXXXXXX",
   "scannerManualEntryCancel": "Abbrechen",
   "scannerManualEntryValidate": "Prüfen",
-  "manifestRejectionSignatureInvalid": "Die Liste wurde unterwegs verändert.",
-  "manifestRejectionSignatureMissing": "Der Liste fehlt die Unterschrift von Kadenz.",
-  "manifestRejectionSignatureUnknownKey": "Diese App kennt die Unterschrift nicht. Lade die neue Version.",
-  "manifestRejectionMalformed": "Die Liste ist nicht lesbar.",
-  "manifestRejectionWrongEvent": "Die Liste gehört zu einem anderen Event.",
-  "offlineManifestUnverified": "Ob die Liste von Kadenz ist, kann diese App noch nicht prüfen.",
-  "buildRefused": "Diese Version der App ist nicht sicher und startet nicht. Lade die neue Version.",
+  "manifestRejectionSignatureInvalid": "Sie wurde unterwegs verändert. Lade sie noch mal.",
+  "manifestRejectionSignatureMissing": "Ihr fehlt die Unterschrift von Kadenz. Lade sie noch mal.",
+  "manifestRejectionSignatureUnknownKey": "Diese App ist zu alt dafür. Hol Dir das Update.",
+  "manifestRejectionMalformed": "Sie ist nicht lesbar. Lade sie noch mal.",
+  "manifestRejectionWrongEvent": "Sie gehört zu einem anderen Event. Lade sie noch mal.",
+  "offlineManifestUnverified": "Ob die Ticketliste echt ist, prüft diese App noch nicht. Du kannst trotzdem scannen.",
+  "buildRefused": "Diese Version der App ist nicht sicher und startet nicht. Hol Dir das Update.",
+  "fieldMissing": "Hier fehlt noch was.",
+  "stripHeld": "Bleibt stehen. Tippen schließt.",
+  "searchAdmitted": "JA, drin seit {time} Uhr",
+  "@searchAdmitted": {"placeholders": {"time": {"type": "String"}}},
+  "searchCount": "{count, plural, =1{1 Treffer} other{{count} Treffer}}",
+  "@searchCount": {"placeholders": {"count": {"type": "int"}}},
+  "moreReloadHint": "Tipp, um noch mal zu laden.",
+  "moreListLoaded": "Ticketliste geladen.",
   "splashLabel": "Kadenz Einlasskontrolle",
   "back": "Zurück",
   "cancel": "Abbrechen",
@@ -28,7 +36,7 @@
   "loginShow": "Zeigen",
   "loginHide": "Verbergen",
   "loginForgot": "Passwort vergessen",
-  "loginForgotBody": "Setz es bei Kadenz im Web zurück, auf kadenz.live. Danach meldest Du Dich hier an.",
+  "loginForgotBody": "Setz es auf kadenz.live zurück. Danach meldest Du Dich hier an.",
   "loginWrong": "E-Mail oder Passwort stimmt nicht.",
   "loginNoNetwork": "Kein Netz. Zum Anmelden brauchst Du Netz.",
   "loginFailed": "Das Anmelden hat nicht geklappt. Versuch es noch mal.",
@@ -37,20 +45,20 @@
   "codeHeadline": "Noch sechs Ziffern.",
   "codeLead": "Sie stehen in Deiner Authenticator-App. Nach der letzten geht es von allein weiter.",
   "codeFieldLabel": "Code mit sechs Ziffern",
-  "codeOtherWay": "Anders bestätigen",
+  "codeOtherWay": "Wiederherstellungscode nehmen",
   "codeWrong": "Der Code stimmt nicht. Nimm den neuen aus der App.",
   "codeExpired": "Das hat zu lange gedauert. Gib Dein Passwort noch mal ein.",
-  "codeUnreadable": "Deine Authenticator-App passt nicht mehr. Richte sie im Web neu ein.",
+  "codeUnreadable": "Deine Authenticator-App passt nicht mehr. Richte sie auf kadenz.live neu ein.",
   "recoveryHeadline": "Dein Wiederherstellungscode.",
   "recoveryLead": "Jeder geht nur einmal.",
   "recoveryLabel": "Wiederherstellungscode",
   "recoveryConfirm": "Bestätigen",
   "recoveryUseApp": "Code aus der App nehmen",
   "passkeyHeadline": "Passkeys gehen hier noch nicht.",
-  "passkeyBody": "Melde Dich auf einem anderen Weg an: Richte bei Kadenz im Web eine Authenticator-App ein, dann klappt es hier.",
-  "reloginHeadline": "Kurz neu\nanmelden.",
-  "reloginLead": "Deine 24 Stunden sind um.",
-  "reloginWaiting": "{count, plural, =1{1 Einlass ist noch auf diesem Handy und geht danach raus.} other{{count} Einlässe sind noch auf diesem Handy und gehen danach raus.}}",
+  "passkeyBody": "Richte auf kadenz.live eine Authenticator-App ein. Dann kannst Du Dich hier anmelden.",
+  "reloginHeadline": "Melde Dich\nnoch mal an.",
+  "reloginLead": "Du bist abgemeldet. Eine Anmeldung hält 24 Stunden.",
+  "reloginWaiting": "{count, plural, =1{1 Person ist noch nicht nachgetragen. Das macht die App nach dem Anmelden.} other{{count} Leute sind noch nicht nachgetragen. Das macht die App nach dem Anmelden.}}",
   "@reloginWaiting": {
     "placeholders": {
       "count": {
@@ -58,9 +66,9 @@
       }
     }
   },
-  "reloginButton": "Anmelden und weiter scannen",
+  "reloginButton": "Anmelden und weiterscannen",
   "sessionHeadline": "Melde Dich\nnoch mal an.",
-  "sessionBody": "Sonst bist Du um {time} Uhr abgemeldet, mitten im Einlass. Eine Anmeldung hält 24 Stunden.",
+  "sessionBody": "Um {time} Uhr bist Du sonst abgemeldet, mitten im Einlass. Eine Anmeldung hält 24 Stunden.",
   "@sessionBody": {
     "placeholders": {
       "time": {
@@ -68,7 +76,7 @@
       }
     }
   },
-  "sessionNow": "Neu anmelden",
+  "sessionNow": "Noch mal anmelden",
   "sessionLater": "Später",
   "eventsHeadline": "Wo stehst Du\nheute?",
   "eventsToday": "Heute, {date}",
@@ -114,7 +122,7 @@
   "eventsNoneBody": "Du bist bei keinem Event für den Einlass eingetragen. Das machen die Veranstalter.",
   "eventsNoneTell": "Gib ihnen diese Adresse:",
   "eventsReload": "Noch mal nachsehen",
-  "eventsStored": "Kein Netz. Das ist der Stand von vorhin.",
+  "eventsStored": "Kein Netz. Das sind die Events vom letzten Mal.",
   "eventsNoNetwork": "Kein Netz.",
   "eventsNoAnswer": "Kadenz antwortet gerade nicht.",
   "scannerOfTotal": "von {total} drin",
@@ -138,12 +146,12 @@
   },
   "scannerTorch": "Licht",
   "scannerNameOrCode": "Name oder Code",
-  "scannerNameNeedsNetwork": "Name nur mit Netz",
+  "scannerNameNeedsNetwork": "Suche nur mit Netz",
   "scannerMore": "Mehr",
   "scannerHint": "Halt das Ticket vor die Kamera.",
   "scannerChecking": "Wird geprüft",
   "offlineTitle": "Kein Netz. Scann einfach weiter.",
-  "offlineWaiting": "{count, plural, =0{Was Du einlässt, geht später von allein raus.} =1{1 Einlass wartet hier und geht später von allein raus.} other{{count} Einlässe warten hier und gehen später von allein raus.}}",
+  "offlineWaiting": "{count, plural, =0{Die App merkt sich, wen Du einlässt.} =1{Die App trägt 1 Person später nach.} other{Die App trägt {count} Leute später nach.}}",
   "@offlineWaiting": {
     "placeholders": {
       "count": {
@@ -151,9 +159,9 @@
       }
     }
   },
-  "offlineNoList": "Kein Netz. Auf diesem Handy ist noch keine Liste.",
+  "offlineNoList": "Kein Netz, keine Ticketliste. Such Dir kurz Netz.",
   "backTitle": "Netz ist wieder da.",
-  "backSending": "{count, plural, =1{1 Einlass wird gesendet. Du kannst weiter scannen.} other{{count} Einlässe werden gesendet. Du kannst weiter scannen.}}",
+  "backSending": "{count, plural, =1{Scann weiter. Die App trägt 1 Person nach.} other{Scann weiter. Die App trägt {count} Leute nach.}}",
   "@backSending": {
     "placeholders": {
       "count": {
@@ -163,18 +171,18 @@
   },
   "cameraDenied": "Die App darf die Kamera nicht benutzen.",
   "cameraDeniedHint": "Erlaub die Kamera in den Einstellungen des Handys.",
-  "cameraUnsupported": "Keine Kamera verfügbar",
-  "cameraError": "Kamerafehler",
+  "cameraUnsupported": "Keine Kamera gefunden.",
+  "cameraError": "Die Kamera geht gerade nicht.",
   "cameraFaultHint": "Nimm „Name oder Code“.",
-  "cameraRetry": "Erneut versuchen",
+  "cameraRetry": "Noch mal versuchen",
   "verdictYes": "JA",
   "verdictAlreadyIn": "SCHON\nDRIN",
-  "verdictOtherEvent": "ANDERES\nEVENT",
-  "verdictOtherDay": "ANDERER\nTAG",
-  "verdictNotValid": "NICHT\nGÜLTIG",
+  "verdictOtherEvent": "FALSCHES\nEVENT",
+  "verdictOtherDay": "FALSCHER\nTAG",
+  "verdictNotValid": "UNGÜLTIG",
   "verdictNoTicket": "KEIN\nTICKET",
   "verdictNotChecked": "NICHT\nGEPRÜFT",
-  "verdictNotInList": "NICHT IN\nDER LISTE",
+  "verdictNotInList": "NICHT\nGEFUNDEN",
   "resultOnePerson": "1 Person",
   "resultTicketNumber": "Ticket {number}",
   "@resultTicketNumber": {
@@ -219,7 +227,7 @@
       }
     }
   },
-  "detailOtherDayFrom": "{event} ist ab {date}.",
+  "detailOtherDayFrom": "{event} beginnt am {date}.",
   "@detailOtherDayFrom": {
     "placeholders": {
       "event": {
@@ -230,7 +238,7 @@
       }
     }
   },
-  "detailOtherDay": "{event} ist nicht heute.",
+  "detailOtherDay": "{event} ist an einem anderen Tag.",
   "@detailOtherDay": {
     "placeholders": {
       "event": {
@@ -238,21 +246,21 @@
       }
     }
   },
-  "detailWithdrawn": "Zurückgegeben oder beendet.",
+  "detailWithdrawn": "Dieses Ticket gibt es nicht mehr.",
   "detailCancelled": "Das Event ist abgesagt.",
-  "detailHeld": "Für dieses Event gibt es gerade keinen Einlass.",
-  "detailOver": "Der Einlass ist vorbei.",
-  "detailOutdatedCode": "Das ist ein alter Code.",
-  "detailListInvalid": "In der Liste steht: nicht gültig.",
+  "detailHeld": "Für dieses Event gibt es gerade keinen Einlass. Frag bei den Veranstaltern.",
+  "detailOver": "Das Event ist vorbei.",
+  "detailOutdatedCode": "Es gibt einen neueren Code.",
+  "detailListInvalid": "So steht es auf der Ticketliste.",
   "detailNoTicket": "Der Code ist nicht von Kadenz.",
-  "detailTypedUnknown": "Diesen Code gibt es hier nicht.",
+  "detailTypedUnknown": "Den Code gibt es nicht. Vertippt?",
   "detailServerSilent": "Kadenz antwortet gerade nicht.",
-  "detailNoList": "Kein Netz, und auf diesem Handy ist noch keine Liste.",
-  "detailListTooOld": "Kein Netz, und die Liste ist zu alt.",
-  "detailNotAllowed": "Du bist für dieses Event nicht für den Einlass eingetragen.",
-  "detailUnknownAnswer": "Diese App kann die Antwort nicht lesen.",
-  "detailEventGone": "Dieses Event ist nicht mehr da. Wähl es neu.",
-  "detailCodeNeedsNetwork": "Codes von Hand brauchen Netz.",
+  "detailNoList": "Kein Netz, keine Ticketliste.",
+  "detailListTooOld": "Kein Netz, Ticketliste zu alt.",
+  "detailNotAllowed": "Für das Event von eben bist Du nicht mehr eingetragen. Frag bei den Veranstaltern.",
+  "detailUnknownAnswer": "Die App versteht die Antwort nicht.",
+  "detailEventGone": "Das Event gibt es nicht mehr. Wähl unter „Mehr“ ein anderes.",
+  "detailCodeNeedsNetwork": "Ohne Netz kannst Du nur scannen.",
   "detailNotInList": "Vielleicht erst nach {time} Uhr gebucht.",
   "@detailNotInList": {
     "placeholders": {
@@ -261,27 +269,30 @@
       }
     }
   },
-  "sayAlreadyIn": "„Mit dem Ticket ist schon jemand drin. Habt Ihr noch ein zweites?“",
-  "sayOtherEvent": "„Das ist für ein anderes Event. Schau mal, ob Du noch eins hast.“",
-  "sayOtherDayFrom": "„Dein Ticket ist erst für {weekday}. Heute kommst Du damit nicht rein.“",
+  "sayAlreadyIn": "„Mit dem Ticket ist schon jemand drin. Hast Du noch eins?“",
+  "sayOtherEvent": "„Das Ticket ist für ein anderes Event. Hast Du noch eins?“",
+  "sayOtherDayFrom": "„Dein Ticket ist erst für {date}. Heute leider noch nicht.“",
   "@sayOtherDayFrom": {
     "placeholders": {
-      "weekday": {
+      "date": {
         "type": "String"
       }
     }
   },
-  "sayOtherDay": "„Dein Ticket ist für einen anderen Tag. Heute kommst Du damit nicht rein.“",
-  "sayNotValid": "„Dein Ticket gilt nicht mehr. Schau bitte in Deine Mails, da steht mehr dazu.“",
-  "sayNoTicket": "„Das ist ein anderer Code. Hast Du die Mail mit dem Ticket?“",
-  "sayNotChecked": "„Moment, lass das Handy bitte noch kurz da.“",
-  "sayNotInList": "„Stell Dich kurz an die Seite, ich frag nach.“",
+  "sayOtherDay": "„Dein Ticket ist leider für einen anderen Tag. Hast Du noch eins?“",
+  "sayNotValid": "„Das Ticket gilt leider nicht. Schau bitte mal in Deine Mails.“",
+  "sayNoTicket": "„Der Code passt hier nicht. Hast Du die Mail mit dem Ticket?“",
+  "sayNotChecked": "„Moment bitte, halt das Ticket noch kurz hin.“",
+  "sayNotInList": "„Stell Dich bitte kurz an die Seite, ich frag nach.“",
+  "sayOldCode": "„Das ist ein alter Code. Hast Du eine neuere Mail?“",
+  "sayCancelled": "„Das Event ist leider abgesagt. Schau bitte in Deine Mails.“",
+  "sayBlocked": "„Gerade darf ich niemanden reinlassen. Ich frag kurz nach.“",
   "noteRetrying": "Die App versucht es von allein weiter.",
   "noteStamp": "Stempel auf der Hand? Dann rein.",
-  "noteNotYet": "Noch nicht einlassen.",
-  "noteScanAgain": "Scan noch mal.",
-  "noteScanWithNetwork": "Mit Netz noch mal scannen.",
-  "noteCheckedWithList": "Mit der Liste von {time} Uhr geprüft. Darin stehen keine Namen.",
+  "noteNotYet": "Noch nicht einlassen. Scann noch mal.",
+  "noteScanAgain": "Scann noch mal.",
+  "noteScanWithNetwork": "Frag bei den Veranstaltern. Sobald Netz da ist, scann noch mal.",
+  "noteCheckedWithList": "Ohne Netz geprüft, Stand {time} Uhr. Darum kein Name.",
   "@noteCheckedWithList": {
     "placeholders": {
       "time": {
@@ -290,7 +301,7 @@
     }
   },
   "stripNext": "Nächstes Ticket hier ins Bild",
-  "stripKeep": "Handy hier im Bild lassen",
+  "stripKeep": "Ticket hier im Bild lassen",
   "countInside": "{count} drin",
   "@countInside": {
     "placeholders": {
@@ -328,12 +339,12 @@
   "searchAsk": "„Wer von Euch hat gebucht?“",
   "searchNobodyBody": "Alle Tickets einer Buchung laufen auf einen Namen. Der Code vom Ticket geht auch.",
   "searchMore": "Es gibt mehr Treffer. Tipp mehr vom Namen.",
-  "searchNoNetwork": "Kein Netz. Die Suche braucht Netz.",
-  "searchNoAnswer": "Kadenz antwortet gerade nicht. Tipp noch mal.",
-  "searchOtherDay": "Heute ist dafür kein Einlass.",
-  "searchGone": "Dieses Ticket gibt es nicht mehr.",
-  "searchFailed": "Das hat nicht geklappt.",
-  "doublesPassed": "{count, plural, =1{1 passt.} other{{count} passen.}}",
+  "searchNoNetwork": "Kein Netz. Versuch es noch mal, sobald Netz da ist.",
+  "searchNoAnswer": "Kadenz antwortet gerade nicht. Versuch es noch mal.",
+  "searchOtherDay": "Falscher Tag. Das Ticket gilt heute nicht.",
+  "searchGone": "Dieses Ticket gibt es nicht mehr. Such noch mal nach dem Namen.",
+  "searchFailed": "Das hat nicht geklappt. Versuch es noch mal.",
+  "doublesPassed": "{count, plural, =1{1 ist nachgetragen.} other{{count} sind nachgetragen.}}",
   "@doublesPassed": {
     "placeholders": {
       "count": {
@@ -349,7 +360,7 @@
       }
     }
   },
-  "doublesRefused": "{count, plural, =1{1 passt nicht.} other{{count} passen nicht.}}",
+  "doublesRefused": "{count, plural, =1{{count} wurde abgelehnt.} other{{count} wurden abgelehnt.}}",
   "@doublesRefused": {
     "placeholders": {
       "count": {
@@ -357,8 +368,8 @@
       }
     }
   },
-  "doublesBody": "Ohne Netz konnten zwei Handys nichts voneinander wissen. Die Leute sind drin, Du musst nichts tun.",
-  "doublesRefusedBody": "Manche Einlässe hat Kadenz nicht angenommen. Sag dem Veranstalter Bescheid.",
+  "doublesBody": "Ohne Netz wissen zwei Handys nichts voneinander. Wegen doppelter Tickets musst Du nichts tun.",
+  "doublesRefusedBody": "Kadenz hat nicht alle Tickets angenommen. Die Leute sind aber schon drin. Sag den Veranstaltern Bescheid.",
   "doublesTicket": "Ticket …{suffix}",
   "@doublesTicket": {
     "placeholders": {
@@ -383,15 +394,15 @@
       }
     }
   },
-  "reasonNotEligible": "Ticket nicht gültig",
-  "reasonDoorClosed": "Anderer Tag",
+  "reasonNotEligible": "Ungültig",
+  "reasonDoorClosed": "Falscher Tag",
   "reasonUnknown": "Unbekanntes Ticket",
   "reasonOther": "Nicht angenommen",
-  "keepScanning": "Weiter scannen",
+  "keepScanning": "Weiterscannen",
   "moreRecent": "Zuletzt",
   "moreRecentEmpty": "Noch nichts.",
   "moreSounds": "So klingt es",
-  "moreSoundNo": "Nein",
+  "moreSoundNo": "NEIN",
   "moreDoor": "Einlass",
   "moreOtherEvent": "Anderes Event",
   "moreNow": "Jetzt: {value}",
@@ -405,7 +416,7 @@
   "moreOtherCamera": "Andere Kamera",
   "moreCameraBack": "hinten",
   "moreCameraFront": "vorne",
-  "moreReady": "Bereit ohne Netz",
+  "moreReady": "Geht auch ohne Netz",
   "moreReadyDetail": "{count, plural, =1{1 Ticket} other{{count} Tickets}} auf diesem Handy, Stand {time} Uhr",
   "@moreReadyDetail": {
     "placeholders": {
@@ -417,9 +428,9 @@
       }
     }
   },
-  "moreNotReady": "Noch nicht bereit ohne Netz",
-  "moreNotReadyDetail": "Die Liste ist nicht geladen. Tipp zum Laden.",
-  "moreListRejected": "Neue Liste abgelehnt: {reason}",
+  "moreNotReady": "Geht noch nicht ohne Netz",
+  "moreNotReadyDetail": "Tipp hier und lade die Ticketliste, solange Du Netz hast.",
+  "moreListRejected": "Neue Ticketliste abgelehnt. {reason}",
   "@moreListRejected": {
     "placeholders": {
       "reason": {
@@ -427,7 +438,7 @@
       }
     }
   },
-  "moreWaiting": "{count, plural, =1{1 Einlass wartet noch auf dem Handy.} other{{count} Einlässe warten noch auf dem Handy.}}",
+  "moreWaiting": "{count, plural, =1{1 Person ist noch nicht nachgetragen.} other{{count} Leute sind noch nicht nachgetragen.}}",
   "@moreWaiting": {
     "placeholders": {
       "count": {
@@ -435,5 +446,5 @@
       }
     }
   },
-  "signOutWaitingBody": "Auf diesem Handy warten noch Einlässe. Sie gehen erst raus, wenn Du Dich wieder mit diesem Account anmeldest."
+  "signOutWaitingBody": "Noch sind nicht alle Leute nachgetragen. Das klappt erst, wenn Du Dich hier wieder mit diesem Account anmeldest."
 }

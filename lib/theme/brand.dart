@@ -18,6 +18,9 @@ class KadenzBrand {
   /// The bronze of the repeat sign: links, the active field, the torch.
   static const Color bronze = Color(0xFFC8A56F);
 
+  /// Text that says something went wrong, on the dark ground.
+  static const Color problem = Color(0xFFFFB4AB);
+
   static const Color onPaper = Color(0xFF1B1B1B);
 
   /// Secondary text on [ink].

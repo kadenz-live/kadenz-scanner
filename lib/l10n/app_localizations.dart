@@ -161,44 +161,80 @@ abstract class AppLocalizations {
   /// No description provided for @manifestRejectionSignatureInvalid.
   ///
   /// In de, this message translates to:
-  /// **'Die Liste wurde unterwegs verändert.'**
+  /// **'Sie wurde unterwegs verändert. Lade sie noch mal.'**
   String get manifestRejectionSignatureInvalid;
 
   /// No description provided for @manifestRejectionSignatureMissing.
   ///
   /// In de, this message translates to:
-  /// **'Der Liste fehlt die Unterschrift von Kadenz.'**
+  /// **'Ihr fehlt die Unterschrift von Kadenz. Lade sie noch mal.'**
   String get manifestRejectionSignatureMissing;
 
   /// No description provided for @manifestRejectionSignatureUnknownKey.
   ///
   /// In de, this message translates to:
-  /// **'Diese App kennt die Unterschrift nicht. Lade die neue Version.'**
+  /// **'Diese App ist zu alt dafür. Hol Dir das Update.'**
   String get manifestRejectionSignatureUnknownKey;
 
   /// No description provided for @manifestRejectionMalformed.
   ///
   /// In de, this message translates to:
-  /// **'Die Liste ist nicht lesbar.'**
+  /// **'Sie ist nicht lesbar. Lade sie noch mal.'**
   String get manifestRejectionMalformed;
 
   /// No description provided for @manifestRejectionWrongEvent.
   ///
   /// In de, this message translates to:
-  /// **'Die Liste gehört zu einem anderen Event.'**
+  /// **'Sie gehört zu einem anderen Event. Lade sie noch mal.'**
   String get manifestRejectionWrongEvent;
 
   /// No description provided for @offlineManifestUnverified.
   ///
   /// In de, this message translates to:
-  /// **'Ob die Liste von Kadenz ist, kann diese App noch nicht prüfen.'**
+  /// **'Ob die Ticketliste echt ist, prüft diese App noch nicht. Du kannst trotzdem scannen.'**
   String get offlineManifestUnverified;
 
   /// No description provided for @buildRefused.
   ///
   /// In de, this message translates to:
-  /// **'Diese Version der App ist nicht sicher und startet nicht. Lade die neue Version.'**
+  /// **'Diese Version der App ist nicht sicher und startet nicht. Hol Dir das Update.'**
   String get buildRefused;
+
+  /// No description provided for @fieldMissing.
+  ///
+  /// In de, this message translates to:
+  /// **'Hier fehlt noch was.'**
+  String get fieldMissing;
+
+  /// No description provided for @stripHeld.
+  ///
+  /// In de, this message translates to:
+  /// **'Bleibt stehen. Tippen schließt.'**
+  String get stripHeld;
+
+  /// No description provided for @searchAdmitted.
+  ///
+  /// In de, this message translates to:
+  /// **'JA, drin seit {time} Uhr'**
+  String searchAdmitted(String time);
+
+  /// No description provided for @searchCount.
+  ///
+  /// In de, this message translates to:
+  /// **'{count, plural, =1{1 Treffer} other{{count} Treffer}}'**
+  String searchCount(int count);
+
+  /// No description provided for @moreReloadHint.
+  ///
+  /// In de, this message translates to:
+  /// **'Tipp, um noch mal zu laden.'**
+  String get moreReloadHint;
+
+  /// No description provided for @moreListLoaded.
+  ///
+  /// In de, this message translates to:
+  /// **'Ticketliste geladen.'**
+  String get moreListLoaded;
 
   /// No description provided for @splashLabel.
   ///
@@ -269,7 +305,7 @@ abstract class AppLocalizations {
   /// No description provided for @loginForgotBody.
   ///
   /// In de, this message translates to:
-  /// **'Setz es bei Kadenz im Web zurück, auf kadenz.live. Danach meldest Du Dich hier an.'**
+  /// **'Setz es auf kadenz.live zurück. Danach meldest Du Dich hier an.'**
   String get loginForgotBody;
 
   /// No description provided for @loginWrong.
@@ -323,7 +359,7 @@ abstract class AppLocalizations {
   /// No description provided for @codeOtherWay.
   ///
   /// In de, this message translates to:
-  /// **'Anders bestätigen'**
+  /// **'Wiederherstellungscode nehmen'**
   String get codeOtherWay;
 
   /// No description provided for @codeWrong.
@@ -341,7 +377,7 @@ abstract class AppLocalizations {
   /// No description provided for @codeUnreadable.
   ///
   /// In de, this message translates to:
-  /// **'Deine Authenticator-App passt nicht mehr. Richte sie im Web neu ein.'**
+  /// **'Deine Authenticator-App passt nicht mehr. Richte sie auf kadenz.live neu ein.'**
   String get codeUnreadable;
 
   /// No description provided for @recoveryHeadline.
@@ -383,31 +419,31 @@ abstract class AppLocalizations {
   /// No description provided for @passkeyBody.
   ///
   /// In de, this message translates to:
-  /// **'Melde Dich auf einem anderen Weg an: Richte bei Kadenz im Web eine Authenticator-App ein, dann klappt es hier.'**
+  /// **'Richte auf kadenz.live eine Authenticator-App ein. Dann kannst Du Dich hier anmelden.'**
   String get passkeyBody;
 
   /// No description provided for @reloginHeadline.
   ///
   /// In de, this message translates to:
-  /// **'Kurz neu\nanmelden.'**
+  /// **'Melde Dich\nnoch mal an.'**
   String get reloginHeadline;
 
   /// No description provided for @reloginLead.
   ///
   /// In de, this message translates to:
-  /// **'Deine 24 Stunden sind um.'**
+  /// **'Du bist abgemeldet. Eine Anmeldung hält 24 Stunden.'**
   String get reloginLead;
 
   /// No description provided for @reloginWaiting.
   ///
   /// In de, this message translates to:
-  /// **'{count, plural, =1{1 Einlass ist noch auf diesem Handy und geht danach raus.} other{{count} Einlässe sind noch auf diesem Handy und gehen danach raus.}}'**
+  /// **'{count, plural, =1{1 Person ist noch nicht nachgetragen. Das macht die App nach dem Anmelden.} other{{count} Leute sind noch nicht nachgetragen. Das macht die App nach dem Anmelden.}}'**
   String reloginWaiting(int count);
 
   /// No description provided for @reloginButton.
   ///
   /// In de, this message translates to:
-  /// **'Anmelden und weiter scannen'**
+  /// **'Anmelden und weiterscannen'**
   String get reloginButton;
 
   /// No description provided for @sessionHeadline.
@@ -419,13 +455,13 @@ abstract class AppLocalizations {
   /// No description provided for @sessionBody.
   ///
   /// In de, this message translates to:
-  /// **'Sonst bist Du um {time} Uhr abgemeldet, mitten im Einlass. Eine Anmeldung hält 24 Stunden.'**
+  /// **'Um {time} Uhr bist Du sonst abgemeldet, mitten im Einlass. Eine Anmeldung hält 24 Stunden.'**
   String sessionBody(String time);
 
   /// No description provided for @sessionNow.
   ///
   /// In de, this message translates to:
-  /// **'Neu anmelden'**
+  /// **'Noch mal anmelden'**
   String get sessionNow;
 
   /// No description provided for @sessionLater.
@@ -515,7 +551,7 @@ abstract class AppLocalizations {
   /// No description provided for @eventsStored.
   ///
   /// In de, this message translates to:
-  /// **'Kein Netz. Das ist der Stand von vorhin.'**
+  /// **'Kein Netz. Das sind die Events vom letzten Mal.'**
   String get eventsStored;
 
   /// No description provided for @eventsNoNetwork.
@@ -557,7 +593,7 @@ abstract class AppLocalizations {
   /// No description provided for @scannerNameNeedsNetwork.
   ///
   /// In de, this message translates to:
-  /// **'Name nur mit Netz'**
+  /// **'Suche nur mit Netz'**
   String get scannerNameNeedsNetwork;
 
   /// No description provided for @scannerMore.
@@ -587,13 +623,13 @@ abstract class AppLocalizations {
   /// No description provided for @offlineWaiting.
   ///
   /// In de, this message translates to:
-  /// **'{count, plural, =0{Was Du einlässt, geht später von allein raus.} =1{1 Einlass wartet hier und geht später von allein raus.} other{{count} Einlässe warten hier und gehen später von allein raus.}}'**
+  /// **'{count, plural, =0{Die App merkt sich, wen Du einlässt.} =1{Die App trägt 1 Person später nach.} other{Die App trägt {count} Leute später nach.}}'**
   String offlineWaiting(int count);
 
   /// No description provided for @offlineNoList.
   ///
   /// In de, this message translates to:
-  /// **'Kein Netz. Auf diesem Handy ist noch keine Liste.'**
+  /// **'Kein Netz, keine Ticketliste. Such Dir kurz Netz.'**
   String get offlineNoList;
 
   /// No description provided for @backTitle.
@@ -605,7 +641,7 @@ abstract class AppLocalizations {
   /// No description provided for @backSending.
   ///
   /// In de, this message translates to:
-  /// **'{count, plural, =1{1 Einlass wird gesendet. Du kannst weiter scannen.} other{{count} Einlässe werden gesendet. Du kannst weiter scannen.}}'**
+  /// **'{count, plural, =1{Scann weiter. Die App trägt 1 Person nach.} other{Scann weiter. Die App trägt {count} Leute nach.}}'**
   String backSending(int count);
 
   /// No description provided for @cameraDenied.
@@ -623,13 +659,13 @@ abstract class AppLocalizations {
   /// No description provided for @cameraUnsupported.
   ///
   /// In de, this message translates to:
-  /// **'Keine Kamera verfügbar'**
+  /// **'Keine Kamera gefunden.'**
   String get cameraUnsupported;
 
   /// No description provided for @cameraError.
   ///
   /// In de, this message translates to:
-  /// **'Kamerafehler'**
+  /// **'Die Kamera geht gerade nicht.'**
   String get cameraError;
 
   /// No description provided for @cameraFaultHint.
@@ -641,7 +677,7 @@ abstract class AppLocalizations {
   /// No description provided for @cameraRetry.
   ///
   /// In de, this message translates to:
-  /// **'Erneut versuchen'**
+  /// **'Noch mal versuchen'**
   String get cameraRetry;
 
   /// No description provided for @verdictYes.
@@ -659,19 +695,19 @@ abstract class AppLocalizations {
   /// No description provided for @verdictOtherEvent.
   ///
   /// In de, this message translates to:
-  /// **'ANDERES\nEVENT'**
+  /// **'FALSCHES\nEVENT'**
   String get verdictOtherEvent;
 
   /// No description provided for @verdictOtherDay.
   ///
   /// In de, this message translates to:
-  /// **'ANDERER\nTAG'**
+  /// **'FALSCHER\nTAG'**
   String get verdictOtherDay;
 
   /// No description provided for @verdictNotValid.
   ///
   /// In de, this message translates to:
-  /// **'NICHT\nGÜLTIG'**
+  /// **'UNGÜLTIG'**
   String get verdictNotValid;
 
   /// No description provided for @verdictNoTicket.
@@ -689,7 +725,7 @@ abstract class AppLocalizations {
   /// No description provided for @verdictNotInList.
   ///
   /// In de, this message translates to:
-  /// **'NICHT IN\nDER LISTE'**
+  /// **'NICHT\nGEFUNDEN'**
   String get verdictNotInList;
 
   /// No description provided for @resultOnePerson.
@@ -731,19 +767,19 @@ abstract class AppLocalizations {
   /// No description provided for @detailOtherDayFrom.
   ///
   /// In de, this message translates to:
-  /// **'{event} ist ab {date}.'**
+  /// **'{event} beginnt am {date}.'**
   String detailOtherDayFrom(String event, String date);
 
   /// No description provided for @detailOtherDay.
   ///
   /// In de, this message translates to:
-  /// **'{event} ist nicht heute.'**
+  /// **'{event} ist an einem anderen Tag.'**
   String detailOtherDay(String event);
 
   /// No description provided for @detailWithdrawn.
   ///
   /// In de, this message translates to:
-  /// **'Zurückgegeben oder beendet.'**
+  /// **'Dieses Ticket gibt es nicht mehr.'**
   String get detailWithdrawn;
 
   /// No description provided for @detailCancelled.
@@ -755,25 +791,25 @@ abstract class AppLocalizations {
   /// No description provided for @detailHeld.
   ///
   /// In de, this message translates to:
-  /// **'Für dieses Event gibt es gerade keinen Einlass.'**
+  /// **'Für dieses Event gibt es gerade keinen Einlass. Frag bei den Veranstaltern.'**
   String get detailHeld;
 
   /// No description provided for @detailOver.
   ///
   /// In de, this message translates to:
-  /// **'Der Einlass ist vorbei.'**
+  /// **'Das Event ist vorbei.'**
   String get detailOver;
 
   /// No description provided for @detailOutdatedCode.
   ///
   /// In de, this message translates to:
-  /// **'Das ist ein alter Code.'**
+  /// **'Es gibt einen neueren Code.'**
   String get detailOutdatedCode;
 
   /// No description provided for @detailListInvalid.
   ///
   /// In de, this message translates to:
-  /// **'In der Liste steht: nicht gültig.'**
+  /// **'So steht es auf der Ticketliste.'**
   String get detailListInvalid;
 
   /// No description provided for @detailNoTicket.
@@ -785,7 +821,7 @@ abstract class AppLocalizations {
   /// No description provided for @detailTypedUnknown.
   ///
   /// In de, this message translates to:
-  /// **'Diesen Code gibt es hier nicht.'**
+  /// **'Den Code gibt es nicht. Vertippt?'**
   String get detailTypedUnknown;
 
   /// No description provided for @detailServerSilent.
@@ -797,37 +833,37 @@ abstract class AppLocalizations {
   /// No description provided for @detailNoList.
   ///
   /// In de, this message translates to:
-  /// **'Kein Netz, und auf diesem Handy ist noch keine Liste.'**
+  /// **'Kein Netz, keine Ticketliste.'**
   String get detailNoList;
 
   /// No description provided for @detailListTooOld.
   ///
   /// In de, this message translates to:
-  /// **'Kein Netz, und die Liste ist zu alt.'**
+  /// **'Kein Netz, Ticketliste zu alt.'**
   String get detailListTooOld;
 
   /// No description provided for @detailNotAllowed.
   ///
   /// In de, this message translates to:
-  /// **'Du bist für dieses Event nicht für den Einlass eingetragen.'**
+  /// **'Für das Event von eben bist Du nicht mehr eingetragen. Frag bei den Veranstaltern.'**
   String get detailNotAllowed;
 
   /// No description provided for @detailUnknownAnswer.
   ///
   /// In de, this message translates to:
-  /// **'Diese App kann die Antwort nicht lesen.'**
+  /// **'Die App versteht die Antwort nicht.'**
   String get detailUnknownAnswer;
 
   /// No description provided for @detailEventGone.
   ///
   /// In de, this message translates to:
-  /// **'Dieses Event ist nicht mehr da. Wähl es neu.'**
+  /// **'Das Event gibt es nicht mehr. Wähl unter „Mehr“ ein anderes.'**
   String get detailEventGone;
 
   /// No description provided for @detailCodeNeedsNetwork.
   ///
   /// In de, this message translates to:
-  /// **'Codes von Hand brauchen Netz.'**
+  /// **'Ohne Netz kannst Du nur scannen.'**
   String get detailCodeNeedsNetwork;
 
   /// No description provided for @detailNotInList.
@@ -839,50 +875,68 @@ abstract class AppLocalizations {
   /// No description provided for @sayAlreadyIn.
   ///
   /// In de, this message translates to:
-  /// **'„Mit dem Ticket ist schon jemand drin. Habt Ihr noch ein zweites?“'**
+  /// **'„Mit dem Ticket ist schon jemand drin. Hast Du noch eins?“'**
   String get sayAlreadyIn;
 
   /// No description provided for @sayOtherEvent.
   ///
   /// In de, this message translates to:
-  /// **'„Das ist für ein anderes Event. Schau mal, ob Du noch eins hast.“'**
+  /// **'„Das Ticket ist für ein anderes Event. Hast Du noch eins?“'**
   String get sayOtherEvent;
 
   /// No description provided for @sayOtherDayFrom.
   ///
   /// In de, this message translates to:
-  /// **'„Dein Ticket ist erst für {weekday}. Heute kommst Du damit nicht rein.“'**
-  String sayOtherDayFrom(String weekday);
+  /// **'„Dein Ticket ist erst für {date}. Heute leider noch nicht.“'**
+  String sayOtherDayFrom(String date);
 
   /// No description provided for @sayOtherDay.
   ///
   /// In de, this message translates to:
-  /// **'„Dein Ticket ist für einen anderen Tag. Heute kommst Du damit nicht rein.“'**
+  /// **'„Dein Ticket ist leider für einen anderen Tag. Hast Du noch eins?“'**
   String get sayOtherDay;
 
   /// No description provided for @sayNotValid.
   ///
   /// In de, this message translates to:
-  /// **'„Dein Ticket gilt nicht mehr. Schau bitte in Deine Mails, da steht mehr dazu.“'**
+  /// **'„Das Ticket gilt leider nicht. Schau bitte mal in Deine Mails.“'**
   String get sayNotValid;
 
   /// No description provided for @sayNoTicket.
   ///
   /// In de, this message translates to:
-  /// **'„Das ist ein anderer Code. Hast Du die Mail mit dem Ticket?“'**
+  /// **'„Der Code passt hier nicht. Hast Du die Mail mit dem Ticket?“'**
   String get sayNoTicket;
 
   /// No description provided for @sayNotChecked.
   ///
   /// In de, this message translates to:
-  /// **'„Moment, lass das Handy bitte noch kurz da.“'**
+  /// **'„Moment bitte, halt das Ticket noch kurz hin.“'**
   String get sayNotChecked;
 
   /// No description provided for @sayNotInList.
   ///
   /// In de, this message translates to:
-  /// **'„Stell Dich kurz an die Seite, ich frag nach.“'**
+  /// **'„Stell Dich bitte kurz an die Seite, ich frag nach.“'**
   String get sayNotInList;
+
+  /// No description provided for @sayOldCode.
+  ///
+  /// In de, this message translates to:
+  /// **'„Das ist ein alter Code. Hast Du eine neuere Mail?“'**
+  String get sayOldCode;
+
+  /// No description provided for @sayCancelled.
+  ///
+  /// In de, this message translates to:
+  /// **'„Das Event ist leider abgesagt. Schau bitte in Deine Mails.“'**
+  String get sayCancelled;
+
+  /// No description provided for @sayBlocked.
+  ///
+  /// In de, this message translates to:
+  /// **'„Gerade darf ich niemanden reinlassen. Ich frag kurz nach.“'**
+  String get sayBlocked;
 
   /// No description provided for @noteRetrying.
   ///
@@ -899,25 +953,25 @@ abstract class AppLocalizations {
   /// No description provided for @noteNotYet.
   ///
   /// In de, this message translates to:
-  /// **'Noch nicht einlassen.'**
+  /// **'Noch nicht einlassen. Scann noch mal.'**
   String get noteNotYet;
 
   /// No description provided for @noteScanAgain.
   ///
   /// In de, this message translates to:
-  /// **'Scan noch mal.'**
+  /// **'Scann noch mal.'**
   String get noteScanAgain;
 
   /// No description provided for @noteScanWithNetwork.
   ///
   /// In de, this message translates to:
-  /// **'Mit Netz noch mal scannen.'**
+  /// **'Frag bei den Veranstaltern. Sobald Netz da ist, scann noch mal.'**
   String get noteScanWithNetwork;
 
   /// No description provided for @noteCheckedWithList.
   ///
   /// In de, this message translates to:
-  /// **'Mit der Liste von {time} Uhr geprüft. Darin stehen keine Namen.'**
+  /// **'Ohne Netz geprüft, Stand {time} Uhr. Darum kein Name.'**
   String noteCheckedWithList(String time);
 
   /// No description provided for @stripNext.
@@ -929,7 +983,7 @@ abstract class AppLocalizations {
   /// No description provided for @stripKeep.
   ///
   /// In de, this message translates to:
-  /// **'Handy hier im Bild lassen'**
+  /// **'Ticket hier im Bild lassen'**
   String get stripKeep;
 
   /// No description provided for @countInside.
@@ -1013,37 +1067,37 @@ abstract class AppLocalizations {
   /// No description provided for @searchNoNetwork.
   ///
   /// In de, this message translates to:
-  /// **'Kein Netz. Die Suche braucht Netz.'**
+  /// **'Kein Netz. Versuch es noch mal, sobald Netz da ist.'**
   String get searchNoNetwork;
 
   /// No description provided for @searchNoAnswer.
   ///
   /// In de, this message translates to:
-  /// **'Kadenz antwortet gerade nicht. Tipp noch mal.'**
+  /// **'Kadenz antwortet gerade nicht. Versuch es noch mal.'**
   String get searchNoAnswer;
 
   /// No description provided for @searchOtherDay.
   ///
   /// In de, this message translates to:
-  /// **'Heute ist dafür kein Einlass.'**
+  /// **'Falscher Tag. Das Ticket gilt heute nicht.'**
   String get searchOtherDay;
 
   /// No description provided for @searchGone.
   ///
   /// In de, this message translates to:
-  /// **'Dieses Ticket gibt es nicht mehr.'**
+  /// **'Dieses Ticket gibt es nicht mehr. Such noch mal nach dem Namen.'**
   String get searchGone;
 
   /// No description provided for @searchFailed.
   ///
   /// In de, this message translates to:
-  /// **'Das hat nicht geklappt.'**
+  /// **'Das hat nicht geklappt. Versuch es noch mal.'**
   String get searchFailed;
 
   /// No description provided for @doublesPassed.
   ///
   /// In de, this message translates to:
-  /// **'{count, plural, =1{1 passt.} other{{count} passen.}}'**
+  /// **'{count, plural, =1{1 ist nachgetragen.} other{{count} sind nachgetragen.}}'**
   String doublesPassed(int count);
 
   /// No description provided for @doublesDouble.
@@ -1055,19 +1109,19 @@ abstract class AppLocalizations {
   /// No description provided for @doublesRefused.
   ///
   /// In de, this message translates to:
-  /// **'{count, plural, =1{1 passt nicht.} other{{count} passen nicht.}}'**
+  /// **'{count, plural, =1{{count} wurde abgelehnt.} other{{count} wurden abgelehnt.}}'**
   String doublesRefused(int count);
 
   /// No description provided for @doublesBody.
   ///
   /// In de, this message translates to:
-  /// **'Ohne Netz konnten zwei Handys nichts voneinander wissen. Die Leute sind drin, Du musst nichts tun.'**
+  /// **'Ohne Netz wissen zwei Handys nichts voneinander. Wegen doppelter Tickets musst Du nichts tun.'**
   String get doublesBody;
 
   /// No description provided for @doublesRefusedBody.
   ///
   /// In de, this message translates to:
-  /// **'Manche Einlässe hat Kadenz nicht angenommen. Sag dem Veranstalter Bescheid.'**
+  /// **'Kadenz hat nicht alle Tickets angenommen. Die Leute sind aber schon drin. Sag den Veranstaltern Bescheid.'**
   String get doublesRefusedBody;
 
   /// No description provided for @doublesTicket.
@@ -1091,13 +1145,13 @@ abstract class AppLocalizations {
   /// No description provided for @reasonNotEligible.
   ///
   /// In de, this message translates to:
-  /// **'Ticket nicht gültig'**
+  /// **'Ungültig'**
   String get reasonNotEligible;
 
   /// No description provided for @reasonDoorClosed.
   ///
   /// In de, this message translates to:
-  /// **'Anderer Tag'**
+  /// **'Falscher Tag'**
   String get reasonDoorClosed;
 
   /// No description provided for @reasonUnknown.
@@ -1115,7 +1169,7 @@ abstract class AppLocalizations {
   /// No description provided for @keepScanning.
   ///
   /// In de, this message translates to:
-  /// **'Weiter scannen'**
+  /// **'Weiterscannen'**
   String get keepScanning;
 
   /// No description provided for @moreRecent.
@@ -1139,7 +1193,7 @@ abstract class AppLocalizations {
   /// No description provided for @moreSoundNo.
   ///
   /// In de, this message translates to:
-  /// **'Nein'**
+  /// **'NEIN'**
   String get moreSoundNo;
 
   /// No description provided for @moreDoor.
@@ -1181,7 +1235,7 @@ abstract class AppLocalizations {
   /// No description provided for @moreReady.
   ///
   /// In de, this message translates to:
-  /// **'Bereit ohne Netz'**
+  /// **'Geht auch ohne Netz'**
   String get moreReady;
 
   /// No description provided for @moreReadyDetail.
@@ -1193,31 +1247,31 @@ abstract class AppLocalizations {
   /// No description provided for @moreNotReady.
   ///
   /// In de, this message translates to:
-  /// **'Noch nicht bereit ohne Netz'**
+  /// **'Geht noch nicht ohne Netz'**
   String get moreNotReady;
 
   /// No description provided for @moreNotReadyDetail.
   ///
   /// In de, this message translates to:
-  /// **'Die Liste ist nicht geladen. Tipp zum Laden.'**
+  /// **'Tipp hier und lade die Ticketliste, solange Du Netz hast.'**
   String get moreNotReadyDetail;
 
   /// No description provided for @moreListRejected.
   ///
   /// In de, this message translates to:
-  /// **'Neue Liste abgelehnt: {reason}'**
+  /// **'Neue Ticketliste abgelehnt. {reason}'**
   String moreListRejected(String reason);
 
   /// No description provided for @moreWaiting.
   ///
   /// In de, this message translates to:
-  /// **'{count, plural, =1{1 Einlass wartet noch auf dem Handy.} other{{count} Einlässe warten noch auf dem Handy.}}'**
+  /// **'{count, plural, =1{1 Person ist noch nicht nachgetragen.} other{{count} Leute sind noch nicht nachgetragen.}}'**
   String moreWaiting(int count);
 
   /// No description provided for @signOutWaitingBody.
   ///
   /// In de, this message translates to:
-  /// **'Auf diesem Handy warten noch Einlässe. Sie gehen erst raus, wenn Du Dich wieder mit diesem Account anmeldest.'**
+  /// **'Noch sind nicht alle Leute nachgetragen. Das klappt erst, wenn Du Dich hier wieder mit diesem Account anmeldest.'**
   String get signOutWaitingBody;
 }
 

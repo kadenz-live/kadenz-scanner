@@ -27,7 +27,7 @@ void main() {
 
   testWidgets('the four sounds can be heard beforehand', (tester) async {
     final door = await openMore(tester);
-    for (final label in ['JA', 'SCHON DRIN', 'Nein', 'NICHT GEPRÜFT']) {
+    for (final label in ['JA', 'SCHON DRIN', 'NEIN', 'NICHT GEPRÜFT']) {
       await tester.ensureVisible(find.text(label));
       await tester.tap(find.text(label));
     }
@@ -37,7 +37,10 @@ void main() {
 
   testWidgets('says that the list is there, and from when', (tester) async {
     await openMore(tester);
-    expect(find.text('Bereit ohne Netz', skipOffstage: false), findsOneWidget);
+    expect(
+      find.text('Geht auch ohne Netz', skipOffstage: false),
+      findsOneWidget,
+    );
     expect(
       find.textContaining(
         '3 Tickets auf diesem Handy, Stand 20:40 Uhr',
@@ -45,6 +48,34 @@ void main() {
       ),
       findsOneWidget,
     );
+    await leave(tester);
+  });
+
+  testWidgets('switching the camera and loading the list say their result', (
+    tester,
+  ) async {
+    final door = await openMore(tester);
+    await tester.ensureVisible(find.text('Andere Kamera'));
+    await tester.tap(find.text('Andere Kamera'));
+    await settle(tester);
+    expect(
+      tester.getSemantics(find.text('Andere Kamera')),
+      containsSemantics(isLiveRegion: true),
+    );
+
+    for (final (offline, result) in [
+      (false, 'Ticketliste geladen.'),
+      (true, 'Das hat nicht geklappt. Versuch es noch mal.'),
+    ]) {
+      door.server.offline = offline;
+      await tester.ensureVisible(find.text('Geht auch ohne Netz'));
+      await tester.tap(find.text('Geht auch ohne Netz'));
+      await settle(tester, 20);
+      expect(
+        tester.getSemantics(find.text(result, skipOffstage: false)),
+        containsSemantics(isLiveRegion: true),
+      );
+    }
     await leave(tester);
   });
 
@@ -62,9 +93,9 @@ void main() {
 
   testWidgets('"Weiter scannen" goes back', (tester) async {
     final door = await openMore(tester);
-    await tester.tap(find.text('Weiter scannen'));
+    await tester.tap(find.text('Weiterscannen'));
     await settle(tester, 20);
-    expect(find.text('Weiter scannen'), findsNothing);
+    expect(find.text('Weiterscannen'), findsNothing);
     expect(door.camera.startCount, 2);
     await leave(tester);
   });

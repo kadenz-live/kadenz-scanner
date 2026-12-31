@@ -97,7 +97,7 @@ void main() {
     expect(
       find.text(
         'Diese Version der App ist nicht sicher und startet nicht. '
-        'Lade die neue Version.',
+        'Hol Dir das Update.',
       ),
       findsOneWidget,
     );

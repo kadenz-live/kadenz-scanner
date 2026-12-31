@@ -43,7 +43,7 @@ void main() {
       await audio.playSuccess();
 
       expect(player.releaseModes, [ReleaseMode.release]);
-      expect(player.playedPaths, ['sounds/success.m4a']);
+      expect(player.playedPaths, ['sounds/success.wav']);
     });
 
     test('playFail plays the fail asset', () async {
@@ -52,7 +52,7 @@ void main() {
 
       await audio.playFail();
 
-      expect(player.playedPaths, ['sounds/fail.m4a']);
+      expect(player.playedPaths, ['sounds/fail.wav']);
     });
 
     test(
@@ -83,8 +83,8 @@ void main() {
         await audio.playSuccess();
 
         expect(players.length, 2);
-        expect(players[0].playedPaths, ['sounds/success.m4a']);
-        expect(players[1].playedPaths, ['sounds/success.m4a']);
+        expect(players[0].playedPaths, ['sounds/success.wav']);
+        expect(players[1].playedPaths, ['sounds/success.wav']);
       },
     );
   });

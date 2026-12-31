@@ -142,7 +142,7 @@ void main() {
   testWidgets('"Anders bestätigen" takes a recovery code', (tester) async {
     await show(tester);
     await signIn(tester, 'code@example.org');
-    await tester.tap(find.text('Anders bestätigen'));
+    await tester.tap(find.text('Wiederherstellungscode nehmen'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField), 'abcd-efgh');
     await tester.tap(find.text('Bestätigen'));
@@ -190,17 +190,18 @@ void main() {
     tester,
   ) async {
     await show(tester, relogin: true);
-    expect(find.text('Kurz neu\nanmelden.'), findsOneWidget);
+    expect(find.text('Melde Dich\nnoch mal an.'), findsOneWidget);
     expect(
       find.text(
-        'Deine 24 Stunden sind um. 4 Einlässe sind noch auf diesem Handy '
-        'und gehen danach raus.',
+        'Du bist abgemeldet. Eine Anmeldung hält 24 Stunden. '
+        '4 Leute sind noch nicht nachgetragen. Das macht die App nach dem '
+        'Anmelden.',
       ),
       findsOneWidget,
     );
     expect(find.text('senta@example.org'), findsOneWidget);
     await tester.enterText(find.byType(TextField).last, 'secret');
-    await tester.tap(find.text('Anmelden und weiter scannen'));
+    await tester.tap(find.text('Anmelden und weiterscannen'));
     await settle(tester);
     expect(signedIn, 1);
   });

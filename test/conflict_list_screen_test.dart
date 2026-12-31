@@ -34,12 +34,15 @@ void main() {
       ),
     );
 
-    expect(find.text('21 passen.\n2 waren doppelt.'), findsOneWidget);
-    expect(find.text('Ticket …7NE'), findsOneWidget);
+    expect(
+      find.text('21 sind nachgetragen.\n2 waren doppelt.'),
+      findsOneWidget,
+    );
+    expect(find.text('Ticket …\u20607NE'), findsOneWidget);
     expect(find.text('20:41 Uhr an einem anderen Handy'), findsNWidgets(2));
     expect(find.text('20:44 Uhr hier'), findsNWidgets(2));
     expect(find.textContaining('Somebody'), findsNothing);
-    expect(find.text('Weiter scannen'), findsOneWidget);
+    expect(find.text('Weiterscannen'), findsOneWidget);
   });
 
   testWidgets('other refusals are counted apart and say why', (tester) async {
@@ -61,10 +64,10 @@ void main() {
       ),
     );
 
-    expect(find.text('1 is fine.\n4 don’t fit.'), findsOneWidget);
+    expect(find.text('1 logged.\n4 were refused.'), findsOneWidget);
     for (final reason in [
-      'Ticket not valid',
-      'Another day',
+      'Not valid',
+      'Wrong day',
       'Unknown ticket',
       'Not accepted',
     ]) {

@@ -51,6 +51,9 @@ class _LoginScreenState extends State<LoginScreen> {
   bool _busy = false;
   bool _showPassword = false;
   String? _error;
+  String? _emailError;
+  String? _passwordError;
+  String? _recoveryError;
 
   AuthService get _auth => widget.services.auth;
 
@@ -98,6 +101,7 @@ class _LoginScreenState extends State<LoginScreen> {
     setState(() {
       _busy = true;
       _error = null;
+      _emailError = _passwordError = _recoveryError = null;
     });
     try {
       await step();
@@ -106,6 +110,8 @@ class _LoginScreenState extends State<LoginScreen> {
       if (!mounted) return;
       setState(() {
         _challenge = challenge;
+        // Offer the password to the password manager before it is gone.
+        TextInput.finishAutofillContext();
         _password.clear();
         _code.clear();
         _recovery.clear();
@@ -142,9 +148,13 @@ class _LoginScreenState extends State<LoginScreen> {
         _error = l.codeExpired;
         return;
       case AuthProblem.wrongCredentials:
-        _error = l.loginWrong;
+        _passwordError = l.loginWrong;
       case AuthProblem.wrongCode:
-        _error = l.codeWrong;
+        if (_step == _Step.recovery) {
+          _recoveryError = l.codeWrong;
+        } else {
+          _error = l.codeWrong;
+        }
       case AuthProblem.codeUnreadable:
         _error = l.codeUnreadable;
       case AuthProblem.locked:
@@ -156,21 +166,41 @@ class _LoginScreenState extends State<LoginScreen> {
     }
   }
 
-  Future<void> _signIn() =>
-      _run(() => _auth.signIn(_email.text.trim(), _password.text));
+  Future<void> _signIn() async {
+    final missing = AppLocalizations.of(context)!.fieldMissing;
+    final email = _email.text.trim();
+    if (email.isEmpty || _password.text.isEmpty) {
+      setState(() {
+        _error = null;
+        _emailError = email.isEmpty ? missing : null;
+        _passwordError = _password.text.isEmpty ? missing : null;
+      });
+      return;
+    }
+    await _run(() => _auth.signIn(email, _password.text));
+  }
 
   Future<void> _sendCode(String code) async {
     if (code.length != 6) return;
     await _run(() => _auth.verifySecondFactor(_challenge!, totp: code));
-    if (mounted && _step == _Step.code) _codeFocus.requestFocus();
+    if (!mounted || _step != _Step.code) return;
+    // The field takes the focus only once it is enabled again.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _codeFocus.requestFocus();
+    });
   }
 
-  Future<void> _sendRecovery() => _run(
-    () => _auth.verifySecondFactor(
-      _challenge!,
-      recoveryCode: _recovery.text.trim(),
-    ),
-  );
+  Future<void> _sendRecovery() async {
+    final code = _recovery.text.trim();
+    if (code.isEmpty) {
+      setState(() {
+        _error = null;
+        _recoveryError = AppLocalizations.of(context)!.fieldMissing;
+      });
+      return;
+    }
+    await _run(() => _auth.verifySecondFactor(_challenge!, recoveryCode: code));
+  }
 
   void _backToPassword() => setState(() {
     _step = _Step.password;
@@ -215,7 +245,7 @@ class _LoginScreenState extends State<LoginScreen> {
           style: KadenzBrand.text(
             16,
             weight: FontWeight.w600,
-            color: const Color(0xFFFFB4AB),
+            color: KadenzBrand.problem,
           ),
         ),
       ),
@@ -296,6 +326,7 @@ class _LoginScreenState extends State<LoginScreen> {
               PillField(
                 label: l.loginEmail,
                 controller: _email,
+                error: _emailError,
                 keyboardType: TextInputType.emailAddress,
                 textInputAction: TextInputAction.next,
                 autofillHints: const [AutofillHints.username],
@@ -304,6 +335,7 @@ class _LoginScreenState extends State<LoginScreen> {
               PillField(
                 label: l.loginPassword,
                 controller: _password,
+                error: _passwordError,
                 obscure: !_showPassword,
                 textInputAction: TextInputAction.go,
                 autofillHints: const [AutofillHints.password],
@@ -360,15 +392,17 @@ class _LoginScreenState extends State<LoginScreen> {
         _CodeBoxes(
           controller: _code,
           focusNode: _codeFocus,
-          label: l.codeFieldLabel,
+          label: [l.codeFieldLabel, ?_error].join('. '),
           enabled: !_busy,
           onChanged: (value) => unawaited(_sendCode(value)),
         ),
         _errorLine(),
         if (_busy)
-          const Padding(
-            padding: EdgeInsets.only(top: 16),
-            child: Center(child: CircularProgressIndicator()),
+          Padding(
+            padding: const EdgeInsets.only(top: 16),
+            child: Center(
+              child: CircularProgressIndicator(semanticsLabel: l.loading),
+            ),
           ),
         if (challenge.hasRecoveryCode)
           Align(
@@ -398,6 +432,7 @@ class _LoginScreenState extends State<LoginScreen> {
       PillField(
         label: l.recoveryLabel,
         controller: _recovery,
+        error: _recoveryError,
         accent: true,
         autofocus: true,
         textInputAction: TextInputAction.go,
@@ -425,7 +460,7 @@ class _LoginScreenState extends State<LoginScreen> {
     top: [
       BackLink(l.back, onPressed: _backToPassword),
       const SizedBox(height: 10),
-      Headline(l.passkeyHeadline),
+      Headline(l.passkeyHeadline, live: true),
       _lead(l.passkeyBody),
     ],
   );

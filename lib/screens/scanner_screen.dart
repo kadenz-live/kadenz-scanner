@@ -13,6 +13,7 @@ import '../scanning/verdict.dart';
 import '../services/offline_controller.dart';
 import '../theme/brand.dart';
 import '../widgets/controls.dart';
+import '../widgets/focus_ring.dart';
 import '../widgets/symbols.dart';
 import 'conflict_list_screen.dart';
 import 'login_screen.dart';
@@ -40,8 +41,11 @@ class ScannerScreen extends StatefulWidget {
   /// the home indicator, and grows a little with large text.
   static double stripHeight(BuildContext context) {
     final scale = MediaQuery.textScalerOf(context).scale(16) / 16;
+    final bottom = MediaQuery.paddingOf(context).bottom;
+    // Sideways the answer needs the height more than the strip does.
+    if (MediaQuery.sizeOf(context).height < 500) return 120 + bottom;
     final content = 162 + 64 * (scale - 1).clamp(0.0, 1.0);
-    return math.max(196, content + MediaQuery.paddingOf(context).bottom);
+    return math.max(196, content + bottom);
   }
 
   @override
@@ -54,6 +58,12 @@ class _ScannerScreenState extends State<ScannerScreen>
   final List<StreamSubscription<String>> _sources = [];
   DoorMachine? _machine;
   int _spoken = 0;
+
+  bool _screenReader = false;
+
+  /// The state of the network the banner shows, and the one already heard.
+  _Network? _shownNetwork;
+  _Network? _heardNetwork;
 
   /// Another screen lies over the scanner.
   bool _covered = false;
@@ -79,6 +89,13 @@ class _ScannerScreenState extends State<ScannerScreen>
     unawaited(_open());
   }
 
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _screenReader = MediaQuery.accessibleNavigationOf(context);
+    _machine?.screenReader = _screenReader;
+  }
+
   Future<void> _open() async {
     final deviceId = await _services.auth.deviceId();
     if (!mounted) return;
@@ -94,6 +111,7 @@ class _ScannerScreenState extends State<ScannerScreen>
       event: widget.event,
       clock: _services.clock,
     )..addListener(_onDoor);
+    machine.screenReader = _screenReader;
     setState(() => _machine = machine);
     await machine.open();
   }
@@ -109,6 +127,16 @@ class _ScannerScreenState extends State<ScannerScreen>
     if (state is Answered && state.serial != _spoken) {
       _spoken = state.serial;
       unawaited(_services.feedback.play(state.outcome.verdict.tone));
+    }
+    final network = _Network.of(machine);
+    if (network == null) {
+      _shownNetwork = _heardNetwork = null;
+    } else if (state is Answered) {
+      // The banner is hidden now; what it showed is not said again.
+      _heardNetwork = _shownNetwork;
+    } else if (state is! Checking) {
+      // While a ticket is checked the answer is about to cover the banner.
+      _shownNetwork = network;
     }
     setState(() {});
     if (_covered) return;
@@ -269,6 +297,7 @@ class _ScannerScreenState extends State<ScannerScreen>
                     now: _services.clock(),
                     retrying: answered.retrying,
                     serial: answered.serial,
+                    onTap: machine.tapAnswer,
                   ),
                 ),
                 Positioned(
@@ -284,6 +313,8 @@ class _ScannerScreenState extends State<ScannerScreen>
                 ),
               ] else
                 _Viewfinder(
+                  announceNetwork:
+                      machine != null && _Network.of(machine) != _heardNetwork,
                   event: widget.event,
                   machine: machine,
                   camera: _camera,
@@ -301,6 +332,7 @@ class _ScannerScreenState extends State<ScannerScreen>
 /// The camera with what lies on it while nothing is being answered.
 class _Viewfinder extends StatelessWidget {
   const _Viewfinder({
+    required this.announceNetwork,
     required this.event,
     required this.machine,
     required this.camera,
@@ -308,6 +340,7 @@ class _Viewfinder extends StatelessWidget {
     required this.onMore,
   });
 
+  final bool announceNetwork;
   final ScannerEvent event;
   final DoorMachine? machine;
   final ScanCamera camera;
@@ -322,77 +355,91 @@ class _Viewfinder extends StatelessWidget {
     final inside = machine?.inside ?? event.ticketsUsed;
     final total = machine?.total ?? event.ticketsTotal;
 
-    return ValueListenableBuilder<ScanCameraStatus>(
-      valueListenable: camera.status,
-      builder: (context, status, _) => Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          ColoredBox(
-            color: KadenzBrand.cameraScrim,
-            child: SafeArea(
-              bottom: false,
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(24, 4, 24, 14),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
+    final header = ColoredBox(
+      color: KadenzBrand.cameraScrim,
+      child: SafeArea(
+        bottom: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(24, 4, 24, 14),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                event.title,
+                style: KadenzBrand.text(18, weight: FontWeight.w600),
+              ),
+              Semantics(
+                label: l.scannerCountLabel(inside, total),
+                excludeSemantics: true,
+                child: Wrap(
+                  spacing: 10,
+                  crossAxisAlignment: WrapCrossAlignment.end,
                   children: [
-                    Text(
-                      event.title,
-                      style: KadenzBrand.text(18, weight: FontWeight.w600),
+                    MediaQuery.withClampedTextScaling(
+                      maxScaleFactor: 1.3,
+                      child: Text(
+                        '$inside',
+                        style: KadenzBrand.display(
+                          64,
+                          color: KadenzBrand.paper,
+                          height: 1.15,
+                        ),
+                      ),
                     ),
-                    Semantics(
-                      label: l.scannerCountLabel(inside, total),
-                      excludeSemantics: true,
-                      child: Wrap(
-                        spacing: 10,
-                        crossAxisAlignment: WrapCrossAlignment.end,
-                        children: [
-                          MediaQuery.withClampedTextScaling(
-                            maxScaleFactor: 1.3,
-                            child: Text(
-                              '$inside',
-                              style: KadenzBrand.display(
-                                64,
-                                color: KadenzBrand.paper,
-                                height: 1.15,
-                              ),
-                            ),
-                          ),
-                          Padding(
-                            padding: const EdgeInsets.only(bottom: 12),
-                            child: Text(
-                              l.scannerOfTotal(total),
-                              style: KadenzBrand.text(
-                                18,
-                                weight: FontWeight.w600,
-                              ),
-                            ),
-                          ),
-                        ],
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 12),
+                      child: Text(
+                        l.scannerOfTotal(total),
+                        style: KadenzBrand.text(18, weight: FontWeight.w600),
                       ),
                     ),
                   ],
                 ),
               ),
+            ],
+          ),
+        ),
+      ),
+    );
+
+    return ValueListenableBuilder<ScanCameraStatus>(
+      valueListenable: camera.status,
+      builder: (context, status, _) => LayoutBuilder(
+        builder: (context, box) => Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            // With large text or little height these scroll, and the buttons
+            // below stay in reach.
+            ConstrainedBox(
+              constraints: BoxConstraints(maxHeight: box.maxHeight * 0.45),
+              child: SingleChildScrollView(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    header,
+                    if (machine != null)
+                      _Banner(machine, announce: announceNetwork),
+                  ],
+                ),
+              ),
             ),
-          ),
-          if (machine != null) _Banner(machine),
-          Expanded(
-            child: status.fault != null
-                ? _CameraFault(
-                    status.fault!,
-                    onRetry: () => unawaited(camera.start()),
-                  )
-                : _Aim(checking: checking),
-          ),
-          _BottomBar(
-            torch: status.torch,
-            online: machine != null && !machine.offline,
-            onTorch: () => unawaited(camera.toggleTorch()),
-            onSearch: onSearch,
-            onMore: machine == null ? null : onMore,
-          ),
-        ],
+            Expanded(
+              child: status.fault != null
+                  ? _CameraFault(
+                      status.fault!,
+                      onRetry: () => unawaited(camera.start()),
+                    )
+                  : _Aim(checking: checking),
+            ),
+            _BottomBar(
+              torch: status.torch,
+              online: machine != null && !machine.offline,
+              onTorch: () => unawaited(camera.toggleTorch()),
+              onSearch: onSearch,
+              onMore: machine == null ? null : onMore,
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -413,37 +460,41 @@ class _Aim extends StatelessWidget {
           constraints: const BoxConstraints(maxWidth: 300, maxHeight: 300),
           child: AspectRatio(
             aspectRatio: 1,
-            child: Semantics(
-              label: l.scannerHint,
-              child: CustomPaint(
-                painter: const CornersPainter(),
-                child: checking
-                    ? Center(
-                        child: Semantics(
-                          liveRegion: true,
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 18,
-                              vertical: 10,
-                            ),
-                            decoration: const ShapeDecoration(
-                              color: KadenzBrand.paper,
-                              shape: StadiumBorder(),
-                            ),
-                            child: Text(
-                              l.scannerChecking,
-                              textAlign: TextAlign.center,
-                              style: KadenzBrand.text(
-                                17,
-                                weight: FontWeight.w600,
-                                color: KadenzBrand.onPaper,
-                              ),
-                            ),
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                Semantics(
+                  container: true,
+                  label: l.scannerHint,
+                  child: const CustomPaint(painter: CornersPainter()),
+                ),
+                if (checking)
+                  Center(
+                    child: Semantics(
+                      container: true,
+                      liveRegion: true,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 18,
+                          vertical: 10,
+                        ),
+                        decoration: const ShapeDecoration(
+                          color: KadenzBrand.paper,
+                          shape: StadiumBorder(),
+                        ),
+                        child: Text(
+                          l.scannerChecking,
+                          textAlign: TextAlign.center,
+                          style: KadenzBrand.text(
+                            17,
+                            weight: FontWeight.w600,
+                            color: KadenzBrand.onPaper,
                           ),
                         ),
-                      )
-                    : null,
-              ),
+                      ),
+                    ),
+                  ),
+              ],
             ),
           ),
         ),
@@ -452,12 +503,28 @@ class _Aim extends StatelessWidget {
   }
 }
 
+/// What the banner is about.
+enum _Network {
+  back,
+  offline,
+  offlineWithoutList;
+
+  static _Network? of(DoorMachine machine) {
+    if (machine.sending != null) return back;
+    if (!machine.offline) return null;
+    return machine.list.isReady ? offline : offlineWithoutList;
+  }
+}
+
 /// Says that the network is gone, or back. Nothing to tap: the app sorts it
 /// out by itself.
 class _Banner extends StatelessWidget {
-  const _Banner(this.machine);
+  const _Banner(this.machine, {required this.announce});
 
   final DoorMachine machine;
+
+  /// Only a state that has not been heard yet is announced.
+  final bool announce;
 
   @override
   Widget build(BuildContext context) {
@@ -473,22 +540,26 @@ class _Banner extends StatelessWidget {
                 ? l.offlineWaiting(machine.waiting)
                 : null,
           );
-    return Semantics(
-      liveRegion: true,
-      container: true,
-      child: ColoredBox(
-        color: KadenzBrand.paper,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
-          child: Row(
-            children: [
-              SymbolIcon(symbol, size: 30, color: KadenzBrand.onPaper),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
+    // With large text the title alone, or the banner would fill the screen.
+    final large = MediaQuery.textScalerOf(context).scale(16) > 16 * 1.3;
+    return ColoredBox(
+      color: KadenzBrand.paper,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+        child: Row(
+          children: [
+            SymbolIcon(symbol, size: 30, color: KadenzBrand.onPaper),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  // Alone in the live region: a count that changes is not
+                  // announced.
+                  Semantics(
+                    container: true,
+                    liveRegion: announce,
+                    child: Text(
                       title,
                       style: KadenzBrand.text(
                         17,
@@ -496,16 +567,19 @@ class _Banner extends StatelessWidget {
                         color: KadenzBrand.onPaper,
                       ),
                     ),
-                    if (body != null)
-                      Text(
+                  ),
+                  if (body != null && !large)
+                    Semantics(
+                      container: true,
+                      child: Text(
                         body,
                         style: KadenzBrand.text(15, color: KadenzBrand.onPaper),
                       ),
-                  ],
-                ),
+                    ),
+                ],
               ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );
@@ -653,7 +727,7 @@ class SearchPill extends StatelessWidget {
         ),
       );
     }
-    return FilledButton(
+    final pill = FilledButton(
       onPressed: onPressed,
       style: FilledButton.styleFrom(
         backgroundColor: KadenzBrand.paper,
@@ -675,6 +749,7 @@ class SearchPill extends StatelessWidget {
         ],
       ),
     );
+    return FocusRing(child: pill);
   }
 }
 
@@ -734,37 +809,39 @@ class _RoundButton extends StatelessWidget {
       enabled: onPressed != null,
       toggled: toggle ? on : null,
       label: label,
-      child: Material(
-        color: on ? KadenzBrand.bronze : Colors.transparent,
-        shape: StadiumBorder(
-          side: BorderSide(
-            color: on ? KadenzBrand.bronze : KadenzBrand.muted,
-            width: 1.5,
+      child: FocusRing(
+        child: Material(
+          color: on ? KadenzBrand.bronze : Colors.transparent,
+          shape: StadiumBorder(
+            side: BorderSide(
+              color: on ? KadenzBrand.bronze : KadenzBrand.muted,
+              width: 1.5,
+            ),
           ),
-        ),
-        child: InkWell(
-          customBorder: const StadiumBorder(),
-          onTap: onPressed,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minWidth: 64, minHeight: 64),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-              child: ExcludeSemantics(
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    SymbolIcon(symbol, color: color),
-                    Text(
-                      label,
-                      style: KadenzBrand.text(
-                        12,
-                        weight: FontWeight.w600,
-                        color: color,
-                        height: 1.3,
+          child: InkWell(
+            customBorder: const StadiumBorder(),
+            onTap: onPressed,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minWidth: 64, minHeight: 64),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                child: ExcludeSemantics(
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      SymbolIcon(symbol, color: color),
+                      Text(
+                        label,
+                        style: KadenzBrand.text(
+                          12,
+                          weight: FontWeight.w600,
+                          color: color,
+                          height: 1.3,
+                        ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
             ),
@@ -808,7 +885,11 @@ class _Strip extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   Text(
-                    state.retrying ? l.stripKeep : l.stripNext,
+                    state.held
+                        ? l.stripHeld
+                        : state.retrying
+                        ? l.stripKeep
+                        : l.stripNext,
                     textAlign: TextAlign.center,
                     style: KadenzBrand.text(
                       16,

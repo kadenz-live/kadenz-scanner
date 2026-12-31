@@ -98,8 +98,8 @@ void main() {
         'Die App darf die Kamera nicht benutzen.',
         true,
       ),
-      (ScanCameraFault.unsupported, 'Keine Kamera verfügbar', false),
-      (ScanCameraFault.unknown, 'Kamerafehler', true),
+      (ScanCameraFault.unsupported, 'Keine Kamera gefunden.', false),
+      (ScanCameraFault.unknown, 'Die Kamera geht gerade nicht.', true),
     ]) {
       testWidgets('${fault.name}: says it and keeps "Name oder Code"', (
         tester,
@@ -111,11 +111,11 @@ void main() {
         expect(find.text(title), findsOneWidget);
         expect(find.text('Name oder Code'), findsOneWidget);
         expect(
-          find.text('Erneut versuchen'),
+          find.text('Noch mal versuchen'),
           retry ? findsOneWidget : findsNothing,
         );
         if (retry) {
-          await tester.tap(find.text('Erneut versuchen'));
+          await tester.tap(find.text('Noch mal versuchen'));
           await tester.pump();
           expect(door.camera.startCount, 2);
           expect(find.text(title), findsNothing);
@@ -167,9 +167,9 @@ void main() {
     testWidgets('the next ticket replaces the answer at once', (tester) async {
       final door = await show(tester);
       await scan(tester, door, 'revoked');
-      expect(find.text('GÜLTIG'), findsOneWidget);
+      expect(find.text('UNGÜLTIG'), findsOneWidget);
       await scan(tester, door, 'ok');
-      expect(find.text('GÜLTIG'), findsNothing);
+      expect(find.text('UNGÜLTIG'), findsNothing);
       expect(find.text('JA'), findsOneWidget);
       await leave(tester);
     });
@@ -346,17 +346,14 @@ void main() {
 
       expect(find.text('JA'), findsOneWidget);
       expect(
-        find.textContaining('Mit der Liste von 20:40 Uhr geprüft.'),
+        find.textContaining('Ohne Netz geprüft, Stand 20:40 Uhr.'),
         findsOneWidget,
       );
       await tester.pump(const Duration(seconds: 3));
 
       expect(find.text('Kein Netz. Scann einfach weiter.'), findsOneWidget);
-      expect(
-        find.text('1 Einlass wartet hier und geht später von allein raus.'),
-        findsOneWidget,
-      );
-      expect(find.text('Name nur mit Netz'), findsOneWidget);
+      expect(find.text('Die App trägt 1 Person später nach.'), findsOneWidget);
+      expect(find.text('Suche nur mit Netz'), findsOneWidget);
       expect(find.text('Name oder Code'), findsNothing);
 
       door.server.offline = false;
@@ -365,7 +362,7 @@ void main() {
       await settle(tester);
       expect(find.text('Netz ist wieder da.'), findsOneWidget);
       expect(
-        find.text('1 Einlass wird gesendet. Du kannst weiter scannen.'),
+        find.text('Scann weiter. Die App trägt 1 Person nach.'),
         findsOneWidget,
       );
       await tester.pump(const Duration(seconds: 5));
@@ -409,7 +406,7 @@ void main() {
       await settle(tester, 20);
 
       expect(find.byType(ConflictListScreen), findsOneWidget);
-      await tester.tap(find.text('Weiter scannen'));
+      await tester.tap(find.text('Weiterscannen'));
       await settle(tester, 20);
       expect(find.byType(ConflictListScreen), findsNothing);
       await leave(tester);
@@ -423,7 +420,7 @@ void main() {
     expect(find.byType(LoginScreen), findsOneWidget);
 
     await tester.enterText(find.byType(TextField).last, 'secret');
-    await tester.tap(find.text('Anmelden und weiter scannen'));
+    await tester.tap(find.text('Anmelden und weiterscannen'));
     await settle(tester, 30);
 
     expect(find.byType(LoginScreen), findsNothing);

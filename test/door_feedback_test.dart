@@ -31,6 +31,11 @@ void main() {
         return null;
       },
     );
+    // No channel on this side, as in an older build: the ticks of before.
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      DoorFeedback.vibration,
+      (_) async => throw MissingPluginException(),
+    );
     final audio = _Audio();
     final feedback = DoorFeedback(audio: audio, gap: Duration.zero);
 
@@ -53,9 +58,34 @@ void main() {
     }
   });
 
-  test('the two new sounds are bundled beside the existing ones', () async {
+  testWidgets('on Android each answer has its own vibration pattern', (
+    tester,
+  ) async {
+    final patterns = <Object?>[];
+    final messenger = tester.binding.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(DoorFeedback.vibration, (call) async {
+      patterns.add((call.arguments as Map)['timings']);
+      return true;
+    });
+    addTearDown(
+      () => messenger.setMockMethodCallHandler(DoorFeedback.vibration, null),
+    );
+    final feedback = DoorFeedback(audio: _Audio(), gap: Duration.zero);
+    for (final tone in Tone.values) {
+      await feedback.play(tone);
+    }
+    expect(patterns, [
+      for (final tone in Tone.values) DoorFeedback.patterns[tone],
+    ]);
+    expect(DoorFeedback.patterns[Tone.yes], [0, 80]);
+    expect(DoorFeedback.patterns[Tone.already], [0, 150, 100, 150]);
+    expect(DoorFeedback.patterns[Tone.no], [0, 600]);
+    expect(DoorFeedback.patterns[Tone.open], [0, 80, 100, 80, 100, 80]);
+  });
+
+  test('the four tones are bundled', () async {
     TestWidgetsFlutterBinding.ensureInitialized();
-    for (final name in ['success.m4a', 'fail.m4a', 'already.wav', 'open.wav']) {
+    for (final name in ['success.wav', 'fail.wav', 'already.wav', 'open.wav']) {
       final data = await rootBundle.load('assets/sounds/$name');
       expect(data.lengthInBytes, greaterThan(1000), reason: name);
     }

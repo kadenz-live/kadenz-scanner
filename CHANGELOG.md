@@ -65,6 +65,10 @@ project aims to follow [Semantic Versioning](https://semver.org/).
   device and is readable only while it is unlocked.
 - The fake server exists in debug builds only and stores nothing.
 - Letting in by name says when somebody was faster.
+- Accessibility: answers can be held by a tap, louder tones and distinct vibrations.
+- Screen reader, keyboard, large text and landscape: clearer announcements and
+  focus outlines, nothing out of reach.
+- All texts revised in German and English, with clearer words for every answer.
 
 ### Build
 

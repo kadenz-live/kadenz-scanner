@@ -93,7 +93,7 @@ void main() {
     await settle(tester);
 
     expect(
-      find.text('Kein Netz. Das ist der Stand von vorhin.'),
+      find.text('Kein Netz. Das sind die Events vom letzten Mal.'),
       findsOneWidget,
     );
     expect(find.text('Kellerkonzert'), findsOneWidget);
@@ -121,7 +121,7 @@ void main() {
       client: scripted((s) => s.onEvents = (_) => s.json({}, 401)),
     );
     expect(find.byType(LoginScreen), findsOneWidget);
-    expect(find.text('Anmelden und weiter scannen'), findsOneWidget);
+    expect(find.text('Anmelden und weiterscannen'), findsOneWidget);
   });
 
   testWidgets('warns before the door if the session would end in it', (
@@ -135,7 +135,10 @@ void main() {
     await settle(tester);
 
     expect(find.byType(SessionWarningScreen), findsOneWidget);
-    expect(find.textContaining('21:40 Uhr abgemeldet'), findsOneWidget);
+    expect(
+      find.textContaining('Um 21:40 Uhr bist Du sonst abgemeldet'),
+      findsOneWidget,
+    );
     await tester.tap(find.text('Später').last);
     await settle(tester);
     expect(find.byType(ScannerScreen), findsOneWidget);
@@ -165,7 +168,9 @@ void main() {
 
     expect(find.byType(ScannerScreen), findsNothing);
     expect(
-      find.text('Du bist für dieses Event nicht für den Einlass eingetragen.'),
+      find.text(
+        'Für das Event von eben bist Du nicht mehr eingetragen. Frag bei den Veranstaltern.',
+      ),
       findsOneWidget,
     );
     expect(await door.store.loadRawManifest('e1'), isNull);

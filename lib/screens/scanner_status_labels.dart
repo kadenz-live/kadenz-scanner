@@ -106,7 +106,7 @@ class OutcomeText {
             title,
             DateFormat(l.dateLong, locale).format(starts),
           ),
-          say: l.sayOtherDayFrom(DateFormat.EEEE(locale).format(starts)),
+          say: l.sayOtherDayFrom(DateFormat(l.dateLong, locale).format(starts)),
         );
       case Verdict.notValid:
         return OutcomeText(
@@ -118,7 +118,12 @@ class OutcomeText {
             Reason.listInvalid => l.detailListInvalid,
             _ => l.detailWithdrawn,
           },
-          say: l.sayNotValid,
+          say: switch (o.reason) {
+            Reason.outdatedCode => l.sayOldCode,
+            Reason.cancelled => l.sayCancelled,
+            Reason.held => l.sayBlocked,
+            _ => l.sayNotValid,
+          },
         );
       case Verdict.noTicket:
         return OutcomeText(
@@ -134,14 +139,10 @@ class OutcomeText {
           note: l.noteScanWithNetwork,
         );
       case Verdict.notChecked:
-        // An answer this build does not know: a plain, neutral no, in the
-        // server's own words where it sent some. Nothing is assumed about the
-        // guest.
+        // An answer this build does not know: a plain, neutral no. Nothing is
+        // assumed about the guest.
         if (o.reason == Reason.unknownAnswer) {
-          return OutcomeText(
-            detail: o.message ?? l.detailUnknownAnswer,
-            note: l.noteNotYet,
-          );
+          return OutcomeText(detail: l.detailUnknownAnswer, note: l.noteNotYet);
         }
         final detail = switch (o.reason) {
           Reason.noList => l.detailNoList,
@@ -153,10 +154,18 @@ class OutcomeText {
         // Where asking again cannot help, nobody is asked to wait.
         final waits =
             o.reason != Reason.eventGone && o.reason != Reason.codeNeedsNetwork;
+        // Without a list, scanning again helps only once there is a network.
+        final withoutList =
+            o.reason == Reason.noList || o.reason == Reason.listTooOld;
+        final next = retrying
+            ? l.noteRetrying
+            : withoutList
+            ? l.noteScanWithNetwork
+            : l.noteScanAgain;
         return OutcomeText(
           detail: detail,
           say: waits ? l.sayNotChecked : null,
-          note: waits ? (retrying ? l.noteRetrying : l.noteScanAgain) : null,
+          note: waits ? next : null,
         );
     }
   }

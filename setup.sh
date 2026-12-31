@@ -56,6 +56,14 @@ if [ -f "$PATCH_DIR/android/data_extraction_rules.xml" ]; then
   echo "✓ Excluded app data from Android backup and device transfer"
 fi
 
+if [ -f "$PATCH_DIR/android/MainActivity.kt" ]; then
+  main_activity="$(find android/app/src/main/kotlin -name MainActivity.kt | head -n 1)"
+  [ -n "$main_activity" ] || { echo "ERROR: generated MainActivity.kt not found" >&2; exit 1; }
+  package_line="$(grep -m 1 '^package ' "$main_activity")"
+  { printf '%s\n\n' "$package_line"; cat "$PATCH_DIR/android/MainActivity.kt"; } > "$main_activity"
+  echo "✓ Added the vibration channel to MainActivity.kt"
+fi
+
 # Overlay TestFlight/App Store release tooling (fastlane + export options).
 # The .p8 App Store Connect API key is NEVER stored here — the Appfile/Fastfile
 # reference it via the ASC_KEY_ID / ASC_ISSUER_ID / ASC_KEY_FILEPATH env vars.

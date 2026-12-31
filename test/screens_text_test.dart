@@ -1,5 +1,6 @@
 // Every screen besides the answers, in German and English, at normal and at
-// twice the text size: nothing overflows and no word is cut.
+// twice the text size, the latter also on a 320 x 568 phone: nothing overflows
+// and no word is cut.
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -50,9 +51,16 @@ void main() {
     Future<void> Function()? close,
   }) {
     for (final language in ['de', 'en']) {
-      for (final scale in [1.0, 2.0]) {
-        testWidgets('$name, $language, text x$scale', (tester) async {
+      for (final (scale, size) in const [
+        (1.0, Size(390, 844)),
+        (2.0, Size(390, 844)),
+        (2.0, Size(320, 568)),
+      ]) {
+        testWidgets('$name, $language, text x$scale, ${size.width}', (
+          tester,
+        ) async {
           usePhone(tester);
+          tester.view.physicalSize = size;
           final door = Door.make(tester, signedIn: signedIn);
           await tester.pumpWidget(
             inApp(screen(door), language: language, textScale: scale),

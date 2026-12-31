@@ -50,6 +50,7 @@ final class Answered extends DoorState {
     required this.serial,
     required this.key,
     this.retrying = false,
+    this.held = false,
   });
 
   final Outcome outcome;
@@ -62,6 +63,9 @@ final class Answered extends DoorState {
 
   /// The app is still asking by itself.
   final bool retrying;
+
+  /// Stays on screen until it is closed or the next code is read.
+  final bool held;
 }
 
 /// How "let in" by name ended.
@@ -93,6 +97,7 @@ class DoorTiming {
     this.backNotice = const Duration(seconds: 4),
     this.keepAttempt = const Duration(minutes: 2),
     this.sendBeforeCheck = const Duration(seconds: 4),
+    this.readFor = const Duration(seconds: 3),
   });
 
   /// A code seen again within this time is the same showing.
@@ -119,6 +124,10 @@ class DoorTiming {
   /// How long a check waits for waiting scans to go out before the list
   /// answers instead. The sending itself goes on.
   final Duration sendBeforeCheck;
+
+  /// With a screen reader no new code is taken for this long after an answer,
+  /// so that it can be heard.
+  final Duration readFor;
 }
 
 class _Request {
@@ -155,7 +164,11 @@ class DoorMachine extends ChangeNotifier {
 
   final ScanHistory history = ScanHistory();
 
+  /// Whether a screen reader is on: answers are then held by default.
+  bool screenReader = false;
+
   DoorState _state = const Watching();
+  DateTime? _answeredAt;
   bool _offline = false;
   bool _sessionEnded = false;
   bool _accessLost = false;
@@ -234,6 +247,13 @@ class DoorMachine extends ChangeNotifier {
     }
     // Not recorded: it is picked up again once the running check is done.
     if (_inFlight) return;
+    final answeredAt = _answeredAt;
+    if (screenReader &&
+        _state is Answered &&
+        answeredAt != null &&
+        now.difference(answeredAt) < timing.readFor) {
+      return;
+    }
     _seen
       ..removeWhere((_, at) => now.difference(at) >= timing.inView)
       ..[payload] = now;
@@ -302,8 +322,28 @@ class DoorMachine extends ChangeNotifier {
     return LetIn.admitted;
   }
 
-  /// Loads the list for no network now.
-  Future<void> reloadList() => _loadList();
+  /// Loads the list for no network now; false if that did not work.
+  Future<bool> reloadList() => _loadList();
+
+  /// A tap on the answer: the first holds it, the next closes it.
+  void tapAnswer() {
+    final current = _state;
+    if (current is! Answered) return;
+    if (current.held) {
+      dismiss();
+      return;
+    }
+    _clearTimer?.cancel();
+    _show(
+      Answered(
+        current.outcome,
+        serial: current.serial,
+        key: current.key,
+        retrying: current.retrying,
+        held: true,
+      ),
+    );
+  }
 
   /// No codes are read while another screen covers the camera.
   void pause() {
@@ -483,10 +523,9 @@ class DoorMachine extends ChangeNotifier {
       ScanStatus.eventCutoffReached => notValid(Reason.over),
       ScanStatus.unknown || ScanStatus.invalidSignature => noTicket,
       // `ok` without `ok: true` is as unreadable as a status from the future.
-      ScanStatus.ok || ScanStatus.unrecognised => Outcome(
+      ScanStatus.ok || ScanStatus.unrecognised => const Outcome(
         Verdict.notChecked,
         reason: Reason.unknownAnswer,
-        message: result.message.isEmpty ? null : result.message,
       ),
     };
   }
@@ -609,7 +648,11 @@ class DoorMachine extends ChangeNotifier {
         current.key == request.value &&
         current.outcome.verdict == outcome.verdict &&
         current.outcome.reason == outcome.reason;
-    if (!repeat) history.push(outcome.verdict, _clock());
+    if (!repeat) {
+      history.push(outcome.verdict, _clock());
+      _answeredAt = _clock();
+    }
+    final held = screenReader || (repeat && current.held);
     _clearTimer?.cancel();
     _show(
       Answered(
@@ -617,17 +660,25 @@ class DoorMachine extends ChangeNotifier {
         serial: repeat ? current.serial : ++_serial,
         key: request.value,
         retrying: retrying,
+        held: held,
       ),
     );
-    if (!retrying) _clearLater(outcome.verdict);
+    if (!retrying && !held) _clearLater(outcome.verdict);
   }
 
   /// Stops asking; the answer on screen clears like any other.
   void _settle() {
     final current = _state;
     if (current is! Answered || !current.retrying) return;
-    _show(Answered(current.outcome, serial: current.serial, key: current.key));
-    _clearLater(current.outcome.verdict);
+    _show(
+      Answered(
+        current.outcome,
+        serial: current.serial,
+        key: current.key,
+        held: current.held,
+      ),
+    );
+    if (!current.held) _clearLater(current.outcome.verdict);
   }
 
   void _clearLater(Verdict verdict) {
@@ -763,10 +814,12 @@ class DoorMachine extends ChangeNotifier {
         _clock().difference(at) >= timing.renewListAfter;
   }
 
-  Future<void> _loadList() async {
+  Future<bool> _loadList() async {
+    var loaded = false;
     try {
       await list.prepareOffline();
       _listLoadedAt = _clock();
+      loaded = true;
     } on NoNetworkException {
       if (list.isReady) _goOffline();
     } on SessionEndedException {
@@ -777,6 +830,7 @@ class DoorMachine extends ChangeNotifier {
       // Refused or unreadable: the list in hand stays; "more" says why.
     }
     _notify();
+    return loaded;
   }
 
   Future<bool> _refreshCounts() async {

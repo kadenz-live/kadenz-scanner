@@ -25,11 +25,20 @@ double fitSize(String line, TextStyle style, double maxWidth, double maxSize) {
 /// Antonio headline that follows the text size of the phone as far as its
 /// longest word still fits on one line. No word is ever cut or split.
 class Headline extends StatelessWidget {
-  const Headline(this.text, {super.key, this.size = 46, this.color});
+  const Headline(
+    this.text, {
+    super.key,
+    this.size = 46,
+    this.color,
+    this.live = false,
+  });
 
   final String text;
   final double size;
   final Color? color;
+
+  /// Announced by a screen reader when it appears.
+  final bool live;
 
   @override
   Widget build(BuildContext context) {
@@ -37,6 +46,7 @@ class Headline extends StatelessWidget {
     final wanted = MediaQuery.textScalerOf(context).scale(size);
     return Semantics(
       header: true,
+      liveRegion: live,
       child: LayoutBuilder(
         builder: (context, box) {
           var fitted = wanted;

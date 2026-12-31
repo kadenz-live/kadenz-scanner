@@ -17,12 +17,12 @@ void main() {
       [
         'JA',
         'SCHON DRIN',
-        'ANDERES EVENT',
-        'ANDERER TAG',
-        'NICHT GÜLTIG',
+        'FALSCHES EVENT',
+        'FALSCHER TAG',
+        'UNGÜLTIG',
         'KEIN TICKET',
         'NICHT GEPRÜFT',
-        'NICHT IN DER LISTE',
+        'NICHT GEFUNDEN',
       ],
     );
     expect(
@@ -30,12 +30,12 @@ void main() {
       [
         'YES',
         'ALREADY IN',
-        'OTHER EVENT',
-        'OTHER DAY',
+        'WRONG EVENT',
+        'WRONG DAY',
         'NOT VALID',
-        'NOT A TICKET',
+        'NO TICKET',
         'NOT CHECKED',
-        'NOT ON THE LIST',
+        'NOT FOUND',
       ],
     );
   });

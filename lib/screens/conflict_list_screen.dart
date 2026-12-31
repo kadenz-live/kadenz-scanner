@@ -92,7 +92,11 @@ class _ConflictRow extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Headline(l.doublesTicket(suffix.toUpperCase()), size: 32),
+            // The joiner keeps the line from breaking after the ellipsis.
+            Headline(
+              l.doublesTicket('\u2060${suffix.toUpperCase()}'),
+              size: 32,
+            ),
             if (reason != null) Text(reason, style: style),
             if (elsewhere != null)
               Text(

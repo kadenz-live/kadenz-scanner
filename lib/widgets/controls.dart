@@ -1,7 +1,31 @@
 import 'package:flutter/material.dart';
 
+import '../l10n/app_localizations.dart';
 import '../theme/brand.dart';
+import 'type.dart';
+import 'focus_ring.dart';
 import 'symbols.dart';
+
+/// The text size of the phone, as far as the longest word of [label] still
+/// fits a button that is [inset] narrower than the screen: no word is broken.
+TextScaler _wholeWords(
+  BuildContext context,
+  String label,
+  TextStyle style, {
+  required double inset,
+}) {
+  final size = style.fontSize!;
+  final longest = label
+      .split(' ')
+      .reduce((a, b) => a.length >= b.length ? a : b);
+  final fitted = fitSize(
+    longest,
+    style,
+    MediaQuery.sizeOf(context).width - inset,
+    MediaQuery.textScalerOf(context).scale(size),
+  );
+  return TextScaler.linear(fitted / size);
+}
 
 /// The paper pill: the one thing to do on a screen.
 class PrimaryButton extends StatelessWidget {
@@ -17,27 +41,40 @@ class PrimaryButton extends StatelessWidget {
   final bool busy;
 
   @override
-  Widget build(BuildContext context) => FilledButton(
-    onPressed: busy ? null : onPressed,
-    style: FilledButton.styleFrom(
-      backgroundColor: KadenzBrand.paper,
-      foregroundColor: KadenzBrand.onPaper,
-      disabledBackgroundColor: KadenzBrand.muted,
-      disabledForegroundColor: KadenzBrand.onPaper,
-      minimumSize: const Size(64, 60),
-      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
-      textStyle: KadenzBrand.text(18, weight: FontWeight.w600),
-      shape: const StadiumBorder(),
-    ),
-    child: busy
-        ? const SizedBox.square(
-            dimension: 24,
-            child: CircularProgressIndicator(
-              strokeWidth: 3,
-              color: KadenzBrand.onPaper,
+  Widget build(BuildContext context) => FocusRing(
+    child: FilledButton(
+      onPressed: busy ? null : onPressed,
+      style: FilledButton.styleFrom(
+        backgroundColor: KadenzBrand.paper,
+        foregroundColor: KadenzBrand.onPaper,
+        disabledBackgroundColor: KadenzBrand.muted,
+        disabledForegroundColor: KadenzBrand.onPaper,
+        minimumSize: const Size(64, 60),
+        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+        textStyle: KadenzBrand.text(18, weight: FontWeight.w600),
+        shape: const StadiumBorder(),
+      ),
+      child: busy
+          ? SizedBox.square(
+              dimension: 24,
+              child: CircularProgressIndicator(
+                strokeWidth: 3,
+                color: KadenzBrand.onPaper,
+                semanticsLabel:
+                    '$label. ${AppLocalizations.of(context)!.loading}',
+              ),
+            )
+          : Text(
+              label,
+              textAlign: TextAlign.center,
+              textScaler: _wholeWords(
+                context,
+                label,
+                KadenzBrand.text(18, weight: FontWeight.w600),
+                inset: 96,
+              ),
             ),
-          )
-        : Text(label, textAlign: TextAlign.center),
+    ),
   );
 }
 
@@ -49,16 +86,22 @@ class LinkButton extends StatelessWidget {
   final VoidCallback? onPressed;
 
   @override
-  Widget build(BuildContext context) => TextButton(
-    onPressed: onPressed,
-    style: TextButton.styleFrom(
-      foregroundColor: KadenzBrand.bronze,
-      minimumSize: const Size(48, 52),
-      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
-      textStyle: KadenzBrand.text(16, weight: FontWeight.w600),
-    ),
-    child: Text(label, textAlign: TextAlign.center),
-  );
+  Widget build(BuildContext context) {
+    final style = KadenzBrand.text(16, weight: FontWeight.w600);
+    final scaler = _wholeWords(context, label, style, inset: 64);
+    return FocusRing(
+      child: TextButton(
+        onPressed: onPressed,
+        style: TextButton.styleFrom(
+          foregroundColor: KadenzBrand.bronze,
+          minimumSize: const Size(48, 52),
+          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
+          textStyle: style,
+        ),
+        child: Text(label, textAlign: TextAlign.center, textScaler: scaler),
+      ),
+    );
+  }
 }
 
 /// "Back" at the top left.
@@ -71,21 +114,23 @@ class BackLink extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Align(
     alignment: AlignmentDirectional.centerStart,
-    child: TextButton(
-      onPressed: onPressed ?? () => Navigator.maybePop(context),
-      style: TextButton.styleFrom(
-        foregroundColor: KadenzBrand.bronze,
-        minimumSize: const Size(48, 48),
-        padding: const EdgeInsets.only(right: 8),
-        textStyle: KadenzBrand.text(16, weight: FontWeight.w600),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          const SymbolIcon(Symbol.back, size: 22, color: KadenzBrand.bronze),
-          const SizedBox(width: 6),
-          Flexible(child: Text(label)),
-        ],
+    child: FocusRing(
+      child: TextButton(
+        onPressed: onPressed ?? () => Navigator.maybePop(context),
+        style: TextButton.styleFrom(
+          foregroundColor: KadenzBrand.bronze,
+          minimumSize: const Size(48, 48),
+          padding: const EdgeInsets.only(right: 8),
+          textStyle: KadenzBrand.text(16, weight: FontWeight.w600),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const SymbolIcon(Symbol.back, size: 22, color: KadenzBrand.bronze),
+            const SizedBox(width: 6),
+            Flexible(child: Text(label)),
+          ],
+        ),
       ),
     ),
   );
@@ -109,6 +154,7 @@ class PillField extends StatelessWidget {
     this.showLabel = true,
     this.autofillHints,
     this.focusNode,
+    this.error,
   });
 
   final String label;
@@ -127,6 +173,9 @@ class PillField extends StatelessWidget {
   final bool showLabel;
   final Iterable<String>? autofillHints;
   final FocusNode? focusNode;
+
+  /// What is wrong with this field; shown under it and read with it.
+  final String? error;
 
   @override
   Widget build(BuildContext context) {
@@ -176,6 +225,15 @@ class PillField extends StatelessWidget {
               suffixIcon: suffix,
               enabledBorder: idle,
               focusedBorder: border(KadenzBrand.bronze, 2.5),
+              errorText: error,
+              errorMaxLines: 6,
+              errorStyle: KadenzBrand.text(
+                16,
+                weight: FontWeight.w600,
+                color: KadenzBrand.problem,
+              ),
+              errorBorder: border(KadenzBrand.problem, 2.5),
+              focusedErrorBorder: border(KadenzBrand.problem, 2.5),
             ),
           ),
         ),

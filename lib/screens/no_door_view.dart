@@ -26,7 +26,7 @@ class NoDoorView extends StatelessWidget {
     final address = KadenzBrand.display(34, color: KadenzBrand.onPaper);
     return DoorPage(
       top: [
-        Headline(l.eventsNoneHeadline),
+        Headline(l.eventsNoneHeadline, live: true),
         const SizedBox(height: 16),
         Text(
           l.eventsNoneBody,

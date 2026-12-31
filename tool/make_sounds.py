@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Writes the two answer tones that success.m4a and fail.m4a do not cover.
+"""Writes the four answer tones.
 
 Run from the repository root: python3 tool/make_sounds.py
 Standard library only; the output is deterministic.
@@ -20,6 +20,21 @@ def tone(frequency, seconds, level):
     for i in range(count):
         envelope = min(1.0, i / fade, (count - 1 - i) / fade)
         yield level * envelope * math.sin(2 * math.pi * frequency * i / RATE)
+
+
+def rich_tone(frequency, seconds, level):
+    """A tone with two overtones, so that a small speaker carries it."""
+    parts = [(1, 1.0), (2, 0.5), (3, 0.3)]
+    count = int(RATE * seconds)
+    fade = int(RATE * FADE)
+    raw = [
+        sum(w * math.sin(2 * math.pi * frequency * n * i / RATE) for n, w in parts)
+        for i in range(count)
+    ]
+    peak = max(abs(s) for s in raw)
+    for i, sample in enumerate(raw):
+        envelope = min(1.0, i / fade, (count - 1 - i) / fade)
+        yield level * envelope * sample / peak
 
 
 def silence(seconds):
@@ -45,6 +60,10 @@ def write(path, samples):
 
 def main():
     sounds = pathlib.Path(__file__).resolve().parent.parent / "assets" / "sounds"
+    # "Yes": one short high tone.
+    write(sounds / "success.wav", list(tone(1100, 0.15, 0.8)))
+    # "No": one long low tone.
+    write(sounds / "fail.wav", list(rich_tone(400, 0.45, 0.8)))
     # "Already in": two equal tones.
     write(sounds / "already.wav", beeps(660, 0.12, 0.09, 2, 0.8))
     # "Not checked": three quiet ones.

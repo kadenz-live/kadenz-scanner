@@ -10,6 +10,7 @@ import '../scanning/verdict.dart';
 import '../services/manifest_verifier.dart';
 import '../theme/brand.dart';
 import '../widgets/controls.dart';
+import '../widgets/focus_ring.dart';
 import '../widgets/symbols.dart';
 import '../widgets/type.dart';
 import 'scanner_screen.dart';
@@ -36,6 +37,12 @@ class SettingsScreen extends StatefulWidget {
 class _SettingsScreenState extends State<SettingsScreen> {
   String _email = '';
 
+  /// The camera row says its new value once it has been used.
+  bool _switched = false;
+
+  /// What came of loading the list by hand.
+  String? _loadResult;
+
   DoorMachine get _machine => widget.machine;
 
   @override
@@ -58,6 +65,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
   void dispose() {
     _machine.removeListener(_changed);
     super.dispose();
+  }
+
+  Future<void> _reload(AppLocalizations l) async {
+    // Gone first, so that the same result is announced again.
+    setState(() => _loadResult = null);
+    final loaded = await _machine.reloadList();
+    if (!mounted) return;
+    setState(() => _loadResult = loaded ? l.moreListLoaded : l.searchFailed);
   }
 
   Future<void> _signOut() async {
@@ -181,37 +196,39 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         (l.moreSoundNo, Tone.no),
                         (Verdict.notChecked.label(l), Tone.open),
                       ])
-                        OutlinedButton(
-                          onPressed: () =>
-                              unawaited(widget.services.feedback.play(tone)),
-                          style: OutlinedButton.styleFrom(
-                            foregroundColor: KadenzBrand.paper,
-                            side: const BorderSide(
-                              color: KadenzBrand.muted,
-                              width: 1.5,
-                            ),
-                            shape: const StadiumBorder(),
-                            minimumSize: const Size(120, 48),
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 16,
-                              vertical: 8,
-                            ),
-                            textStyle: KadenzBrand.text(
-                              14,
-                              weight: FontWeight.w600,
-                            ),
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              const SymbolIcon(
-                                Symbol.speaker,
-                                size: 20,
-                                color: KadenzBrand.paper,
+                        FocusRing(
+                          child: OutlinedButton(
+                            onPressed: () =>
+                                unawaited(widget.services.feedback.play(tone)),
+                            style: OutlinedButton.styleFrom(
+                              foregroundColor: KadenzBrand.paper,
+                              side: const BorderSide(
+                                color: KadenzBrand.muted,
+                                width: 1.5,
                               ),
-                              const SizedBox(width: 8),
-                              Flexible(child: Text(label)),
-                            ],
+                              shape: const StadiumBorder(),
+                              minimumSize: const Size(120, 48),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 16,
+                                vertical: 8,
+                              ),
+                              textStyle: KadenzBrand.text(
+                                14,
+                                weight: FontWeight.w600,
+                              ),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                const SymbolIcon(
+                                  Symbol.speaker,
+                                  size: 20,
+                                  color: KadenzBrand.paper,
+                                ),
+                                const SizedBox(width: 8),
+                                Flexible(child: Text(label)),
+                              ],
+                            ),
                           ),
                         ),
                     ],
@@ -231,18 +248,23 @@ class _SettingsScreenState extends State<SettingsScreen> {
                             ? l.moreCameraBack
                             : l.moreCameraFront,
                       ),
-                      onTap: () => unawaited(widget.camera.switchCamera()),
+                      live: _switched,
+                      onTap: () {
+                        setState(() => _switched = true);
+                        unawaited(widget.camera.switchCamera());
+                      },
                     ),
                   ),
                   _Row(
                     title: ready ? l.moreReady : l.moreNotReady,
                     detail: [
-                      if (ready)
+                      if (ready) ...[
                         l.moreReadyDetail(
                           list.manifestTicketCount,
                           clockTime(generated, l.localeName),
-                        )
-                      else
+                        ),
+                        l.moreReloadHint,
+                      ] else
                         l.moreNotReadyDetail,
                       if (ready && !list.isManifestVerified)
                         l.offlineManifestUnverified,
@@ -250,8 +272,19 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         l.moreListRejected(_rejection(l, rejection)),
                       if (_machine.waiting > 0) l.moreWaiting(_machine.waiting),
                     ].join('\n'),
-                    onTap: () => unawaited(_machine.reloadList()),
+                    onTap: () => unawaited(_reload(l)),
                   ),
+                  if (_loadResult case final result?)
+                    Semantics(
+                      liveRegion: true,
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 6),
+                        child: Text(
+                          result,
+                          style: KadenzBrand.text(16, weight: FontWeight.w600),
+                        ),
+                      ),
+                    ),
                   _Row(
                     title: l.settingsLicenses,
                     onTap: () => showLicensePage(
@@ -305,8 +338,14 @@ class _Label extends StatelessWidget {
 }
 
 class _Row extends StatelessWidget {
-  const _Row({required this.title, required this.onTap, this.detail});
+  const _Row({
+    required this.title,
+    required this.onTap,
+    this.detail,
+    this.live = false,
+  });
 
+  final bool live;
   final String title;
   final String? detail;
   final VoidCallback onTap;
@@ -315,25 +354,32 @@ class _Row extends StatelessWidget {
   Widget build(BuildContext context) => MergeSemantics(
     child: Semantics(
       button: true,
-      child: InkWell(
-        onTap: onTap,
-        child: Container(
-          constraints: const BoxConstraints(minHeight: 48),
-          padding: const EdgeInsets.symmetric(vertical: 6),
-          decoration: const BoxDecoration(
-            border: Border(bottom: BorderSide(color: KadenzBrand.cardBorder)),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Text(title, style: KadenzBrand.text(17, weight: FontWeight.w600)),
-              if (detail case final text? when text.isNotEmpty)
+      liveRegion: live,
+      child: FocusRing(
+        radius: 4,
+        child: InkWell(
+          onTap: onTap,
+          child: Container(
+            constraints: const BoxConstraints(minHeight: 48),
+            padding: const EdgeInsets.symmetric(vertical: 6),
+            decoration: const BoxDecoration(
+              border: Border(bottom: BorderSide(color: KadenzBrand.cardBorder)),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
                 Text(
-                  text,
-                  style: KadenzBrand.text(15, color: KadenzBrand.muted),
+                  title,
+                  style: KadenzBrand.text(17, weight: FontWeight.w600),
                 ),
-            ],
+                if (detail case final text? when text.isNotEmpty)
+                  Text(
+                    text,
+                    style: KadenzBrand.text(15, color: KadenzBrand.muted),
+                  ),
+              ],
+            ),
           ),
         ),
       ),
