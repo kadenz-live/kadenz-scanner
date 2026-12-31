@@ -6,8 +6,38 @@ project aims to follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- New design for every screen: always dark, one large answer per scan with its
+  own colour, symbol, words, sound and vibration, and a camera that stays on
+  under the answer.
+- Sign-in with the second factor of the account: a code from an authenticator
+  app or a recovery code
+  ([#87](https://github.com/kadenz-live/kadenz-scanner/issues/87)).
+- Search by name or ticket code, and letting somebody in from the result.
+- The list for no network loads when an event is chosen, renews itself and takes
+  over by itself. Admissions waiting to be sent carry an id of their own.
+- A screen for tickets that were admitted twice while there was no network.
+- Screen reader announcements and text size up to 200 %.
+- A development flag, `KADENZ_FAKE_SERVER`, to run the app against a fake server.
+  It does nothing in a release build.
+
+### Fixed
+
+- A refusal from the server is shown as that refusal, not as a server error
+  ([#86](https://github.com/kadenz-live/kadenz-scanner/issues/86)).
+- A code that stays in view of the camera is checked once.
+
+### Removed
+
+- The settings screen for the server address. The address is set when the app is
+  built.
+- Scanning without a chosen event.
+
 ### Changed
 
+- The former settings button opens "More": the latest answers (without names),
+  the sounds, event, camera, the state of the list and sign-out.
 - App icon, splash screens and word mark show the current Kadenz logo: the
   repeat sign of music, off-white and bronze on near-black. The splash
   background is near-black.

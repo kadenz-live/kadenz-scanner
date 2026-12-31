@@ -1,165 +1,195 @@
-import 'dart:async';
-
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kadenz_scanner/l10n/app_localizations.dart';
-import 'package:kadenz_scanner/models/scanner_user.dart';
 import 'package:kadenz_scanner/screens/login_screen.dart';
-import 'package:kadenz_scanner/services/auth_service.dart';
+import 'package:kadenz_scanner/screens/no_door_view.dart';
 
-/// In-memory AuthService for widget tests. Avoids `flutter_secure_storage`
-/// (platform channels) and any network. `signIn` behaviour is configurable
-/// via constructor flags.
-class _FakeAuthService extends AuthService {
-  _FakeAuthService({
-    this.signInError,
-    this.signInThrows,
-    this.signInGate,
-    this.baseUrlValue = 'https://kadenz.live',
-  });
-
-  final AuthException? signInError;
-  final Exception? signInThrows;
-  final Completer<void>? signInGate;
-  final String baseUrlValue;
-  int signInCalls = 0;
-  String? lastEmail;
-  String? lastPassword;
-
-  @override
-  Future<String> baseUrl() async => baseUrlValue;
-
-  // PR #413 introduced a richer `resolveBaseUrl()` returning URL + source.
-  // LoginScreen reads this directly, so the fake must provide it for the
-  // subtitle to render.
-  @override
-  Future<ResolvedApiUrl> resolveBaseUrl() async =>
-      ResolvedApiUrl(baseUrlValue, ApiUrlSource.defaultProd);
-
-  // Stub the /healthz ping that LoginScreen runs after resolveBaseUrl —
-  // without this override the real implementation hits `http.Client` and
-  // tests log a "creates an HttpClient" warning + the banner gate stays
-  // gated open longer than the test expects.
-  @override
-  Future<bool> isApiReachable({Duration timeout = const Duration(seconds: 4)}) async => true;
-
-  @override
-  Future<ScannerUser> signIn(String email, String password) async {
-    signInCalls++;
-    lastEmail = email;
-    lastPassword = password;
-    if (signInGate != null) await signInGate!.future;
-    if (signInError != null) throw signInError!;
-    if (signInThrows != null) throw signInThrows!;
-    return ScannerUser(id: 'u1', email: email, role: 'einlass');
-  }
-}
-
-Widget _harness(_FakeAuthService auth, {LoginNextScreenBuilder? nextScreen}) {
-  return MaterialApp(
-    localizationsDelegates: AppLocalizations.localizationsDelegates,
-    supportedLocales: AppLocalizations.supportedLocales,
-    locale: const Locale('en'),
-    home: LoginScreen(
-      authService: auth,
-      nextScreenBuilder: nextScreen ??
-          (_) => const Scaffold(body: Text('NEXT_STUB')),
-    ),
-  );
-}
+import 'support/door.dart';
 
 void main() {
-  testWidgets('renders email + password fields + sign-in button', (tester) async {
-    await tester.pumpWidget(_harness(_FakeAuthService()));
-    await tester.pumpAndSettle();
+  setUpAll(loadAppFonts);
 
+  var signedIn = 0;
+
+  Future<Door> show(
+    WidgetTester tester, {
+    bool relogin = false,
+    String language = 'de',
+  }) async {
+    signedIn = 0;
+    usePhone(tester);
+    final door = Door.make(tester, signedIn: relogin);
+    await tester.pumpWidget(
+      inApp(
+        LoginScreen(
+          services: door.services,
+          relogin: relogin,
+          waiting: relogin ? 4 : 0,
+          onSignedIn: (_) => signedIn++,
+        ),
+        language: language,
+      ),
+    );
+    await settle(tester);
+    return door;
+  }
+
+  Future<void> signIn(
+    WidgetTester tester,
+    String email, [
+    String password = 'secret',
+  ]) async {
+    await tester.enterText(find.byType(TextField).first, email);
+    await tester.enterText(find.byType(TextField).last, password);
+    await tester.tap(find.byType(FilledButton));
+    await settle(tester);
+  }
+
+  testWidgets('one question, two fields, one button', (tester) async {
+    await show(tester);
+    expect(find.text('Wer macht\ndie Tür?'), findsOneWidget);
+    expect(
+      find.text('Melde Dich mit Deinem Account bei Kadenz an.'),
+      findsOneWidget,
+    );
     expect(find.byType(TextField), findsNWidgets(2));
-    expect(find.text('Sign in'), findsOneWidget);
+    expect(find.text('Anmelden'), findsOneWidget);
+    expect(find.text('Passwort vergessen'), findsOneWidget);
   });
 
-  testWidgets('shows the resolved API base URL in the subtitle', (tester) async {
-    await tester
-        .pumpWidget(_harness(_FakeAuthService(baseUrlValue: 'https://kadenz.live')));
-    await tester.pumpAndSettle();
-    expect(find.textContaining('https://kadenz.live'), findsOneWidget);
+  testWidgets('signs in', (tester) async {
+    final door = await show(tester);
+    await signIn(tester, '  senta@example.org ');
+    expect(signedIn, 1);
+    expect(await door.services.auth.token(), 'fake-token');
   });
 
-  testWidgets('passes trimmed email + raw password to AuthService.signIn',
-      (tester) async {
-    final auth = _FakeAuthService();
-    await tester.pumpWidget(_harness(auth));
-    await tester.pumpAndSettle();
-
-    await tester.enterText(find.byType(TextField).at(0), '  door@kadenz.live  ');
-    await tester.enterText(find.byType(TextField).at(1), 'secret-pw');
-    await tester.tap(find.text('Sign in'));
-    await tester.pumpAndSettle();
-
-    expect(auth.signInCalls, 1);
-    expect(auth.lastEmail, 'door@kadenz.live');
-    expect(auth.lastPassword, 'secret-pw');
+  testWidgets('says when the password is wrong', (tester) async {
+    await show(tester, language: 'en');
+    await signIn(tester, 'senta@example.org', 'wrong');
+    expect(find.text('Email or password is wrong.'), findsOneWidget);
+    expect(signedIn, 0);
   });
 
-  testWidgets('navigates to next screen on successful sign-in', (tester) async {
-    await tester.pumpWidget(_harness(_FakeAuthService()));
-    await tester.pumpAndSettle();
-
-    await tester.enterText(find.byType(TextField).at(0), 'a@b.c');
-    await tester.enterText(find.byType(TextField).at(1), 'pw');
-    await tester.tap(find.text('Sign in'));
-    await tester.pumpAndSettle();
-
-    expect(find.text('NEXT_STUB'), findsOneWidget);
-    expect(find.byType(LoginScreen), findsNothing);
+  testWidgets('says when there is no network', (tester) async {
+    final door = await show(tester);
+    door.server.offline = true;
+    await signIn(tester, 'senta@example.org');
+    expect(
+      find.text('Kein Netz. Zum Anmelden brauchst Du Netz.'),
+      findsOneWidget,
+    );
   });
 
-  testWidgets('surfaces AuthException messages inline (does not navigate)',
-      (tester) async {
-    final auth = _FakeAuthService(
-        signInError: AuthException('Wrong credentials'));
-    await tester.pumpWidget(_harness(auth));
-    await tester.pumpAndSettle();
-
-    await tester.enterText(find.byType(TextField).at(0), 'a@b.c');
-    await tester.enterText(find.byType(TextField).at(1), 'wrong');
-    await tester.tap(find.text('Sign in'));
-    await tester.pumpAndSettle();
-
-    expect(find.text('Wrong credentials'), findsOneWidget);
-    expect(find.text('NEXT_STUB'), findsNothing);
-  });
-
-  testWidgets('wraps non-AuthException errors with the connection-failure label',
-      (tester) async {
-    final auth = _FakeAuthService(signInThrows: Exception('SocketException'));
-    await tester.pumpWidget(_harness(auth));
-    await tester.pumpAndSettle();
-
-    await tester.enterText(find.byType(TextField).at(0), 'a@b.c');
-    await tester.enterText(find.byType(TextField).at(1), 'pw');
-    await tester.tap(find.text('Sign in'));
-    await tester.pumpAndSettle();
-
-    expect(find.textContaining('Connection failed'), findsOneWidget);
-  });
-
-  testWidgets('shows a spinner + disables the button while submitting',
-      (tester) async {
-    final gate = Completer<void>();
-    final auth = _FakeAuthService(signInGate: gate);
-    await tester.pumpWidget(_harness(auth));
-    await tester.pumpAndSettle();
-
-    await tester.enterText(find.byType(TextField).at(0), 'a@b.c');
-    await tester.enterText(find.byType(TextField).at(1), 'pw');
-    await tester.tap(find.text('Sign in'));
+  testWidgets('the password can be shown', (tester) async {
+    await show(tester);
+    TextField password() =>
+        tester.widget<TextField>(find.byType(TextField).last);
+    expect(password().obscureText, isTrue);
+    await tester.tap(find.text('Zeigen'));
     await tester.pump();
+    expect(password().obscureText, isFalse);
+  });
 
-    final btn = tester.widget<FilledButton>(find.byType(FilledButton));
-    expect(btn.onPressed, isNull);
-    expect(find.byType(CircularProgressIndicator), findsOneWidget);
-
-    gate.complete();
+  testWidgets('a forgotten password is a matter for the web', (tester) async {
+    await show(tester);
+    await tester.tap(find.text('Passwort vergessen'));
     await tester.pumpAndSettle();
+    expect(find.textContaining('kadenz.live'), findsOneWidget);
+  });
+
+  testWidgets('the sixth digit sends the code by itself', (tester) async {
+    await show(tester);
+    await signIn(tester, 'code@example.org');
+    expect(find.text('Noch sechs Ziffern.'), findsOneWidget);
+    expect(signedIn, 0);
+
+    await tester.enterText(find.byType(TextField), '12345');
+    await settle(tester);
+    expect(signedIn, 0);
+    await tester.enterText(find.byType(TextField), '123456');
+    await settle(tester);
+    expect(signedIn, 1);
+  });
+
+  testWidgets('a wrong code empties the boxes and says so', (tester) async {
+    await show(tester);
+    await signIn(tester, 'code@example.org');
+    await tester.enterText(find.byType(TextField), '000000');
+    await settle(tester);
+
+    expect(
+      find.text('Der Code stimmt nicht. Nimm den neuen aus der App.'),
+      findsOneWidget,
+    );
+    expect(
+      tester.widget<TextField>(find.byType(TextField)).controller!.text,
+      isEmpty,
+    );
+  });
+
+  testWidgets('"Anders bestätigen" takes a recovery code', (tester) async {
+    await show(tester);
+    await signIn(tester, 'code@example.org');
+    await tester.tap(find.text('Anders bestätigen'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'abcd-efgh');
+    await tester.tap(find.text('Bestätigen'));
+    await settle(tester);
+    expect(signedIn, 1);
+  });
+
+  testWidgets('"Zurück" leaves the code step', (tester) async {
+    await show(tester);
+    await signIn(tester, 'code@example.org');
+    await tester.tap(find.text('Zurück'));
+    await tester.pumpAndSettle();
+    expect(find.text('Wer macht\ndie Tür?'), findsOneWidget);
+  });
+
+  testWidgets('with only a passkey it says to take another way', (
+    tester,
+  ) async {
+    await show(tester);
+    await signIn(tester, 'passkey@example.org');
+    expect(find.text('Passkeys gehen hier noch nicht.'), findsOneWidget);
+    expect(find.textContaining('Authenticator-App'), findsOneWidget);
+    expect(find.byType(TextField), findsNothing);
+  });
+
+  testWidgets('down for no door: whom to ask, and what to tell them', (
+    tester,
+  ) async {
+    final door = await show(tester);
+    await signIn(tester, 'none@example.org');
+
+    expect(find.byType(NoDoorView), findsOneWidget);
+    expect(find.text('none@example.org'), findsOneWidget);
+    expect(await door.services.auth.token(), isNull);
+    await tester.tap(find.text('Noch mal nachsehen'));
+    await settle(tester);
+    expect(find.byType(NoDoorView), findsOneWidget);
+
+    await tester.tap(find.text('Abmelden'));
+    await settle(tester);
+    expect(find.byType(NoDoorView), findsNothing);
+  });
+
+  testWidgets('after an ended session the address is filled in', (
+    tester,
+  ) async {
+    await show(tester, relogin: true);
+    expect(find.text('Kurz neu\nanmelden.'), findsOneWidget);
+    expect(
+      find.text(
+        'Deine 24 Stunden sind um. 4 Einlässe sind noch auf diesem Handy '
+        'und gehen danach raus.',
+      ),
+      findsOneWidget,
+    );
+    expect(find.text('senta@example.org'), findsOneWidget);
+    await tester.enterText(find.byType(TextField).last, 'secret');
+    await tester.tap(find.text('Anmelden und weiter scannen'));
+    await settle(tester);
+    expect(signedIn, 1);
   });
 }

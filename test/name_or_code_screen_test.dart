@@ -1,0 +1,113 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:kadenz_scanner/scanning/door_machine.dart';
+import 'package:kadenz_scanner/scanning/verdict.dart';
+import 'package:kadenz_scanner/screens/name_or_code_screen.dart';
+import 'package:kadenz_scanner/services/offline_controller.dart';
+
+import 'support/door.dart';
+
+void main() {
+  setUpAll(loadAppFonts);
+
+  late DoorMachine machine;
+
+  Future<Door> show(WidgetTester tester, {String language = 'de'}) async {
+    usePhone(tester);
+    final door = Door.make(tester);
+    machine = DoorMachine(
+      api: door.services.api,
+      list: OfflineController(
+        api: door.services.api,
+        eventId: door.event.id,
+        deviceId: 'dev-test',
+        store: door.store,
+        clock: door.services.clock,
+      ),
+      event: door.event,
+      clock: door.services.clock,
+    );
+    addTearDown(machine.dispose);
+    await tester.pumpWidget(
+      inApp(
+        NameOrCodeScreen(machine: machine, feedback: door.feedback),
+        language: language,
+      ),
+    );
+    await settle(tester);
+    return door;
+  }
+
+  Future<void> type(WidgetTester tester, String text) async {
+    await tester.enterText(find.byType(TextField), text);
+    await tester.pump(const Duration(milliseconds: 400));
+    await settle(tester);
+  }
+
+  test('a whole code, however it is typed', () {
+    expect(wholeTicketCode('tix-aaaa bbbb cccc'), 'TIX-AAAABBBBCCCC');
+    expect(wholeTicketCode('AAAABBBB1234'), 'TIX-AAAABBBB1234');
+    expect(wholeTicketCode('brandt'), isNull);
+    expect(wholeTicketCode('TIX-AAAA'), isNull);
+  });
+
+  testWidgets('three letters are enough, two ask nothing', (tester) async {
+    await show(tester);
+    await type(tester, 'br');
+    expect(find.text('Drei Buchstaben reichen.'), findsOneWidget);
+    expect(find.text('Jule Brandt'), findsNothing);
+    await type(tester, 'bran');
+    expect(find.text('Jule Brandt'), findsOneWidget);
+    expect(find.text('Ole Brandes'), findsOneWidget);
+    expect(find.text('Einlassen'), findsNWidgets(3));
+  });
+
+  testWidgets('"Einlassen" lets one in, sounds and counts', (tester) async {
+    final door = await show(tester);
+    await type(tester, 'bran');
+    await tester.tap(find.text('Einlassen').first);
+    await settle(tester, 20);
+
+    expect(find.text('drin seit 20:40 Uhr'), findsOneWidget);
+    expect(find.text('Einlassen'), findsNWidgets(2));
+    expect(door.feedback.played, [Tone.yes]);
+    expect(machine.inside, 138);
+  });
+
+  testWidgets('somebody let in elsewhere is shown as in', (tester) async {
+    await show(tester, language: 'en');
+    await type(tester, 'bran');
+    await tester.tap(find.text('Let in').first);
+    await settle(tester, 20);
+    await type(tester, 'brand');
+    expect(find.textContaining('in since'), findsOneWidget);
+  });
+
+  testWidgets('each button says whom it lets in', (tester) async {
+    final handle = tester.ensureSemantics();
+    await show(tester);
+    await type(tester, 'bran');
+    expect(
+      find.bySemanticsLabel('Jule Brandt, Ticket 2 einlassen'),
+      findsOneWidget,
+    );
+    await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+    handle.dispose();
+  });
+
+  testWidgets('nobody by that name: the question that helps', (tester) async {
+    await show(tester);
+    await type(tester, 'winkler');
+    expect(find.text('Niemand mit diesem Namen.'), findsOneWidget);
+    expect(find.text('„Wer von Euch hat gebucht?“'), findsOneWidget);
+  });
+
+  testWidgets('without a network it says that the search needs one', (
+    tester,
+  ) async {
+    final door = await show(tester);
+    door.server.offline = true;
+    await type(tester, 'bran');
+    expect(find.text('Kein Netz. Die Suche braucht Netz.'), findsOneWidget);
+  });
+}

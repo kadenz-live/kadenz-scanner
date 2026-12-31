@@ -53,7 +53,9 @@ const Map<String, String> kDevelopmentManifestSigningKeys = <String, String>{
 };
 
 /// `kid:base64[,kid:base64...]`, supplied at build time.
-const String _keysFromBuild = String.fromEnvironment('KADENZ_MANIFEST_SIGNING_KEYS');
+const String _keysFromBuild = String.fromEnvironment(
+  'KADENZ_MANIFEST_SIGNING_KEYS',
+);
 
 /// The keyring this build verifies against.
 ///
@@ -81,7 +83,9 @@ Map<String, String> parseManifestSigningKeys(String source) {
     if (trimmed.isEmpty) continue;
     final separator = trimmed.indexOf(':');
     if (separator <= 0 || separator == trimmed.length - 1) continue;
-    keys[trimmed.substring(0, separator).trim()] = trimmed.substring(separator + 1).trim();
+    keys[trimmed.substring(0, separator).trim()] = trimmed
+        .substring(separator + 1)
+        .trim();
   }
   return keys;
 }

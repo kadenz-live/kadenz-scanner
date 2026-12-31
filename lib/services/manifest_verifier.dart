@@ -64,7 +64,7 @@ class ManifestVerification {
   }) : this._(manifest: manifest, trust: trust, signingKeyId: signingKeyId);
 
   const ManifestVerification.rejected(ManifestRejection rejection)
-      : this._(rejection: rejection);
+    : this._(rejection: rejection);
 
   /// Non-null only when the manifest may be used.
   final OfflineManifest? manifest;
@@ -117,8 +117,8 @@ class ManifestVerifier {
     Map<String, String>? publicKeys,
     this.requireSignature = ManifestSignaturePolicy.requireSignature,
     SignatureAlgorithm? algorithm,
-  })  : publicKeys = publicKeys ?? manifestSigningPublicKeys(),
-        _algorithm = algorithm ?? Ed25519();
+  }) : publicKeys = publicKeys ?? manifestSigningPublicKeys(),
+       _algorithm = algorithm ?? Ed25519();
 
   /// kid -> base64 raw 32-byte Ed25519 public key.
   final Map<String, String> publicKeys;
@@ -148,15 +148,24 @@ class ManifestVerifier {
 
     final envelope = body[_envelopeKey];
     if (envelope == null) {
-      return _unverified(body, ManifestRejection.signatureMissing, hasSeenSignedManifest);
+      return _unverified(
+        body,
+        ManifestRejection.signatureMissing,
+        hasSeenSignedManifest,
+      );
     }
     if (envelope is! Map<String, dynamic>) {
-      return _unverified(body, ManifestRejection.signatureUnknownKey, hasSeenSignedManifest);
+      return _unverified(
+        body,
+        ManifestRejection.signatureUnknownKey,
+        hasSeenSignedManifest,
+      );
     }
 
     final kid = envelope['kid'];
     final publicKeyB64 = kid is String ? publicKeys[kid] : null;
-    final usable = publicKeyB64 != null &&
+    final usable =
+        publicKeyB64 != null &&
         envelope['alg'] == _expectedAlgorithm &&
         envelope['sv'] == _supportedEnvelopeVersion &&
         envelope['payload'] is String &&
@@ -166,7 +175,11 @@ class ManifestVerifier {
     // future server, or a shape we do not recognise. Deliberately NOT treated
     // as tampering — see the class comment.
     if (!usable) {
-      return _unverified(body, ManifestRejection.signatureUnknownKey, hasSeenSignedManifest);
+      return _unverified(
+        body,
+        ManifestRejection.signatureUnknownKey,
+        hasSeenSignedManifest,
+      );
     }
 
     final payload = envelope['payload'] as String;
@@ -178,12 +191,16 @@ class ManifestVerifier {
     if (!ok) {
       // Past this point the key is one we hold, so a failure is a statement
       // about the document, not about our configuration.
-      return const ManifestVerification.rejected(ManifestRejection.signatureInvalid);
+      return const ManifestVerification.rejected(
+        ManifestRejection.signatureInvalid,
+      );
     }
 
     final signed = _decodeSignedDocument(payload);
     if (signed == null) {
-      return const ManifestVerification.rejected(ManifestRejection.signatureInvalid);
+      return const ManifestVerification.rejected(
+        ManifestRejection.signatureInvalid,
+      );
     }
 
     return ManifestVerification.accepted(
@@ -219,7 +236,10 @@ class ManifestVerifier {
     required String signature,
   }) async {
     try {
-      final key = SimplePublicKey(base64.decode(publicKeyB64), type: KeyPairType.ed25519);
+      final key = SimplePublicKey(
+        base64.decode(publicKeyB64),
+        type: KeyPairType.ed25519,
+      );
       return await _algorithm.verify(
         utf8.encode(signingInput),
         signature: Signature(_decodeBase64Url(signature), publicKey: key),
@@ -231,7 +251,8 @@ class ManifestVerifier {
 
   Map<String, dynamic>? _decodeSignedDocument(String payload) {
     try {
-      return jsonDecode(utf8.decode(_decodeBase64Url(payload))) as Map<String, dynamic>;
+      return jsonDecode(utf8.decode(_decodeBase64Url(payload)))
+          as Map<String, dynamic>;
     } catch (_) {
       return null;
     }

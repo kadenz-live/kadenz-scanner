@@ -4,21 +4,45 @@ class QueuedScan {
     required this.ticketId,
     required this.scannedAt,
     required this.deviceId,
+    this.scanId,
+    this.attemptedAt,
   });
 
   final String ticketId;
   final DateTime scannedAt;
   final String deviceId;
 
+  /// UUID per queued scan. It makes sending the same scan twice harmless.
+  /// Null for scans queued by an older build.
+  final String? scanId;
+
+  /// Server time of an online check of this ticket that got no answer before
+  /// the list took over. The server may have admitted the ticket then; kept on
+  /// this phone only, to tell that apart from a second admission.
+  final DateTime? attemptedAt;
+
+  /// What the reconcile endpoint takes.
+  Map<String, dynamic> toWire() => {
+    'scan_id': ?scanId,
+    'ticket_id': ticketId,
+    'scanned_at': scannedAt.toUtc().toIso8601String(),
+    'device_id': deviceId,
+  };
+
+  /// What the offline store keeps.
   Map<String, dynamic> toJson() => {
-        'ticket_id': ticketId,
-        'scanned_at': scannedAt.toUtc().toIso8601String(),
-        'device_id': deviceId,
-      };
+    ...toWire(),
+    'attempted_at': ?attemptedAt?.toUtc().toIso8601String(),
+  };
 
   factory QueuedScan.fromJson(Map<String, dynamic> j) => QueuedScan(
-        ticketId: j['ticket_id'] as String,
-        scannedAt: DateTime.parse(j['scanned_at'] as String),
-        deviceId: j['device_id'] as String,
-      );
+    ticketId: j['ticket_id'] as String,
+    scannedAt: DateTime.parse(j['scanned_at'] as String),
+    deviceId: j['device_id'] as String,
+    scanId: j['scan_id'] as String?,
+    attemptedAt: switch (j['attempted_at']) {
+      final String value => DateTime.tryParse(value),
+      _ => null,
+    },
+  );
 }

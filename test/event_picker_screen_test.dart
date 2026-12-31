@@ -1,138 +1,162 @@
-import 'dart:async';
-
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kadenz_scanner/l10n/app_localizations.dart';
-import 'package:kadenz_scanner/models/scanner_event.dart';
-import 'package:kadenz_scanner/models/scanner_user.dart';
+import 'package:http/http.dart' as http;
 import 'package:kadenz_scanner/screens/event_picker_screen.dart';
-import 'package:kadenz_scanner/services/api_service.dart';
-import 'package:kadenz_scanner/services/auth_service.dart';
+import 'package:kadenz_scanner/screens/login_screen.dart';
+import 'package:kadenz_scanner/screens/no_door_view.dart';
+import 'package:kadenz_scanner/screens/scanner_screen.dart';
+import 'package:kadenz_scanner/screens/session_warning_screen.dart';
 
-class _FakeAuth extends AuthService {
-  @override
-  Future<String> baseUrl() async => 'https://kadenz.live';
-
-  @override
-  Future<ScannerUser?> currentUser() async =>
-      ScannerUser(id: 'u1', email: 'door@kadenz.live', role: 'einlass');
-
-  @override
-  Future<String?> token() async => 'jwt';
-
-  @override
-  Future<String> deviceId() async => 'device-test';
-}
-
-/// Minimal stub of [ApiService] that returns the supplied future from
-/// `events()` and ignores every other endpoint. Tests pin behaviour by
-/// passing either a resolved list, a deferred future, or one that throws.
-class _FakeApi extends ApiService {
-  _FakeApi({required this.eventsResult}) : super(_FakeAuth());
-
-  final Future<List<ScannerEvent>> Function() eventsResult;
-
-  @override
-  Future<List<ScannerEvent>> events() => eventsResult();
-}
-
-ScannerEvent _evt({
-  String id = 'ev-1',
-  String title = 'Junkyard Night',
-  String? venue = 'Junkyard Dortmund',
-  int total = 200,
-  int used = 12,
-  DateTime? at,
-}) {
-  return ScannerEvent(
-    id: id,
-    title: title,
-    startsAt: at ?? DateTime(2026, 6, 1, 20),
-    venue: venue,
-    ticketsTotal: total,
-    ticketsUsed: used,
-  );
-}
-
-Widget _harness(_FakeApi api) {
-  return MaterialApp(
-    localizationsDelegates: AppLocalizations.localizationsDelegates,
-    supportedLocales: AppLocalizations.supportedLocales,
-    locale: const Locale('en'),
-    home: EventPickerScreen(authService: _FakeAuth(), api: api),
-  );
-}
+import 'support/door.dart';
+import 'support/script.dart';
 
 void main() {
-  testWidgets('shows a spinner while the events query is pending',
-      (tester) async {
-    final completer = Completer<List<ScannerEvent>>();
-    await tester.pumpWidget(_harness(_FakeApi(eventsResult: () => completer.future)));
-    await tester.pump();
+  setUpAll(loadAppFonts);
 
-    expect(find.byType(CircularProgressIndicator), findsOneWidget);
-    completer.complete([]);
-    await tester.pumpAndSettle();
+  Future<Door> show(
+    WidgetTester tester, {
+    http.Client Function(DateTime Function())? client,
+  }) async {
+    usePhone(tester);
+    final door = Door.make(tester, client: client);
+    await tester.pumpWidget(inApp(EventPickerScreen(services: door.services)));
+    await settle(tester);
+    return door;
+  }
+
+  Future<void> leave(WidgetTester tester) async {
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 20));
+  }
+
+  late Script script;
+  http.Client Function(DateTime Function()) scripted(
+    void Function(Script) setUp,
+  ) => (clock) {
+    script = Script(clock);
+    setUp(script);
+    return script.client;
+  };
+
+  testWidgets('today is on top and large, later below; no "any event"', (
+    tester,
+  ) async {
+    await show(tester);
+
+    expect(find.text('Wo stehst Du\nheute?'), findsOneWidget);
+    expect(find.text('Heute, Samstag, 16.\u00a0Januar'), findsOneWidget);
+    expect(find.text('Zeche Nord, 20:00 Uhr'), findsOneWidget);
+    expect(find.text('240 Tickets'), findsOneWidget);
+    expect(find.text('Später'), findsOneWidget);
+    expect(find.text('Fr., 5. Februar, Zeche Nord'), findsOneWidget);
+    expect(find.textContaining('Beliebig'), findsNothing);
+    final today = tester.getTopLeft(find.text('Pflasterkrawall')).dy;
+    expect(
+      today,
+      lessThan(tester.getTopLeft(find.text('Lautes Wochenende')).dy),
+    );
   });
 
-  testWidgets('renders the empty-state copy when the server returns zero events',
-      (tester) async {
-    await tester.pumpWidget(_harness(_FakeApi(eventsResult: () async => [])));
-    await tester.pumpAndSettle();
-
-    expect(find.text('No upcoming events.'), findsOneWidget);
+  testWidgets('a tap opens the door of that event', (tester) async {
+    await show(tester);
+    await tester.tap(find.text('Kellerkonzert'));
+    await settle(tester);
+    expect(find.byType(ScannerScreen), findsOneWidget);
+    await leave(tester);
   });
 
-  testWidgets('renders the load-error UI + a working retry button on failure',
-      (tester) async {
-    var attempt = 0;
-    await tester.pumpWidget(_harness(_FakeApi(eventsResult: () async {
-      attempt++;
-      if (attempt == 1) throw Exception('boom');
-      return <ScannerEvent>[];
-    })));
-    await tester.pumpAndSettle();
-
-    expect(find.textContaining('boom'), findsOneWidget);
-    expect(find.text('Try again'), findsOneWidget);
-
-    await tester.tap(find.text('Try again'));
-    await tester.pumpAndSettle();
-    expect(find.text('No upcoming events.'), findsOneWidget);
-    expect(attempt, 2);
+  testWidgets('with only one event today the step is skipped', (tester) async {
+    await show(tester, client: scripted((_) {}));
+    expect(find.byType(ScannerScreen), findsOneWidget);
+    await leave(tester);
   });
 
-  testWidgets('renders one row per server event AND prepends the "Any event" tile',
-      (tester) async {
-    await tester.pumpWidget(_harness(_FakeApi(eventsResult: () async => [
-          _evt(),
-          _evt(id: 'ev-2', title: 'Sundown Sessions', venue: 'Werkstatt'),
-        ])));
-    await tester.pumpAndSettle();
-
-    expect(find.text('Junkyard Night'), findsOneWidget);
-    expect(find.text('Sundown Sessions'), findsOneWidget);
-    // "Any event" sentinel always present
-    expect(find.text('Scan any event'), findsOneWidget);
+  testWidgets('down for no event: whom to ask', (tester) async {
+    await show(
+      tester,
+      client: scripted(
+        (s) => s.onEvents = (_) => s.json({'events': <Object>[]}),
+      ),
+    );
+    expect(find.byType(NoDoorView), findsOneWidget);
+    expect(find.text('senta@example.org'), findsOneWidget);
   });
 
-  testWidgets('shows live X/Y checked-in counts for each concrete event',
-      (tester) async {
-    await tester.pumpWidget(_harness(_FakeApi(eventsResult: () async => [
-          _evt(total: 200, used: 42),
-        ])));
-    await tester.pumpAndSettle();
+  testWidgets('without a network it shows the list from earlier', (
+    tester,
+  ) async {
+    final door = await show(tester);
+    await tester.pumpWidget(const SizedBox());
+    door.server.offline = true;
+    await tester.pumpWidget(inApp(EventPickerScreen(services: door.services)));
+    await settle(tester);
 
-    expect(find.text('42/200 checked in'), findsOneWidget);
+    expect(
+      find.text('Kein Netz. Das ist der Stand von vorhin.'),
+      findsOneWidget,
+    );
+    expect(find.text('Kellerkonzert'), findsOneWidget);
   });
 
-  testWidgets('omits venue separator when the venue field is null',
-      (tester) async {
-    await tester.pumpWidget(_harness(_FakeApi(eventsResult: () async => [
-          _evt(venue: null),
-        ])));
-    await tester.pumpAndSettle();
+  testWidgets('a silent server is said plainly and can be asked again', (
+    tester,
+  ) async {
+    await show(
+      tester,
+      client: scripted((s) => s.onEvents = (_) => s.json({}, 500)),
+    );
+    expect(find.text('Kadenz antwortet gerade nicht.'), findsOneWidget);
+    expect(find.textContaining('500'), findsNothing);
 
-    expect(find.textContaining(' · '), findsNothing);
+    script.onEvents = (_) => script.json({'events': <Object>[]});
+    await tester.tap(find.text('Noch mal nachsehen'));
+    await settle(tester);
+    expect(find.byType(NoDoorView), findsOneWidget);
+  });
+
+  testWidgets('an ended session asks to sign in again', (tester) async {
+    await show(
+      tester,
+      client: scripted((s) => s.onEvents = (_) => s.json({}, 401)),
+    );
+    expect(find.byType(LoginScreen), findsOneWidget);
+    expect(find.text('Anmelden und weiter scannen'), findsOneWidget);
+  });
+
+  testWidgets('warns before the door if the session would end in it', (
+    tester,
+  ) async {
+    final door = await show(tester);
+    // Sign out and in with an address that gets one hour.
+    await door.services.auth.signOut();
+    await door.services.auth.signIn('short@example.org', 'secret');
+    await tester.tap(find.text('Kellerkonzert'));
+    await settle(tester);
+
+    expect(find.byType(SessionWarningScreen), findsOneWidget);
+    expect(find.textContaining('21:40 Uhr abgemeldet'), findsOneWidget);
+    await tester.tap(find.text('Später').last);
+    await settle(tester);
+    expect(find.byType(ScannerScreen), findsOneWidget);
+    await leave(tester);
+  });
+
+  testWidgets('a whole day left on the session needs no warning', (
+    tester,
+  ) async {
+    final door = await show(tester);
+    await door.services.auth.signIn('senta@example.org', 'secret');
+    await tester.tap(find.text('Kellerkonzert'));
+    await settle(tester);
+    expect(find.byType(SessionWarningScreen), findsNothing);
+    await leave(tester);
+  });
+
+  testWidgets('"Abmelden" goes back to the sign-in', (tester) async {
+    final door = await show(tester);
+    await tester.tap(find.text('Abmelden'));
+    await settle(tester);
+    expect(find.byType(LoginScreen), findsOneWidget);
+    expect(await door.services.auth.token(), isNull);
   });
 }

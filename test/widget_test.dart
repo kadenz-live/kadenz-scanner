@@ -1,142 +1,78 @@
-// Widget tests for LoginScreen banner behaviour: it must surface API
-// unreachability loudly (amber banner with i18n strings), not silently.
-
+// The whole app, from its entry widget.
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_localizations/flutter_localizations.dart';
-import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:http/http.dart' as http;
-import 'package:kadenz_scanner/l10n/app_localizations.dart';
+import 'package:kadenz_scanner/main.dart';
 import 'package:kadenz_scanner/screens/login_screen.dart';
-import 'package:kadenz_scanner/screens/settings_screen.dart';
-import 'package:kadenz_scanner/services/auth_service.dart';
-import 'package:mocktail/mocktail.dart';
+import 'package:kadenz_scanner/screens/scanner_screen.dart';
 
-class _MockSecureStorage extends Mock implements FlutterSecureStorage {}
-
-class _MockHttpClient extends Mock implements http.Client {}
-
-class _FakeUri extends Fake implements Uri {}
-
-Widget _wrap(Widget child) {
-  return MaterialApp(
-    localizationsDelegates: const [
-      AppLocalizations.delegate,
-      GlobalMaterialLocalizations.delegate,
-      GlobalWidgetsLocalizations.delegate,
-      GlobalCupertinoLocalizations.delegate,
-    ],
-    supportedLocales: const [Locale('en'), Locale('de')],
-    locale: const Locale('en'),
-    home: child,
-  );
-}
+import 'support/door.dart';
 
 void main() {
-  setUpAll(() {
-    registerFallbackValue(_FakeUri());
+  setUpAll(loadAppFonts);
+
+  testWidgets('signed out, it opens the sign-in, with no server settings', (
+    tester,
+  ) async {
+    usePhone(tester);
+    final door = Door.make(tester, signedIn: false);
+    await tester.pumpWidget(KadenzScannerApp(services: door.services));
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pump(const Duration(seconds: 1));
+
+    expect(find.byType(LoginScreen), findsOneWidget);
+    expect(find.byIcon(Icons.settings_outlined), findsNothing);
+    expect(find.textContaining('http'), findsNothing);
   });
 
-  group('LoginScreen API unreachable banner', () {
-    late _MockSecureStorage storage;
-    late _MockHttpClient client;
-    late AuthService auth;
+  testWidgets('from sign-in to the first scanned ticket', (tester) async {
+    usePhone(tester);
+    tester.platformDispatcher.localesTestValue = const [Locale('de', 'DE')];
+    addTearDown(tester.platformDispatcher.clearLocalesTestValue);
+    final door = Door.make(tester, signedIn: false);
+    await tester.pumpWidget(KadenzScannerApp(services: door.services));
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pump(const Duration(seconds: 1));
 
-    setUp(() {
-      storage = _MockSecureStorage();
-      client = _MockHttpClient();
-      auth = AuthService(storage: storage, httpClient: client);
-      when(() => storage.read(key: any(named: 'key')))
-          .thenAnswer((_) async => null);
-    });
+    await tester.enterText(find.byType(TextField).first, 'senta@example.org');
+    await tester.enterText(find.byType(TextField).last, 'secret');
+    await tester.tap(find.text('Anmelden'));
+    await settle(tester);
+    await tester.tap(find.text('Pflasterkrawall'));
+    await settle(tester);
+    expect(find.byType(ScannerScreen), findsOneWidget);
+    door.camera.emit('fake:ok');
+    await settle(tester);
 
-    testWidgets('renders amber banner when health check fails (non-200)',
-        (tester) async {
-      when(() => client.get(any()))
-          .thenAnswer((_) async => http.Response('nope', 503));
+    expect(find.text('JA'), findsOneWidget);
+    expect(find.text('138 drin', findRichText: true), findsOneWidget);
 
-      await tester.pumpWidget(_wrap(LoginScreen(authService: auth)));
-      await tester.pumpAndSettle();
-
-      expect(find.byKey(const Key('login.api_unreachable_banner')),
-          findsOneWidget);
-      expect(find.text('Server unreachable'), findsOneWidget);
-    });
-
-    testWidgets('does NOT render banner on healthy https endpoint',
-        (tester) async {
-      when(() => client.get(any()))
-          .thenAnswer((_) async => http.Response('ok', 200));
-
-      await tester.pumpWidget(_wrap(LoginScreen(authService: auth)));
-      await tester.pumpAndSettle();
-
-      expect(find.byKey(const Key('login.api_unreachable_banner')),
-          findsNothing);
-    });
-
-    testWidgets('renders banner when resolved URL is non-https (insecure)',
-        (tester) async {
-      // Override the default to an http:// localhost URL — simulating a
-      // dev build that forgot to set --dart-define. Even if /healthz is
-      // OK, we still warn because production traffic over plain http is
-      // never acceptable.
-      when(() => storage.read(key: any(named: 'key')))
-          .thenAnswer((_) async => 'http://10.0.2.2:3000');
-      when(() => client.get(any()))
-          .thenAnswer((_) async => http.Response('ok', 200));
-
-      await tester.pumpWidget(_wrap(LoginScreen(authService: auth)));
-      await tester.pumpAndSettle();
-
-      expect(find.byKey(const Key('login.api_unreachable_banner')),
-          findsOneWidget);
-    });
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 20));
   });
 
-  group('SettingsScreen surfaces resolved URL + source', () {
-    late _MockSecureStorage storage;
-    late AuthService auth;
+  testWidgets('text is never scaled past twice its size', (tester) async {
+    usePhone(tester);
+    tester.platformDispatcher.textScaleFactorTestValue = 3;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    final door = Door.make(tester, signedIn: false);
+    await tester.pumpWidget(KadenzScannerApp(services: door.services));
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pump(const Duration(seconds: 1));
 
-    setUp(() {
-      storage = _MockSecureStorage();
-      auth = AuthService(storage: storage);
-      when(() => storage.write(
-              key: any(named: 'key'), value: any(named: 'value')))
-          .thenAnswer((_) async {});
-    });
+    final context = tester.element(find.byType(LoginScreen));
+    expect(MediaQuery.textScalerOf(context).scale(10), 20);
+  });
 
-    testWidgets('shows default URL + "Source: default" when nothing set',
-        (tester) async {
-      when(() => storage.read(key: any(named: 'key')))
-          .thenAnswer((_) async => null);
-
-      await tester.pumpWidget(_wrap(SettingsScreen(authService: auth)));
-      await tester.pumpAndSettle();
-
-      expect(find.byKey(const Key('settings.resolved_card')), findsOneWidget);
-      final urlWidget = tester.widget<Text>(
-          find.byKey(const Key('settings.resolved_url')));
-      expect(urlWidget.data, 'https://kadenz.live');
-      final sourceWidget = tester.widget<Text>(
-          find.byKey(const Key('settings.resolved_source')));
-      expect(sourceWidget.data, 'Source: default');
-    });
-
-    testWidgets('shows stored override + "Source: stored override"',
-        (tester) async {
-      when(() => storage.read(key: any(named: 'key')))
-          .thenAnswer((_) async => 'https://staging.kadenz.live');
-
-      await tester.pumpWidget(_wrap(SettingsScreen(authService: auth)));
-      await tester.pumpAndSettle();
-
-      final urlWidget = tester.widget<Text>(
-          find.byKey(const Key('settings.resolved_url')));
-      expect(urlWidget.data, 'https://staging.kadenz.live');
-      final sourceWidget = tester.widget<Text>(
-          find.byKey(const Key('settings.resolved_source')));
-      expect(sourceWidget.data, 'Source: stored override');
-    });
+  test('the licences of the two typefaces are registered', () async {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    final entries = await fontLicences().toList();
+    expect(entries.map((e) => e.packages.single), ['Antonio', 'Inter']);
+    for (final LicenseEntry entry in entries) {
+      expect(
+        entry.paragraphs.map((p) => p.text).join(' '),
+        contains('SIL OPEN FONT LICENSE'),
+      );
+    }
   });
 }

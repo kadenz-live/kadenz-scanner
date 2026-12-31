@@ -47,8 +47,7 @@ void main() {
 
     test('does NOT base64-decode the challenge before hashing', () {
       // The server hashes the Base64 *string* bytes, not the decoded nonce.
-      final decodedThenHashed =
-          sha256.convert(base64.decode(challenge)).bytes;
+      final decodedThenHashed = sha256.convert(base64.decode(challenge)).bytes;
 
       expect(
         AttestationService.computeClientDataHash(challenge),

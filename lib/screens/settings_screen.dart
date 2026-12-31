@@ -2,141 +2,341 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../app_services.dart';
+import '../camera/scan_camera.dart';
 import '../l10n/app_localizations.dart';
-import '../services/auth_service.dart';
+import '../scanning/door_machine.dart';
+import '../scanning/verdict.dart';
+import '../services/manifest_verifier.dart';
+import '../theme/brand.dart';
+import '../widgets/controls.dart';
+import '../widgets/symbols.dart';
+import '../widgets/type.dart';
+import 'scanner_screen.dart';
+import 'scanner_status_labels.dart';
 
+/// "More": one page with everything for the door. No address of a server, no
+/// switches for developers.
 class SettingsScreen extends StatefulWidget {
-  const SettingsScreen({super.key, required this.authService});
-  final AuthService authService;
+  const SettingsScreen({
+    super.key,
+    required this.machine,
+    required this.camera,
+    required this.services,
+  });
+
+  final DoorMachine machine;
+  final ScanCamera camera;
+  final AppServices services;
 
   @override
   State<SettingsScreen> createState() => _SettingsScreenState();
 }
 
 class _SettingsScreenState extends State<SettingsScreen> {
-  final _controller = TextEditingController();
-  ResolvedApiUrl? _resolved;
+  String _email = '';
+
+  DoorMachine get _machine => widget.machine;
 
   @override
   void initState() {
     super.initState();
-    unawaited(_loadResolved());
+    _machine.addListener(_changed);
+    unawaited(_loadUser());
   }
 
-  Future<void> _loadResolved() async {
-    final resolved = await widget.authService.resolveBaseUrl();
-    if (!mounted) return;
-    setState(() {
-      _resolved = resolved;
-      // Pre-fill the editor with the currently active URL so a user who
-      // wants to nudge it (e.g. swap port) doesn't have to retype.
-      _controller.text = resolved.url;
-    });
+  Future<void> _loadUser() async {
+    final user = await widget.services.auth.currentUser();
+    if (mounted && user != null) setState(() => _email = user.email);
   }
 
-  String _sourceLabel(AppLocalizations l, ApiUrlSource source) {
-    switch (source) {
-      case ApiUrlSource.buildEnv:
-        return l.settingsApiSourceEnv;
-      case ApiUrlSource.storedOverride:
-        return l.settingsApiSourceStored;
-      case ApiUrlSource.defaultProd:
-        return l.settingsApiSourceDefault;
+  void _changed() {
+    if (mounted) setState(() {});
+  }
+
+  @override
+  void dispose() {
+    _machine.removeListener(_changed);
+    super.dispose();
+  }
+
+  Future<void> _signOut() async {
+    if (_machine.waiting > 0) {
+      final l = AppLocalizations.of(context)!;
+      final sure = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          backgroundColor: KadenzBrand.card,
+          scrollable: true,
+          title: Text(
+            l.signOut,
+            style: KadenzBrand.display(30, color: KadenzBrand.paper),
+          ),
+          content: Text(l.signOutWaitingBody, style: KadenzBrand.text(17)),
+          actions: [
+            LinkButton(
+              l.cancel,
+              onPressed: () => Navigator.pop(context, false),
+            ),
+            LinkButton(
+              l.signOut,
+              onPressed: () => Navigator.pop(context, true),
+            ),
+          ],
+        ),
+      );
+      if (sure != true) return;
     }
+    if (mounted) Navigator.pop(context, ScannerExit.signOut);
   }
+
+  String _rejection(AppLocalizations l, ManifestRejection r) => switch (r) {
+    ManifestRejection.signatureInvalid => l.manifestRejectionSignatureInvalid,
+    ManifestRejection.signatureMissing => l.manifestRejectionSignatureMissing,
+    ManifestRejection.signatureUnknownKey =>
+      l.manifestRejectionSignatureUnknownKey,
+    ManifestRejection.malformed => l.manifestRejectionMalformed,
+    ManifestRejection.wrongEvent => l.manifestRejectionWrongEvent,
+  };
 
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context)!;
-    final resolved = _resolved;
-    final lockedByEnv = resolved?.source == ApiUrlSource.buildEnv;
+    final list = _machine.list;
+    final rejection = list.lastRejection;
+    final generated = list.manifestGeneratedAt;
+    final ready = list.isReady && !list.isListStale && generated != null;
 
     return Scaffold(
-      appBar: AppBar(title: Text(l.settingsTitle)),
-      body: Padding(
-        padding: const EdgeInsets.all(24),
+      body: SafeArea(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            if (resolved != null) ...[
-              Container(
-                key: const Key('settings.resolved_card'),
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.05),
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(l.settingsApiResolvedTitle,
-                        style: const TextStyle(fontWeight: FontWeight.bold)),
-                    const SizedBox(height: 4),
-                    Text(resolved.url,
-                        key: const Key('settings.resolved_url'),
-                        style: const TextStyle(fontFamily: 'monospace')),
-                    const SizedBox(height: 4),
+            Expanded(
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(24, 8, 24, 8),
+                children: [
+                  Headline(l.scannerMore, size: 38),
+                  _Label(l.moreRecent),
+                  if (_machine.history.isEmpty)
                     Text(
-                      _sourceLabel(l, resolved.source),
-                      key: const Key('settings.resolved_source'),
-                      style:
-                          TextStyle(color: Colors.white.withValues(alpha: 0.6)),
+                      l.moreRecentEmpty,
+                      style: KadenzBrand.text(16, color: KadenzBrand.soft),
                     ),
-                  ],
-                ),
+                  for (final entry in _machine.history.entries)
+                    MergeSemantics(
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 3),
+                        child: Row(
+                          children: [
+                            Text(
+                              clockTime(entry.at, l.localeName),
+                              style:
+                                  KadenzBrand.text(
+                                    16,
+                                    color: KadenzBrand.soft,
+                                  ).copyWith(
+                                    fontFeatures: const [
+                                      FontFeature.tabularFigures(),
+                                    ],
+                                  ),
+                            ),
+                            const SizedBox(width: 14),
+                            Container(
+                              width: 26,
+                              height: 26,
+                              alignment: Alignment.center,
+                              decoration: BoxDecoration(
+                                color: entry.verdict.ground,
+                                shape: BoxShape.circle,
+                              ),
+                              child: SymbolIcon(
+                                entry.verdict.symbol,
+                                size: 16,
+                                color: entry.verdict.ink,
+                              ),
+                            ),
+                            const SizedBox(width: 14),
+                            Expanded(
+                              child: Text(
+                                entry.verdict.label(l),
+                                style: KadenzBrand.text(
+                                  16,
+                                  weight: FontWeight.w600,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  _Label(l.moreSounds),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      for (final (label, tone) in [
+                        (Verdict.yes.label(l), Tone.yes),
+                        (Verdict.alreadyIn.label(l), Tone.already),
+                        (l.moreSoundNo, Tone.no),
+                        (Verdict.notChecked.label(l), Tone.open),
+                      ])
+                        OutlinedButton(
+                          onPressed: () =>
+                              unawaited(widget.services.feedback.play(tone)),
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: KadenzBrand.paper,
+                            side: const BorderSide(
+                              color: KadenzBrand.muted,
+                              width: 1.5,
+                            ),
+                            shape: const StadiumBorder(),
+                            minimumSize: const Size(120, 48),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 16,
+                              vertical: 8,
+                            ),
+                            textStyle: KadenzBrand.text(
+                              14,
+                              weight: FontWeight.w600,
+                            ),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const SymbolIcon(
+                                Symbol.speaker,
+                                size: 20,
+                                color: KadenzBrand.paper,
+                              ),
+                              const SizedBox(width: 8),
+                              Flexible(child: Text(label)),
+                            ],
+                          ),
+                        ),
+                    ],
+                  ),
+                  _Label(l.moreDoor),
+                  _Row(
+                    title: l.moreOtherEvent,
+                    detail: l.moreNow(_machine.event.title),
+                    onTap: () => Navigator.pop(context, ScannerExit.otherEvent),
+                  ),
+                  ValueListenableBuilder<ScanCameraStatus>(
+                    valueListenable: widget.camera.status,
+                    builder: (context, status, _) => _Row(
+                      title: l.moreOtherCamera,
+                      detail: l.moreNow(
+                        status.facing == ScanCameraFacing.back
+                            ? l.moreCameraBack
+                            : l.moreCameraFront,
+                      ),
+                      onTap: () => unawaited(widget.camera.switchCamera()),
+                    ),
+                  ),
+                  _Row(
+                    title: ready ? l.moreReady : l.moreNotReady,
+                    detail: [
+                      if (ready)
+                        l.moreReadyDetail(
+                          list.manifestTicketCount,
+                          clockTime(generated, l.localeName),
+                        )
+                      else
+                        l.moreNotReadyDetail,
+                      if (ready && !list.isManifestVerified)
+                        l.offlineManifestUnverified,
+                      if (rejection != null)
+                        l.moreListRejected(_rejection(l, rejection)),
+                      if (_machine.waiting > 0) l.moreWaiting(_machine.waiting),
+                    ].join('\n'),
+                    onTap: () => unawaited(_machine.reloadList()),
+                  ),
+                  _Row(
+                    title: l.settingsLicenses,
+                    onTap: () => showLicensePage(
+                      context: context,
+                      applicationName: l.appTitle,
+                    ),
+                  ),
+                  _Row(
+                    title: l.signOut,
+                    detail: _email,
+                    onTap: () => unawaited(_signOut()),
+                  ),
+                ],
               ),
-              const SizedBox(height: 16),
-            ],
-            Text(l.settingsApiBaseUrl),
-            const SizedBox(height: 8),
-            TextField(
-              controller: _controller,
-              keyboardType: TextInputType.url,
-              enabled: !lockedByEnv,
-              decoration: InputDecoration(
-                hintText: l.settingsApiBaseUrlHint,
-                border: const OutlineInputBorder(),
+            ),
+            // Always in reach, however long the page gets.
+            Padding(
+              padding: const EdgeInsets.fromLTRB(24, 12, 24, 20),
+              child: PrimaryButton(
+                l.keepScanning,
+                onPressed: () => Navigator.pop(context),
               ),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              lockedByEnv
-                  ? l.settingsApiBaseUrlLockedByEnv
-                  : l.settingsApiBaseUrlTips,
-              style: TextStyle(color: Colors.white.withValues(alpha: 0.6)),
-            ),
-            const Spacer(),
-            // Backlog #43: even closed-source apps must surface MIT/BSD/
-            // Apache copyright notices of the OSS packages they ship.
-            // Flutter's built-in `showLicensePage` walks the pubspec license
-            // registry and renders the per-package text, so we just expose
-            // it as a tap target.
-            OutlinedButton.icon(
-              onPressed: () {
-                showLicensePage(
-                  context: context,
-                  applicationName: 'Kadenz Scanner',
-                );
-              },
-              icon: const Icon(Icons.description_outlined),
-              label: Text(l.settingsLicenses),
-              style: OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 12)),
-            ),
-            const SizedBox(height: 8),
-            FilledButton(
-              onPressed: lockedByEnv
-                  ? null
-                  : () async {
-                      await widget.authService.setBaseUrl(_controller.text);
-                      if (!context.mounted) return;
-                      Navigator.of(context).pop();
-                    },
-              style: FilledButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 16)),
-              child: Text(l.settingsSave),
             ),
           ],
         ),
       ),
     );
   }
+}
+
+class _Label extends StatelessWidget {
+  const _Label(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(top: 10, bottom: 4),
+    child: Semantics(
+      header: true,
+      child: Text(
+        text,
+        style: KadenzBrand.text(
+          14,
+          weight: FontWeight.w600,
+          color: KadenzBrand.muted,
+        ),
+      ),
+    ),
+  );
+}
+
+class _Row extends StatelessWidget {
+  const _Row({required this.title, required this.onTap, this.detail});
+
+  final String title;
+  final String? detail;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => MergeSemantics(
+    child: Semantics(
+      button: true,
+      child: InkWell(
+        onTap: onTap,
+        child: Container(
+          constraints: const BoxConstraints(minHeight: 48),
+          padding: const EdgeInsets.symmetric(vertical: 6),
+          decoration: const BoxDecoration(
+            border: Border(bottom: BorderSide(color: KadenzBrand.cardBorder)),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Text(title, style: KadenzBrand.text(17, weight: FontWeight.w600)),
+              if (detail case final text? when text.isNotEmpty)
+                Text(
+                  text,
+                  style: KadenzBrand.text(15, color: KadenzBrand.muted),
+                ),
+            ],
+          ),
+        ),
+      ),
+    ),
+  );
 }

@@ -18,13 +18,14 @@ import 'scan_camera.dart';
 /// [MobileScannerErrorCode.controllerNotAttached].
 class MobileScanCamera implements ScanCamera {
   MobileScanCamera({MobileScannerController? controller})
-      : _controller = controller ??
-            MobileScannerController(
-              detectionSpeed: DetectionSpeed.normal,
-              facing: CameraFacing.back,
-              // The screen owns start(): see the class doc.
-              autoStart: false,
-            ) {
+    : _controller =
+          controller ??
+          MobileScannerController(
+            detectionSpeed: DetectionSpeed.normal,
+            facing: CameraFacing.back,
+            // The screen owns start(): see the class doc.
+            autoStart: false,
+          ) {
     _controller.addListener(_syncStatus);
     _syncStatus();
   }
@@ -121,8 +122,7 @@ class MobileScanCamera implements ScanCamera {
     return switch (error?.errorCode) {
       null => null,
       MobileScannerErrorCode.controllerAlreadyInitialized ||
-      MobileScannerErrorCode.controllerInitializing =>
-        null,
+      MobileScannerErrorCode.controllerInitializing => null,
       MobileScannerErrorCode.permissionDenied =>
         ScanCameraFault.permissionDenied,
       MobileScannerErrorCode.unsupported => ScanCameraFault.unsupported,

@@ -1,84 +1,64 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kadenz_scanner/l10n/app_localizations.dart';
-import 'package:kadenz_scanner/models/validation_result.dart';
+import 'package:kadenz_scanner/scanning/verdict.dart';
 import 'package:kadenz_scanner/screens/scanner_status_labels.dart';
-
-ValidationResult _r({required bool ok, required String status}) =>
-    ValidationResult(ok: ok, status: status, message: '');
-
-/// Resolves [AppLocalizations] for a given locale without spinning up a full
-/// MaterialApp. AppLocalizations.delegate is a [LocalizationsDelegate]; calling
-/// `load(locale)` synchronously returns the localized strings for that locale.
-Future<AppLocalizations> _loc(Locale locale) async {
-  return AppLocalizations.delegate.load(locale);
-}
+import 'package:kadenz_scanner/theme/brand.dart';
 
 void main() {
-  group('scannerStatusLabel — German door-staff copy', () {
-    late AppLocalizations l;
-    setUp(() async {
-      l = await _loc(const Locale('de'));
-    });
+  Future<AppLocalizations> strings(String language) =>
+      AppLocalizations.delegate.load(Locale(language));
 
-    test('ok → OK regardless of status code', () {
-      expect(scannerStatusLabel(_r(ok: true, status: 'ok'), l), 'OK');
-      expect(scannerStatusLabel(_r(ok: true, status: 'whatever'), l), 'OK');
-    });
-
-    test('already_used → BEREITS GENUTZT', () {
-      expect(scannerStatusLabel(_r(ok: false, status: 'already_used'), l),
-          'BEREITS GENUTZT');
-    });
-
-    test('void → UNGÜLTIG', () {
-      expect(scannerStatusLabel(_r(ok: false, status: 'void'), l), 'UNGÜLTIG');
-    });
-
-    test('not_found → UNBEKANNT', () {
-      expect(
-          scannerStatusLabel(_r(ok: false, status: 'not_found'), l), 'UNBEKANNT');
-    });
-
-    test('network_error → KEIN NETZ', () {
-      expect(scannerStatusLabel(_r(ok: false, status: 'network_error'), l),
-          'KEIN NETZ');
-    });
-
-    test('unknown server-side status falls back to FEHLER (never raw enum)', () {
-      expect(scannerStatusLabel(_r(ok: false, status: 'newly_added_status'), l),
-          'FEHLER');
-      expect(scannerStatusLabel(_r(ok: false, status: ''), l), 'FEHLER');
-    });
+  test('the words of every answer, German and English', () async {
+    final de = await strings('de');
+    final en = await strings('en');
+    expect(
+      [for (final v in Verdict.values) v.label(de)],
+      [
+        'JA',
+        'SCHON DRIN',
+        'ANDERES EVENT',
+        'ANDERER TAG',
+        'NICHT GÜLTIG',
+        'KEIN TICKET',
+        'NICHT GEPRÜFT',
+        'NICHT IN DER LISTE',
+      ],
+    );
+    expect(
+      [for (final v in Verdict.values) v.label(en)],
+      [
+        'YES',
+        'ALREADY IN',
+        'OTHER EVENT',
+        'OTHER DAY',
+        'NOT VALID',
+        'NOT A TICKET',
+        'NOT CHECKED',
+        'NOT ON THE LIST',
+      ],
+    );
   });
 
-  group('scannerStatusLabel — English door-staff copy', () {
-    late AppLocalizations l;
-    setUp(() async {
-      l = await _loc(const Locale('en'));
-    });
-
-    test('localises correctly under en locale', () {
-      expect(scannerStatusLabel(_r(ok: true, status: 'ok'), l), 'OK');
-      expect(scannerStatusLabel(_r(ok: false, status: 'already_used'), l),
-          'ALREADY USED');
-      expect(scannerStatusLabel(_r(ok: false, status: 'network_error'), l),
-          'NO NETWORK');
-      expect(scannerStatusLabel(_r(ok: false, status: 'unmapped'), l), 'ERROR');
-    });
+  test('only a yes is green, and no answer without a verdict is red', () {
+    for (final verdict in Verdict.values) {
+      expect(verdict.ground == KadenzBrand.yesGround, verdict == Verdict.yes);
+    }
+    expect(Verdict.notChecked.ground, KadenzBrand.paper);
+    expect(Verdict.notInList.ground, KadenzBrand.paper);
   });
 
-  // Smoke test that confirms the EN + DE delegates resolve without throwing —
-  // catches `flutter gen-l10n` regenerator drift before runtime.
-  testWidgets('AppLocalizations loads for de + en', (tester) async {
-    final de = await AppLocalizations.delegate.load(const Locale('de'));
-    final en = await AppLocalizations.delegate.load(const Locale('en'));
-    expect(de.scannerStatusOk, 'OK');
-    expect(en.scannerStatusOk, 'OK');
-    // Suppress the unused-import warning for flutter_localizations: it is
-    // pulled in to ensure global delegates are resolvable in tests if a
-    // future widget test wraps in MaterialApp.
-    expect(GlobalMaterialLocalizations.delegate, isNotNull);
+  test('German speaks of "Du" and "Account", without a gender colon', () async {
+    final source = await strings('de');
+    for (final text in [
+      source.loginLead,
+      source.passkeyBody,
+      source.sessionBody('21:10'),
+      source.doublesBody,
+    ]) {
+      expect(text, isNot(contains('Konto')));
+      expect(text, isNot(matches(RegExp(r'\bSie\b.*\bIhr(e|en)\b'))));
+      expect(text, isNot(matches(RegExp(r'\w:in(nen)?\b'))));
+    }
   });
 }

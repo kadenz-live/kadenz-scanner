@@ -15,12 +15,16 @@ class ManifestEntry {
   final String status; // active | used | void
 
   factory ManifestEntry.fromJson(Map<String, dynamic> j) => ManifestEntry(
-        id: j['id'] as String,
-        digest: j['digest'] as String,
-        status: j['status'] as String,
-      );
+    id: j['id'] as String,
+    digest: j['digest'] as String,
+    status: j['status'] as String,
+  );
 
-  Map<String, dynamic> toJson() => {'id': id, 'digest': digest, 'status': status};
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'digest': digest,
+    'status': status,
+  };
 }
 
 /// How much authority a manifest carries (kadenz#1823, ADR-0055 §C).
@@ -137,8 +141,9 @@ class OfflineManifest {
   static const Duration hardStaleThreshold = Duration(hours: 12);
 
   /// Index by digest for O(1) lookup during scanning.
-  Map<String, ManifestEntry> get byDigest =>
-      {for (final e in entries) e.digest: e};
+  Map<String, ManifestEntry> get byDigest => {
+    for (final e in entries) e.digest: e,
+  };
 
   int get ticketCount => entries.length;
 
@@ -192,8 +197,7 @@ class OfflineManifest {
           .cast<Map<String, dynamic>>()
           .map(ManifestEntry.fromJson)
           .toList(),
-      validUntil:
-          rawValidUntil == null ? null : DateTime.parse(rawValidUntil),
+      validUntil: rawValidUntil == null ? null : DateTime.parse(rawValidUntil),
       eventState: j['event_state'] as String?,
       manifestVersion: j['manifest_version'] as int?,
       trust: trust,

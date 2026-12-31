@@ -1,107 +1,109 @@
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
 
 import '../l10n/app_localizations.dart';
 import '../models/reconcile_result.dart';
+import '../theme/brand.dart';
+import '../widgets/controls.dart';
+import '../widgets/type.dart';
+import 'scanner_status_labels.dart';
 
-/// Reviewable list of conflicts returned by reconcile — typically
-/// double-scans across devices in the offline window.
+/// What came of the entries that waited on the phone, where not all of them
+/// went through: times, the end of the ticket code, no names. Nothing here
+/// needs doing at the door.
 class ConflictListScreen extends StatelessWidget {
   const ConflictListScreen({super.key, required this.result});
+
   final ReconcileResult result;
 
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context)!;
+    final doubles = result.conflicts
+        .where((c) => c.reason == 'already_used')
+        .length;
+    final refused = result.conflictCount - doubles;
+
     return Scaffold(
-      appBar: AppBar(title: Text(l.reconcileTitle)),
-      body: Column(
-        children: [
-          _summary(context),
-          const Divider(height: 1),
-          Expanded(
-            child: result.hasConflicts
-                ? ListView.separated(
-                    padding: const EdgeInsets.all(16),
-                    itemCount: result.conflicts.length,
-                    separatorBuilder: (_, _) => const SizedBox(height: 10),
-                    itemBuilder: (_, i) => _conflictCard(context, result.conflicts[i]),
-                  )
-                : Center(
-                    child: Padding(
-                      padding: const EdgeInsets.all(24),
-                      child: Text(l.reconcileNoConflicts, textAlign: TextAlign.center),
-                    ),
-                  ),
+      body: DoorPage(
+        top: [
+          const SizedBox(height: 14),
+          Headline(
+            [
+              if (result.acceptedCount > 0)
+                l.doublesPassed(result.acceptedCount),
+              if (doubles > 0) l.doublesDouble(doubles),
+              if (refused > 0) l.doublesRefused(refused),
+            ].join('\n'),
+            size: 42,
           ),
-        ],
-      ),
-    );
-  }
-
-  Widget _summary(BuildContext context) {
-    final l = AppLocalizations.of(context)!;
-    return Padding(
-      padding: const EdgeInsets.all(16),
-      child: Row(
-        children: [
-          Icon(result.hasConflicts ? Icons.warning_amber_rounded : Icons.check_circle,
-              color: result.hasConflicts ? Colors.amber : Colors.green, size: 32),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Text(
-              l.reconcileSummary(result.acceptedCount, result.conflictCount),
-              style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 16),
+          const SizedBox(height: 16),
+          if (doubles > 0)
+            Text(
+              l.doublesBody,
+              style: KadenzBrand.text(17, color: KadenzBrand.soft),
             ),
+          if (refused > 0)
+            Text(
+              l.doublesRefusedBody,
+              style: KadenzBrand.text(17, color: KadenzBrand.soft),
+            ),
+          const SizedBox(height: 8),
+          for (final conflict in result.conflicts) _ConflictRow(conflict),
+        ],
+        bottom: [
+          const SizedBox(height: 20),
+          PrimaryButton(
+            l.keepScanning,
+            onPressed: () => Navigator.pop(context),
           ),
         ],
       ),
     );
   }
+}
 
-  Widget _conflictCard(BuildContext context, ReconcileConflict c) {
+class _ConflictRow extends StatelessWidget {
+  const _ConflictRow(this.conflict);
+
+  final ReconcileConflict conflict;
+
+  @override
+  Widget build(BuildContext context) {
     final l = AppLocalizations.of(context)!;
-    final locale = Localizations.localeOf(context).toLanguageTag();
-    final fmt = DateFormat('HH:mm', locale);
-    return Material(
-      color: Colors.amber.withValues(alpha: 0.08),
-      borderRadius: BorderRadius.circular(14),
-      child: Padding(
-        padding: const EdgeInsets.all(16),
+    final code = conflict.ticketCode ?? conflict.ticketId;
+    final suffix = code.length <= 3 ? code : code.substring(code.length - 3);
+    final elsewhere = conflict.alreadyCheckedInAt;
+    final here = conflict.scannedAt;
+    final style = KadenzBrand.text(17);
+    final reason = switch (conflict.reason) {
+      'already_used' => null,
+      'not_eligible' => l.reasonNotEligible,
+      'door_closed' => l.reasonDoorClosed,
+      'unknown' => l.reasonUnknown,
+      _ => l.reasonOther,
+    };
+
+    return MergeSemantics(
+      child: Container(
+        padding: const EdgeInsets.symmetric(vertical: 14),
+        decoration: const BoxDecoration(
+          border: Border(bottom: BorderSide(color: KadenzBrand.cardBorder)),
+        ),
         child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text(_reasonLabel(l, c.reason), style: const TextStyle(fontWeight: FontWeight.w600)),
-            const SizedBox(height: 4),
-            Text(l.reconcileConflictTicket(c.ticketCode ?? c.ticketId),
-                style: const TextStyle(fontFamily: 'monospace', fontSize: 12)),
-            if (c.reason == 'already_used') ...[
-              const SizedBox(height: 6),
+            Headline(l.doublesTicket(suffix.toUpperCase()), size: 32),
+            if (reason != null) Text(reason, style: style),
+            if (elsewhere != null)
               Text(
-                l.reconcileConflictDevices(
-                  c.alreadyCheckedInBy ?? '?',
-                  c.alreadyCheckedInAt != null ? fmt.format(c.alreadyCheckedInAt!.toLocal()) : '',
-                  c.deviceId ?? '?',
-                ),
-                style: TextStyle(color: Colors.white.withValues(alpha: 0.7), fontSize: 12),
+                l.doublesOtherPhone(clockTime(elsewhere, l.localeName)),
+                style: style,
               ),
-            ],
+            if (here != null)
+              Text(l.doublesHere(clockTime(here, l.localeName)), style: style),
           ],
         ),
       ),
     );
-  }
-
-  String _reasonLabel(AppLocalizations l, String reason) {
-    switch (reason) {
-      case 'already_used':
-        return l.reconcileReasonAlreadyUsed;
-      case 'not_eligible':
-        return l.reconcileReasonNotEligible;
-      case 'unknown':
-        return l.reconcileReasonUnknown;
-      default:
-        return reason;
-    }
   }
 }

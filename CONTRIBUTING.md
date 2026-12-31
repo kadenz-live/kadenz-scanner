@@ -49,6 +49,9 @@ flutter test --coverage
 | Path | What |
 |---|---|
 | `lib/screens/` | UI screens |
+| `lib/scanning/` | What happens at the door, without widgets |
+| `lib/widgets/`, `lib/theme/` | Shared widgets, symbols, colours and type |
+| `lib/dev/` | Fake server and camera for development, never in a release |
 | `lib/services/` | API, auth, offline validation, attestation, storage |
 | `lib/models/` | Data models (manifest, events, validation results) |
 | `lib/l10n/` | Localised strings (`.arb`) |

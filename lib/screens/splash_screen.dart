@@ -1,33 +1,36 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+
+import '../app_services.dart';
+import '../l10n/app_localizations.dart';
 import '../services/auth_service.dart';
 import '../theme/brand.dart';
-import 'login_screen.dart';
 import 'event_picker_screen.dart';
+import 'login_screen.dart';
 
 typedef SplashRouteBuilder = Widget Function(AuthService auth);
-
-Widget _defaultLoggedIn(AuthService a) => EventPickerScreen(authService: a);
-Widget _defaultLoggedOut(AuthService a) => LoginScreen(authService: a);
 
 /// First screen on app launch. Renders the Kadenz wordmark on the logo's
 /// ground for at least [minDisplay] (so the native splash-to-Flutter
 /// transition reads as one coherent moment) while it resolves the stored
-/// session, then pushes either the event picker or the login screen via
-/// [loggedInBuilder] / [loggedOutBuilder] — these are injectable for tests.
+/// session, then pushes the event picker, the login screen, or the sign-in of
+/// an ended session. [loggedInBuilder] / [loggedOutBuilder] are injectable for
+/// tests.
 class SplashScreen extends StatefulWidget {
   const SplashScreen({
     super.key,
     required this.authService,
-    this._loggedInBuilder = _defaultLoggedIn,
-    this._loggedOutBuilder = _defaultLoggedOut,
+    this.services,
+    this.loggedInBuilder,
+    this.loggedOutBuilder,
     this.minDisplay = const Duration(milliseconds: 700),
   });
 
   final AuthService authService;
-  final SplashRouteBuilder _loggedInBuilder;
-  final SplashRouteBuilder _loggedOutBuilder;
+  final AppServices? services;
+  final SplashRouteBuilder? loggedInBuilder;
+  final SplashRouteBuilder? loggedOutBuilder;
   final Duration minDisplay;
 
   @override
@@ -51,28 +54,45 @@ class _SplashScreenState extends State<SplashScreen>
   }
 
   Future<void> _resolve() async {
-    final auth = Future.wait([
-      widget.authService.currentUser(),
-      widget.authService.token(),
-    ]);
-    // Wrap the min-display delay in a cancellable Timer so dispose() can
-    // tear it down without leaking a pending Future into the test runtime.
+    // Wrap the min-display delay in a cancellable Timer so dispose() can tear
+    // it down without leaking a pending Future into the test runtime.
     final minDelay = Completer<void>();
     _minDisplayTimer = Timer(widget.minDisplay, () {
       if (!minDelay.isCompleted) minDelay.complete();
     });
 
-    final pair = await auth;
+    final user = await widget.authService.currentUser();
+    final token = await widget.authService.token();
+    final ends = token == null
+        ? null
+        : await widget.authService.sessionEndsAt();
     await minDelay.future;
     if (!mounted) return;
 
-    final user = pair[0];
-    final token = pair[1];
-    unawaited(Navigator.of(context).pushReplacement(MaterialPageRoute<void>(
-      builder: (_) => (user != null && token != null)
-          ? widget._loggedInBuilder(widget.authService)
-          : widget._loggedOutBuilder(widget.authService),
-    )));
+    unawaited(
+      Navigator.of(context).pushReplacement(
+        MaterialPageRoute<void>(
+          builder: (_) =>
+              _next(signedIn: user != null && token != null, ends: ends),
+        ),
+      ),
+    );
+  }
+
+  Widget _next({required bool signedIn, DateTime? ends}) {
+    final services = widget.services ?? AppServices(auth: widget.authService);
+    final builder = signedIn ? widget.loggedInBuilder : widget.loggedOutBuilder;
+    if (signedIn && ends != null && !ends.isAfter(services.clock())) {
+      return LoginScreen(
+        services: services,
+        relogin: true,
+        onSignedIn: (context) => openEventPicker(context, services),
+      );
+    }
+    if (builder != null) return builder(widget.authService);
+    return signedIn
+        ? EventPickerScreen(services: services)
+        : LoginScreen(services: services);
   }
 
   @override
@@ -88,7 +108,7 @@ class _SplashScreenState extends State<SplashScreen>
     return Scaffold(
       backgroundColor: KadenzBrand.logoGround,
       body: Semantics(
-        label: 'Kadenz Einlasskontrolle',
+        label: AppLocalizations.of(context)!.splashLabel,
         child: Center(
           child: FadeTransition(
             key: const ValueKey('kadenz_splash_pulse'),

@@ -39,7 +39,7 @@ import 'auth_service.dart';
 /// returns the raw SHA-256 digest as a `List<int>` rather than a hex string.
 class AttestationService {
   AttestationService(this._auth, {http.Client? httpClient})
-      : _http = httpClient ?? http.Client();
+    : _http = httpClient ?? http.Client();
 
   final AuthService _auth;
   final http.Client _http;
@@ -62,7 +62,8 @@ class AttestationService {
   /// (Android), and echo it back as `nonce` on [submitVerification].
   Future<String> fetchChallenge({required String platform}) async {
     final url = Uri.parse(
-        '${await _auth.baseUrl()}/api/v1/scanner/attestation_challenges');
+      '${await _auth.baseUrl()}/api/v1/scanner/attestation_challenges',
+    );
     final res = await _http.post(
       url,
       headers: await _headers(),
@@ -89,7 +90,8 @@ class AttestationService {
     String? keyId,
   }) async {
     final url = Uri.parse(
-        '${await _auth.baseUrl()}/api/v1/scanner/attestation_verifications');
+      '${await _auth.baseUrl()}/api/v1/scanner/attestation_verifications',
+    );
     final res = await _http.post(
       url,
       headers: await _headers(),
@@ -109,8 +111,9 @@ class AttestationService {
   /// Device-scoping headers for the manifest / scan endpoints so the
   /// (device_id, platform) attestation gate (S-06) can match the verified
   /// attestation row to the requesting device.
-  Future<Map<String, String>> attestationHeaders(
-      {required String platform}) async {
+  Future<Map<String, String>> attestationHeaders({
+    required String platform,
+  }) async {
     return {
       'X-Device-Id': await _auth.deviceId(),
       'X-Device-Platform': platform,

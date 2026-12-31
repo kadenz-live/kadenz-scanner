@@ -50,9 +50,9 @@ class OfflineValidator {
     this.manifest, {
     Set<String>? alreadyScanned,
     DateTime Function()? clock,
-  })  : _alreadyScanned = alreadyScanned ?? <String>{},
-        _byDigest = manifest.byDigest,
-        _clock = clock ?? DateTime.now;
+  }) : _alreadyScanned = alreadyScanned ?? <String>{},
+       _byDigest = manifest.byDigest,
+       _clock = clock ?? DateTime.now;
 
   final OfflineManifest manifest;
   final Map<String, ManifestEntry> _byDigest;
@@ -71,7 +71,7 @@ class OfflineValidator {
         result: ValidationResult(
           ok: false,
           status: 'manifest_stale',
-          message: 'Manifest veraltet – online prüfen (nicht offline einlassen)',
+          message: 'manifest_stale',
         ),
         forceOnline: true,
       );
@@ -81,19 +81,22 @@ class OfflineValidator {
     final entry = _byDigest[digest];
 
     if (entry == null) {
-      return _reject('not_found', 'Ticket nicht im Manifest (offline)');
+      return _reject('not_found');
     }
     if (entry.status == 'used') {
       // Used at sync time — already admitted online before going offline.
-      return _reject('already_used', 'Bereits eingecheckt (vor Offline-Sync)');
+      return _reject('already_used', id: entry.id);
     }
-    // Allow-list: only `active` admits. `void`, and any status a newer server
-    // may introduce, is refused.
+    // Allow-list: only `active` admits. A status a newer server may introduce
+    // is refused too, without saying anything about the ticket.
+    if (entry.status == 'void') {
+      return _reject('void');
+    }
     if (entry.status != 'active') {
-      return _reject('void', 'Ticket ungültig (storniert/erstattet)');
+      return _reject('unreadable');
     }
     if (_alreadyScanned.contains(entry.id)) {
-      return _reject('already_used', 'Bereits offline gescannt');
+      return _reject('already_used', id: entry.id);
     }
 
     final softStale = manifest.isStaleSoft(now);
@@ -102,7 +105,7 @@ class OfflineValidator {
       result: ValidationResult(
         ok: true,
         status: 'ok',
-        message: softStale ? 'OK (offline – Manifest veraltet, bald neu laden)' : 'OK (offline)',
+        message: softStale ? 'stale' : '',
         ticket: {'id': entry.id},
       ),
       acceptedTicketId: entry.id,
@@ -110,7 +113,12 @@ class OfflineValidator {
     );
   }
 
-  OfflineScanOutcome _reject(String status, String message) => OfflineScanOutcome(
-        result: ValidationResult(ok: false, status: status, message: message),
-      );
+  OfflineScanOutcome _reject(String status, {String? id}) => OfflineScanOutcome(
+    result: ValidationResult(
+      ok: false,
+      status: status,
+      message: status,
+      ticket: id == null ? null : {'id': id},
+    ),
+  );
 }

@@ -16,11 +16,11 @@ class ScannerEvent {
   });
 
   factory ScannerEvent.fromJson(Map<String, dynamic> j) => ScannerEvent(
-        id: j['id'] as String,
-        title: j['title'] as String,
-        startsAt: DateTime.parse(j['starts_at'] as String),
-        venue: j['venue'] as String?,
-        ticketsTotal: j['tickets_total'] as int? ?? 0,
-        ticketsUsed: j['tickets_used'] as int? ?? 0,
-      );
+    id: j['id'] as String,
+    title: j['title'] as String,
+    startsAt: DateTime.parse(j['starts_at'] as String),
+    venue: j['venue'] as String?,
+    ticketsTotal: j['tickets_total'] as int? ?? 0,
+    ticketsUsed: j['tickets_used'] as int? ?? 0,
+  );
 }

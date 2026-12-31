@@ -49,6 +49,13 @@ class OfflineStore {
   String _manifestKey(String eventId) => 'offline_manifest_$eventId';
   String _queueKey(String eventId) => 'offline_queue_$eventId';
   String _admittedKey(String eventId) => 'offline_admitted_$eventId';
+  String _admittedAtKey(String eventId) => 'offline_admitted_at_$eventId';
+
+  /// Events that have scans waiting to be sent.
+  static const String _waitingEventsKey = 'offline_waiting_events';
+
+  /// The last event list, so that the picker opens without a network.
+  static const String _eventsKey = 'scanner_events';
 
   /// Tail of the queue-mutation chain. Every mutation is a read-modify-write
   /// across awaits, so they run one at a time.
@@ -80,8 +87,10 @@ class OfflineStore {
   /// load and fetch run the identical verification, which is the only way "the
   /// manifest on disk was not edited" can be a real claim rather than a
   /// re-assertion of whatever was parsed at sync time.
-  Future<void> saveRawManifest(String eventId, String rawDocument) =>
-      _kv.write(_manifestKey(eventId), jsonEncode({_schemaKey: _schemaVersion, 'body': rawDocument}));
+  Future<void> saveRawManifest(String eventId, String rawDocument) => _kv.write(
+    _manifestKey(eventId),
+    jsonEncode({_schemaKey: _schemaVersion, 'body': rawDocument}),
+  );
 
   /// The stored wire document, or null when nothing is stored.
   ///
@@ -99,7 +108,8 @@ class OfflineStore {
     } catch (_) {
       return raw;
     }
-    if (decoded is Map<String, dynamic> && decoded[_schemaKey] == _schemaVersion) {
+    if (decoded is Map<String, dynamic> &&
+        decoded[_schemaKey] == _schemaVersion) {
       final body = decoded['body'];
       return body is String ? body : null;
     }
@@ -122,36 +132,98 @@ class OfflineStore {
         .toList();
   }
 
-  Future<void> enqueue(String eventId, QueuedScan scan) => _serialised(() async {
+  Future<void> enqueue(String eventId, QueuedScan scan) =>
+      _serialised(() async {
         // Ledger first: a crash in between refuses a second entry rather than
         // forgetting that the first one happened.
-        final admitted = await admittedTicketIds(eventId)..add(scan.ticketId);
-        await _kv.write(_admittedKey(eventId), jsonEncode(admitted.toList()));
-        final queue = await loadQueue(eventId)..add(scan);
+        await _addToLedger(eventId, scan.ticketId, scan.scannedAt);
+        final queue = await loadQueue(eventId)
+          ..add(scan);
         await _saveQueue(eventId, queue);
+        await _setWaiting(eventId, true);
       });
 
+  /// Writes an admission made online, so that the list on this phone refuses
+  /// the ticket later.
+  Future<void> markAdmitted(String eventId, String ticketId, DateTime at) =>
+      _serialised(() => _addToLedger(eventId, ticketId, at));
+
+  Future<void> _addToLedger(
+    String eventId,
+    String ticketId,
+    DateTime at,
+  ) async {
+    final admitted = await admittedTicketIds(eventId)
+      ..add(ticketId);
+    await _kv.write(_admittedKey(eventId), jsonEncode(admitted.toList()));
+    final times = await _times(eventId)
+      ..putIfAbsent(ticketId, () => at.toUtc().toIso8601String());
+    await _kv.write(_admittedAtKey(eventId), jsonEncode(times));
+  }
+
+  Future<Map<String, String>> _times(String eventId) async {
+    final raw = await _kv.read(_admittedAtKey(eventId));
+    return raw == null ? {} : (jsonDecode(raw) as Map).cast<String, String>();
+  }
+
+  /// When this phone let each ticket in.
+  Future<Map<String, DateTime>> admittedAt(String eventId) async => {
+    for (final entry in (await _times(eventId)).entries)
+      entry.key: DateTime.parse(entry.value),
+  };
+
   /// Drops [sent] from the queue and returns how many scans remain.
-  Future<int> removeFromQueue(String eventId, List<QueuedScan> sent) => _serialised(() async {
+  Future<int> removeFromQueue(String eventId, List<QueuedScan> sent) =>
+      _serialised(() async {
         String keyOf(QueuedScan s) => jsonEncode(s.toJson());
         final sentKeys = sent.map(keyOf).toSet();
-        final remaining = (await loadQueue(eventId))
-            .where((s) => !sentKeys.contains(keyOf(s)))
-            .toList();
+        final remaining = (await loadQueue(
+          eventId,
+        )).where((s) => !sentKeys.contains(keyOf(s))).toList();
         if (remaining.isEmpty) {
           await _kv.delete(_queueKey(eventId));
+          await _setWaiting(eventId, false);
         } else {
           await _saveQueue(eventId, remaining);
         }
         return remaining.length;
       });
 
-  Future<void> _saveQueue(String eventId, List<QueuedScan> queue) =>
-      _kv.write(_queueKey(eventId), jsonEncode(queue.map((s) => s.toJson()).toList()));
+  Future<void> _saveQueue(String eventId, List<QueuedScan> queue) => _kv.write(
+    _queueKey(eventId),
+    jsonEncode(queue.map((s) => s.toJson()).toList()),
+  );
 
-  /// Ticket ids this device has admitted offline for the event. Seeds the
-  /// validator's dedupe set and, unlike the queue, survives reconcile: the
-  /// stored manifest still lists those tickets as active.
+  Future<Set<String>> eventsWithQueue() async {
+    final raw = await _kv.read(_waitingEventsKey);
+    return raw == null
+        ? <String>{}
+        : (jsonDecode(raw) as List).cast<String>().toSet();
+  }
+
+  Future<void> _setWaiting(String eventId, bool waiting) async {
+    final events = await eventsWithQueue();
+    if (waiting ? events.add(eventId) : events.remove(eventId)) {
+      await _kv.write(_waitingEventsKey, jsonEncode(events.toList()));
+    }
+  }
+
+  Future<void> saveEvents(List<Map<String, dynamic>> events) =>
+      _kv.write(_eventsKey, jsonEncode(events));
+
+  Future<List<Map<String, dynamic>>> loadEvents() async {
+    try {
+      final raw = await _kv.read(_eventsKey);
+      if (raw == null) return const [];
+      return (jsonDecode(raw) as List).cast<Map<String, dynamic>>();
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  /// Ticket ids this device has admitted for the event. Seeds the validator's
+  /// dedupe set and, unlike the queue, survives reconcile: the stored manifest
+  /// still lists those tickets as active.
   Future<Set<String>> admittedTicketIds(String eventId) async {
     final raw = await _kv.read(_admittedKey(eventId));
     return {

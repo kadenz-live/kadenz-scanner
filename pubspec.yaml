@@ -38,6 +38,23 @@ flutter:
     - assets/
     - assets/brand/
     - assets/sounds/
+    - assets/fonts/Antonio-OFL.txt
+    - assets/fonts/Inter-OFL.txt
+  # Antonio for the large words, Inter for text. Latin and Latin Extended are
+  # separate files, so each has a second family as its fallback.
+  fonts:
+    - family: Antonio
+      fonts:
+        - asset: assets/fonts/Antonio-latin-wght.ttf
+    - family: AntonioExt
+      fonts:
+        - asset: assets/fonts/Antonio-latin-ext-wght.ttf
+    - family: Inter
+      fonts:
+        - asset: assets/fonts/Inter-latin-wght.ttf
+    - family: InterExt
+      fonts:
+        - asset: assets/fonts/Inter-latin-ext-wght.ttf
 
 # App icon source — single 1024×1024 PNG → iOS AppIcon set + Android adaptive icon.
 # Re-run after editing the source: `dart run flutter_launcher_icons`.

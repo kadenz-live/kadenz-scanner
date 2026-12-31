@@ -73,10 +73,14 @@ class _ManualEntryDialogState extends State<ManualEntryDialog> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(l.scannerManualEntryHelp,
-              style: TextStyle(
-                color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.7),
-              )),
+          Text(
+            l.scannerManualEntryHelp,
+            style: TextStyle(
+              color: Theme.of(
+                context,
+              ).colorScheme.onSurface.withValues(alpha: 0.7),
+            ),
+          ),
           const SizedBox(height: 12),
           TextField(
             key: const ValueKey('manual_entry_field'),

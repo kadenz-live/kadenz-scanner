@@ -42,8 +42,7 @@ class _RecordingController extends MobileScannerController {
   Future<void> start({
     CameraFacing? cameraDirection,
     CameraLensType? cameraLensType,
-  }) async =>
-      starts++;
+  }) async => starts++;
 
   @override
   Future<void> stop() async => stops++;
@@ -54,8 +53,7 @@ class _RecordingController extends MobileScannerController {
   @override
   Future<void> switchCamera([
     SwitchCameraOption option = const ToggleDirection(),
-  ]) async =>
-      cameraSwitches++;
+  ]) async => cameraSwitches++;
 
   @override
   Future<void> dispose() async {
@@ -105,7 +103,10 @@ void main() {
 
     test('returns null when a capture carries nothing scannable', () {
       const capture = BarcodeCapture(
-        barcodes: [Barcode(rawValue: null), Barcode(rawValue: '')],
+        barcodes: [
+          Barcode(rawValue: null),
+          Barcode(rawValue: ''),
+        ],
       );
 
       expect(MobileScanCamera.firstPayload(capture), isNull);
@@ -129,21 +130,25 @@ void main() {
     });
 
     test('a torchless camera is reported as unavailable, not off', () {
-      final status =
-          MobileScanCamera.statusOf(stateWith(torch: TorchState.unavailable));
+      final status = MobileScanCamera.statusOf(
+        stateWith(torch: TorchState.unavailable),
+      );
 
       expect(status.torch, ScanTorch.unavailable);
     });
 
     test('auto torch renders as off — the operator has not engaged it', () {
-      final status = MobileScanCamera.statusOf(stateWith(torch: TorchState.auto));
+      final status = MobileScanCamera.statusOf(
+        stateWith(torch: TorchState.auto),
+      );
 
       expect(status.torch, ScanTorch.off);
     });
 
     test('an unknown facing falls back to back', () {
-      final status =
-          MobileScanCamera.statusOf(stateWith(facing: CameraFacing.unknown));
+      final status = MobileScanCamera.statusOf(
+        stateWith(facing: CameraFacing.unknown),
+      );
 
       expect(status.facing, ScanCameraFacing.back);
     });
@@ -168,15 +173,19 @@ void main() {
 
     test('permission denied and unsupported map to their own faults', () {
       expect(
-        MobileScanCamera.faultOf(const MobileScannerException(
-          errorCode: MobileScannerErrorCode.permissionDenied,
-        )),
+        MobileScanCamera.faultOf(
+          const MobileScannerException(
+            errorCode: MobileScannerErrorCode.permissionDenied,
+          ),
+        ),
         ScanCameraFault.permissionDenied,
       );
       expect(
-        MobileScanCamera.faultOf(const MobileScannerException(
-          errorCode: MobileScannerErrorCode.unsupported,
-        )),
+        MobileScanCamera.faultOf(
+          const MobileScannerException(
+            errorCode: MobileScannerErrorCode.unsupported,
+          ),
+        ),
         ScanCameraFault.unsupported,
       );
     });
@@ -185,30 +194,38 @@ void main() {
       // The camera is running fine in both cases — blanking the preview with
       // an error panel would take the door offline for a benign race.
       expect(
-        MobileScanCamera.faultOf(const MobileScannerException(
-          errorCode: MobileScannerErrorCode.controllerAlreadyInitialized,
-        )),
+        MobileScanCamera.faultOf(
+          const MobileScannerException(
+            errorCode: MobileScannerErrorCode.controllerAlreadyInitialized,
+          ),
+        ),
         isNull,
       );
       expect(
-        MobileScanCamera.faultOf(const MobileScannerException(
-          errorCode: MobileScannerErrorCode.controllerInitializing,
-        )),
+        MobileScanCamera.faultOf(
+          const MobileScannerException(
+            errorCode: MobileScannerErrorCode.controllerInitializing,
+          ),
+        ),
         isNull,
       );
     });
 
     test('anything else is a generic camera fault', () {
       expect(
-        MobileScanCamera.faultOf(const MobileScannerException(
-          errorCode: MobileScannerErrorCode.genericError,
-        )),
+        MobileScanCamera.faultOf(
+          const MobileScannerException(
+            errorCode: MobileScannerErrorCode.genericError,
+          ),
+        ),
         ScanCameraFault.unknown,
       );
       expect(
-        MobileScanCamera.faultOf(const MobileScannerException(
-          errorCode: MobileScannerErrorCode.controllerDisposed,
-        )),
+        MobileScanCamera.faultOf(
+          const MobileScannerException(
+            errorCode: MobileScannerErrorCode.controllerDisposed,
+          ),
+        ),
         ScanCameraFault.unknown,
       );
     });
@@ -218,9 +235,14 @@ void main() {
     test('equality covers every rendered field', () {
       const base = ScanCameraStatus(isRunning: true, torch: ScanTorch.off);
 
-      expect(base, const ScanCameraStatus(isRunning: true, torch: ScanTorch.off));
-      expect(base.hashCode,
-          const ScanCameraStatus(isRunning: true, torch: ScanTorch.off).hashCode);
+      expect(
+        base,
+        const ScanCameraStatus(isRunning: true, torch: ScanTorch.off),
+      );
+      expect(
+        base.hashCode,
+        const ScanCameraStatus(isRunning: true, torch: ScanTorch.off).hashCode,
+      );
       expect(base, isNot(base.copyWith(torch: ScanTorch.on)));
       expect(base, isNot(base.copyWith(facing: ScanCameraFacing.front)));
       expect(base, isNot(base.copyWith(fault: ScanCameraFault.unknown)));
@@ -260,28 +282,36 @@ void main() {
       await camera.dispose();
     });
 
-    test('status tracks the controller and stops tracking after dispose',
-        () async {
-      final controller = _RecordingController();
-      final camera = MobileScanCamera(controller: controller);
-      expect(camera.status.value.torch, ScanTorch.unavailable);
+    test(
+      'status tracks the controller and stops tracking after dispose',
+      () async {
+        final controller = _RecordingController();
+        final camera = MobileScanCamera(controller: controller);
+        expect(camera.status.value.torch, ScanTorch.unavailable);
 
-      controller.value = controller.value.copyWith(
-        isRunning: true,
-        torchState: TorchState.on,
-        cameraDirection: CameraFacing.front,
-      );
+        controller.value = controller.value.copyWith(
+          isRunning: true,
+          torchState: TorchState.on,
+          cameraDirection: CameraFacing.front,
+        );
 
-      expect(camera.status.value,
-          const ScanCameraStatus(isRunning: true, torch: ScanTorch.on, facing: ScanCameraFacing.front));
+        expect(
+          camera.status.value,
+          const ScanCameraStatus(
+            isRunning: true,
+            torch: ScanTorch.on,
+            facing: ScanCameraFacing.front,
+          ),
+        );
 
-      await camera.dispose();
+        await camera.dispose();
 
-      expect(controller.disposals, 1);
-      // Detached before the controller went down: a late plugin callback can
-      // no longer write into a disposed notifier on the way out.
-      expect(controller.removedListeners, hasLength(1));
-    });
+        expect(controller.disposals, 1);
+        // Detached before the controller went down: a late plugin callback can
+        // no longer write into a disposed notifier on the way out.
+        expect(controller.removedListeners, hasLength(1));
+      },
+    );
 
     test('only non-empty payloads reach the screen', () async {
       final controller = _RecordingController();
@@ -289,8 +319,12 @@ void main() {
       final seen = <String>[];
       final subscription = camera.payloads.listen(seen.add);
 
-      controller.captures.add(const BarcodeCapture(barcodes: [Barcode(rawValue: null)]));
-      controller.captures.add(const BarcodeCapture(barcodes: [Barcode(rawValue: '')]));
+      controller.captures.add(
+        const BarcodeCapture(barcodes: [Barcode(rawValue: null)]),
+      );
+      controller.captures.add(
+        const BarcodeCapture(barcodes: [Barcode(rawValue: '')]),
+      );
       controller.captures.add(
         const BarcodeCapture(barcodes: [Barcode(rawValue: 'signed.token.A')]),
       );

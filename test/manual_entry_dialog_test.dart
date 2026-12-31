@@ -36,9 +36,12 @@ void main() {
       expect(isLikelyTicketCode('ABC123456'), false);
     });
 
-    test('accepts user input with stray spaces / lowercase (pre-normalised)', () {
-      expect(isLikelyTicketCode('tix - abc1234'), true);
-    });
+    test(
+      'accepts user input with stray spaces / lowercase (pre-normalised)',
+      () {
+        expect(isLikelyTicketCode('tix - abc1234'), true);
+      },
+    );
   });
 
   group('ManualEntryDialog widget', () {
@@ -47,24 +50,27 @@ void main() {
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
         locale: const Locale('en'),
-        home: Builder(builder: (context) {
-          return Scaffold(
-            body: Center(
-              child: ElevatedButton(
-                onPressed: () async {
-                  final value = await ManualEntryDialog.show(context);
-                  if (onClose != null) onClose(value);
-                },
-                child: const Text('open'),
+        home: Builder(
+          builder: (context) {
+            return Scaffold(
+              body: Center(
+                child: ElevatedButton(
+                  onPressed: () async {
+                    final value = await ManualEntryDialog.show(context);
+                    if (onClose != null) onClose(value);
+                  },
+                  child: const Text('open'),
+                ),
               ),
-            ),
-          );
-        }),
+            );
+          },
+        ),
       );
     }
 
-    testWidgets('Validate button is disabled until input matches a TIX code',
-        (tester) async {
+    testWidgets('Validate button is disabled until input matches a TIX code', (
+      tester,
+    ) async {
       String? captured;
       await tester.pumpWidget(harness(onClose: (v) => captured = v));
       await tester.tap(find.text('open'));
@@ -75,8 +81,10 @@ void main() {
       );
       expect(validateButton.onPressed, isNull);
 
-      await tester.enterText(find.byKey(const ValueKey('manual_entry_field')),
-          'tix-abc1234');
+      await tester.enterText(
+        find.byKey(const ValueKey('manual_entry_field')),
+        'tix-abc1234',
+      );
       await tester.pump();
 
       final enabled = tester.widget<FilledButton>(

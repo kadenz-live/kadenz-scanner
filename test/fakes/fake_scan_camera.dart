@@ -16,11 +16,12 @@ class FakeScanCamera implements ScanCamera {
     ScanTorch torch = ScanTorch.off,
     ScanCameraFacing facing = ScanCameraFacing.back,
   }) : _status = ValueNotifier<ScanCameraStatus>(
-          ScanCameraStatus(torch: torch, facing: facing),
-        );
+         ScanCameraStatus(torch: torch, facing: facing),
+       );
 
   final ValueNotifier<ScanCameraStatus> _status;
-  final StreamController<String> _payloads = StreamController<String>.broadcast();
+  final StreamController<String> _payloads =
+      StreamController<String>.broadcast();
 
   int startCount = 0;
   int stopCount = 0;
@@ -75,9 +76,9 @@ class FakeScanCamera implements ScanCamera {
 
   @override
   Widget buildPreview(BuildContext context) => const ColoredBox(
-        key: ValueKey('fake_camera_preview'),
-        color: Color(0xFF101010),
-      );
+    key: ValueKey('fake_camera_preview'),
+    color: Color(0xFF101010),
+  );
 
   // --- test drivers -------------------------------------------------------
 

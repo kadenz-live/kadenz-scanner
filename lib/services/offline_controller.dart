@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:flutter/foundation.dart';
 
 import '../models/offline_manifest.dart';
@@ -32,14 +34,20 @@ class OfflineController extends ChangeNotifier {
     required this.deviceId,
     OfflineStore? store,
     ManifestVerifier? verifier,
-  })  : _store = store ?? OfflineStore(PrefsKeyValueStore()),
-        _verifier = verifier ?? ManifestVerifier();
+    DateTime Function()? clock,
+    String Function()? newScanId,
+  }) : _store = store ?? OfflineStore(PrefsKeyValueStore()),
+       _verifier = verifier ?? ManifestVerifier(),
+       _clock = clock ?? DateTime.now,
+       _newScanId = newScanId ?? randomScanId;
 
   final ApiService api;
   final String eventId;
   final String deviceId;
   final OfflineStore _store;
   final ManifestVerifier _verifier;
+  final DateTime Function() _clock;
+  final String Function() _newScanId;
 
   OfflineManifest? _manifest;
   OfflineValidator? _validator;
@@ -47,6 +55,29 @@ class OfflineController extends ChangeNotifier {
   int _queued = 0;
   bool _busy = false;
   ManifestRejection? _lastRejection;
+
+  /// Admitted on this phone. One set for the life of the controller, shared
+  /// with each validator, so that a new list loaded mid-scan forgets nothing.
+  final Set<String> _admitted = <String>{};
+
+  /// Admitted on this phone and not yet known to the server.
+  final Set<String> _pending = <String>{};
+
+  bool isPending(String ticketId) => _pending.contains(ticketId);
+
+  /// Whether the list in hand is past the point where it may admit.
+  bool get isListStale => _manifest?.isStaleHard(_clock()) ?? false;
+
+  /// A random UUID (version 4).
+  static String randomScanId() {
+    final random = Random.secure();
+    final bytes = List<int>.generate(16, (_) => random.nextInt(256));
+    bytes[6] = (bytes[6] & 0x0f) | 0x40;
+    bytes[8] = (bytes[8] & 0x3f) | 0x80;
+    final hex = bytes.map((b) => b.toRadixString(16).padLeft(2, '0')).join();
+    return '${hex.substring(0, 8)}-${hex.substring(8, 12)}-${hex.substring(12, 16)}-'
+        '${hex.substring(16, 20)}-${hex.substring(20)}';
+  }
 
   bool get isOffline => _offline;
   bool get isReady => _manifest != null;
@@ -70,7 +101,7 @@ class OfflineController extends ChangeNotifier {
   Future<void> restore() async {
     // Loaded first: queued scans must stay visible and reconcilable even when
     // the stored manifest is missing or refused.
-    _queued = (await _store.loadQueue(eventId)).length;
+    await _loadQueueState();
     final raw = await _store.loadRawManifest(eventId);
     if (raw == null) {
       notifyListeners();
@@ -89,10 +120,26 @@ class OfflineController extends ChangeNotifier {
     }
 
     _lastRejection = null;
-    _manifest = verification.manifest;
-    final admitted = await _store.admittedTicketIds(eventId);
-    _validator = OfflineValidator(_manifest!, alreadyScanned: admitted);
+    await _install(verification.manifest!);
     notifyListeners();
+  }
+
+  Future<void> _loadQueueState() async {
+    final queue = await _store.loadQueue(eventId);
+    _queued = queue.length;
+    _pending
+      ..clear()
+      ..addAll(queue.map((s) => s.ticketId));
+  }
+
+  Future<void> _install(OfflineManifest manifest) async {
+    _admitted.addAll(await _store.admittedTicketIds(eventId));
+    _manifest = manifest;
+    _validator = OfflineValidator(
+      manifest,
+      alreadyScanned: _admitted,
+      clock: _clock,
+    );
   }
 
   /// Signature policy plus the event binding: a signature proves the server
@@ -139,10 +186,8 @@ class OfflineController extends ChangeNotifier {
 
       await _store.saveRawManifest(eventId, raw);
       _lastRejection = null;
-      _manifest = verification.manifest;
-      final admitted = await _store.admittedTicketIds(eventId);
-      _validator = OfflineValidator(_manifest!, alreadyScanned: admitted);
-      _queued = (await _store.loadQueue(eventId)).length;
+      await _install(verification.manifest!);
+      await _loadQueueState();
     } finally {
       _setBusy(false);
     }
@@ -158,27 +203,62 @@ class OfflineController extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// When this phone let each ticket in.
+  Future<Map<String, DateTime>> admissionTimes() => _store.admittedAt(eventId);
+
+  /// Records an admission the server made, so that the list refuses it later.
+  Future<void> recordAdmission(String ticketId, DateTime at) async {
+    _admitted.add(ticketId);
+    await _store.markAdmitted(eventId, ticketId, at);
+  }
+
   /// Validate a scan offline and queue it on acceptance.
-  /// Caller must ensure [isReady] (a manifest is loaded).
-  Future<ValidationResult> validateOffline(String qrToken) async {
+  ///
+  /// [attemptedAt] is the server time of an earlier online check of this code
+  /// that got no answer. The result's ticket carries `checked_in_at` when this
+  /// phone knows when the ticket went in.
+  Future<ValidationResult> validateOffline(
+    String qrToken, {
+    DateTime? attemptedAt,
+  }) async {
     final validator = _validator;
     if (validator == null) {
       return ValidationResult(
         ok: false,
         status: 'no_manifest',
-        message: 'Kein Offline-Manifest geladen',
+        message: 'no_manifest',
       );
     }
     final outcome = validator.validate(qrToken);
-    if (outcome.accepted) {
+    final ticketId = outcome.acceptedTicketId;
+    if (ticketId != null) {
+      _pending.add(ticketId);
+      _queued += 1;
       await _store.enqueue(
         eventId,
-        QueuedScan(ticketId: outcome.acceptedTicketId!, scannedAt: DateTime.now(), deviceId: deviceId),
+        QueuedScan(
+          ticketId: ticketId,
+          scannedAt: _clock(),
+          deviceId: deviceId,
+          scanId: _newScanId(),
+          attemptedAt: attemptedAt,
+        ),
       );
-      _queued += 1;
       notifyListeners();
+      return outcome.result;
     }
-    return outcome.result;
+
+    final known = outcome.result.ticketId;
+    if (outcome.result.status != 'already_used' || known == null) {
+      return outcome.result;
+    }
+    final at = (await _store.admittedAt(eventId))[known];
+    return ValidationResult(
+      ok: false,
+      status: outcome.result.status,
+      message: outcome.result.message,
+      ticket: {'id': known, 'checked_in_at': ?at?.toIso8601String()},
+    );
   }
 
   /// Push the queue to the server. On success the scans that were sent leave
@@ -190,11 +270,57 @@ class OfflineController extends ChangeNotifier {
       final queue = await _store.loadQueue(eventId);
       final result = await api.reconcile(eventId, queue);
       _queued = await _store.removeFromQueue(eventId, queue);
+      await _loadQueueState();
       _offline = false;
-      return result;
+      return _withoutOwnAttempts(queue, result);
     } finally {
       _setBusy(false);
     }
+  }
+
+  /// A check that got no answer may still have admitted the ticket on the
+  /// server. The list then admitted the same guest, and reconcile reports a
+  /// conflict that is no second person. Those count as accepted.
+  ReconcileResult _withoutOwnAttempts(
+    List<QueuedScan> sent,
+    ReconcileResult result,
+  ) {
+    final attempts = {
+      for (final scan in sent) scan.ticketId: ?scan.attemptedAt,
+    };
+    final others = result.conflicts.where((c) {
+      final attempt = attempts[c.ticketId];
+      final at = c.alreadyCheckedInAt;
+      return !(c.reason == 'already_used' &&
+          attempt != null &&
+          at != null &&
+          at.isAfter(attempt.subtract(ownAttemptBefore)) &&
+          at.isBefore(attempt.add(ownAttemptAfter)));
+    }).toList();
+    return ReconcileResult(
+      acceptedCount:
+          result.acceptedCount + result.conflicts.length - others.length,
+      conflicts: others,
+    );
+  }
+
+  /// How far the server's check-in time may lie around an unanswered attempt
+  /// for the admission to count as that attempt's.
+  static const Duration ownAttemptBefore = Duration(seconds: 5);
+  static const Duration ownAttemptAfter = Duration(seconds: 40);
+
+  bool _disposed = false;
+
+  @override
+  void dispose() {
+    _disposed = true;
+    super.dispose();
+  }
+
+  /// A list that arrives after the door was left has nobody to tell.
+  @override
+  void notifyListeners() {
+    if (!_disposed) super.notifyListeners();
   }
 
   void _setBusy(bool value) {
