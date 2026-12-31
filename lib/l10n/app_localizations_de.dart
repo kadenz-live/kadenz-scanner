@@ -71,7 +71,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get fieldMissing => 'Hier fehlt noch was.';
 
   @override
-  String get stripHeld => 'Bleibt stehen. Tippen schließt.';
+  String get stripHeld => 'Antwort bleibt. Tipp zum Schließen.';
 
   @override
   String searchAdmitted(String time) {
@@ -90,7 +90,7 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
-  String get moreReloadHint => 'Tipp, um noch mal zu laden.';
+  String get moreReloadHint => 'Tippen lädt neu.';
 
   @override
   String get moreListLoaded => 'Ticketliste geladen.';
@@ -281,7 +281,7 @@ class AppLocalizationsDe extends AppLocalizations {
       'Du bist bei keinem Event für den Einlass eingetragen. Das machen die Veranstalter.';
 
   @override
-  String get eventsNoneTell => 'Gib ihnen diese Adresse:';
+  String get eventsNoneTell => 'Gib ihnen diese E-Mail-Adresse:';
 
   @override
   String get eventsReload => 'Noch mal nachsehen';
@@ -370,7 +370,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get cameraError => 'Die Kamera geht gerade nicht.';
 
   @override
-  String get cameraFaultHint => 'Nimm „Name oder Code“.';
+  String get cameraFaultHint => 'Nimm den Knopf unten.';
 
   @override
   String get cameraRetry => 'Noch mal versuchen';
@@ -454,7 +454,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get detailOutdatedCode => 'Es gibt einen neueren Code.';
 
   @override
-  String get detailListInvalid => 'So steht es auf der Ticketliste.';
+  String get detailListInvalid => 'Laut Ticketliste ungültig.';
 
   @override
   String get detailNoTicket => 'Der Code ist nicht von Kadenz.';
@@ -500,7 +500,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String sayOtherDayFrom(String date) {
-    return '„Dein Ticket ist erst für $date. Heute leider noch nicht.“';
+    return '„Dein Ticket gilt erst am $date. Heute leider noch nicht.“';
   }
 
   @override
@@ -605,7 +605,7 @@ class AppLocalizationsDe extends AppLocalizations {
       'Alle Tickets einer Buchung laufen auf einen Namen. Der Code vom Ticket geht auch.';
 
   @override
-  String get searchMore => 'Es gibt mehr Treffer. Tipp mehr vom Namen.';
+  String get searchMore => 'Es gibt mehr Treffer. Tipp mehr Buchstaben.';
 
   @override
   String get searchNoNetwork =>
@@ -767,7 +767,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get signOutWaitingBody =>
-      'Noch sind nicht alle Leute nachgetragen. Das klappt erst, wenn Du Dich hier wieder mit diesem Account anmeldest.';
+      'Noch sind nicht alle Leute nachgetragen. Nach dem Abmelden geht das erst, wenn Du Dich hier wieder mit diesem Account anmeldest.';
 
   @override
   String get wayIn => 'Rein';
@@ -805,7 +805,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get sayBye => '„Bis gleich!“';
 
   @override
-  String get actionGoesOut => 'Kommt von drinnen, geht raus';
+  String get actionGoesOut => 'Von drinnen, geht raus';
 
   @override
   String get actionComeInAnyway => 'Doch rein';
@@ -843,7 +843,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String noteStampUntil(String time) {
-    return 'Stempel von vor $time gilt.';
+    return 'Stempel von vor $time Uhr gilt.';
   }
 
   @override
@@ -921,7 +921,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get passKindPress => 'Presse';
 
   @override
-  String get passCompanion => 'Plus eins';
+  String get passCompanion => 'Begleitung';
 
   @override
   String passCompanionOf(String name) {
@@ -981,7 +981,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get sayPassEnded => '„Der gilt nicht mehr. Hast Du einen neuen Link?“';
 
   @override
-  String get notePassEnded => 'Kein neuer Link? Such den Namen auf der Liste.';
+  String get notePassEnded => 'Kein neuer Link? Such nach dem Namen.';
 
   @override
   String detailPassOtherEvent(String event) {
@@ -1040,10 +1040,11 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get searchUsed =>
-      'Die Einladung ist schon benutzt. Such noch mal nach dem Namen.';
+      'Für die Einladung gibt es schon ein Ticket. Such noch mal nach dem Namen.';
 
   @override
-  String get searchEnded => 'Die Einladung gilt nicht mehr.';
+  String get searchEnded =>
+      'Die Einladung gilt nicht mehr. Frag bei den Veranstaltern.';
 
   @override
   String get searchPaused =>

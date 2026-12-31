@@ -70,7 +70,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get fieldMissing => 'This is still empty.';
 
   @override
-  String get stripHeld => 'Staying. Tap to close.';
+  String get stripHeld => 'Answer held. Tap to close.';
 
   @override
   String searchAdmitted(String time) {
@@ -89,7 +89,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get moreReloadHint => 'Tap to load it again.';
+  String get moreReloadHint => 'Tap to reload.';
 
   @override
   String get moreListLoaded => 'Ticket list loaded.';
@@ -275,7 +275,7 @@ class AppLocalizationsEn extends AppLocalizations {
       'You’re not down for the door at any event. The promoter can add you.';
 
   @override
-  String get eventsNoneTell => 'Give them this address:';
+  String get eventsNoneTell => 'Give them this email address:';
 
   @override
   String get eventsReload => 'Check again';
@@ -363,7 +363,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get cameraError => 'The camera isn’t working.';
 
   @override
-  String get cameraFaultHint => 'Use “Name or code”.';
+  String get cameraFaultHint => 'Use the button below.';
 
   @override
   String get cameraRetry => 'Try again';
@@ -447,7 +447,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get detailOutdatedCode => 'There’s a newer code.';
 
   @override
-  String get detailListInvalid => 'That’s what the ticket list says.';
+  String get detailListInvalid => 'Invalid on the ticket list.';
 
   @override
   String get detailNoTicket => 'This code isn’t from Kadenz.';
@@ -522,8 +522,7 @@ class AppLocalizationsEn extends AppLocalizations {
       '“Sorry, the event is cancelled. Please check your email.”';
 
   @override
-  String get sayBlocked =>
-      '“I can’t let anyone in right now. I’ll quickly ask.”';
+  String get sayBlocked => '“I can’t let anyone in right now. Let me check.”';
 
   @override
   String get noteRetrying => 'The app keeps trying by itself.';
@@ -756,7 +755,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get signOutWaitingBody =>
-      'Some people aren’t logged yet. That only happens once you sign in here with this account again.';
+      'Some people aren’t logged yet. If you sign out, that waits until you sign in here with this account again.';
 
   @override
   String get wayIn => 'In';
@@ -766,7 +765,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String wayNow(String way) {
-    return 'Way: $way';
+    return 'Direction: $way';
   }
 
   @override
@@ -794,7 +793,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sayBye => '“See you in a bit.”';
 
   @override
-  String get actionGoesOut => 'Coming from inside, going out';
+  String get actionGoesOut => 'From inside, going out';
 
   @override
   String get actionComeInAnyway => 'Let in anyway';
@@ -909,7 +908,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get passKindPress => 'Press';
 
   @override
-  String get passCompanion => 'Plus one';
+  String get passCompanion => 'Companion';
 
   @override
   String passCompanionOf(String name) {
@@ -937,7 +936,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get sayFrontOnly =>
-      '“This doesn’t get you through here. The front does.”';
+      '“Not this way with that pass. Please use the front.”';
 
   @override
   String get verdictNotYet => 'NOT\nYET';
@@ -953,7 +952,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get verdictOver => 'OVER';
+  String get verdictOver => 'EXPIRED';
 
   @override
   String detailPassOver(String when) {
@@ -971,7 +970,7 @@ class AppLocalizationsEn extends AppLocalizations {
       '“This one no longer works. Do you have a new link?”';
 
   @override
-  String get notePassEnded => 'No new link? Look for the name on the list.';
+  String get notePassEnded => 'No new link? Search for the name.';
 
   @override
   String detailPassOtherEvent(String event) {
@@ -1030,13 +1029,15 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get searchUsed =>
-      'This invitation has been used. Search for the name again.';
+      'There’s already a ticket for this invitation. Search for the name again.';
 
   @override
-  String get searchEnded => 'This invitation no longer works.';
+  String get searchEnded =>
+      'This invitation no longer works. Ask the promoter.';
 
   @override
-  String get searchPaused => 'No guests are let in right now. Ask the hosts.';
+  String get searchPaused =>
+      'No guests are let in right now. Ask the promoter.';
 
   @override
   String get searchWasIn => 'already let in';

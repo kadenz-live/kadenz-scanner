@@ -209,7 +209,7 @@ abstract class AppLocalizations {
   /// No description provided for @stripHeld.
   ///
   /// In de, this message translates to:
-  /// **'Bleibt stehen. Tippen schließt.'**
+  /// **'Antwort bleibt. Tipp zum Schließen.'**
   String get stripHeld;
 
   /// No description provided for @searchAdmitted.
@@ -227,7 +227,7 @@ abstract class AppLocalizations {
   /// No description provided for @moreReloadHint.
   ///
   /// In de, this message translates to:
-  /// **'Tipp, um noch mal zu laden.'**
+  /// **'Tippen lädt neu.'**
   String get moreReloadHint;
 
   /// No description provided for @moreListLoaded.
@@ -539,7 +539,7 @@ abstract class AppLocalizations {
   /// No description provided for @eventsNoneTell.
   ///
   /// In de, this message translates to:
-  /// **'Gib ihnen diese Adresse:'**
+  /// **'Gib ihnen diese E-Mail-Adresse:'**
   String get eventsNoneTell;
 
   /// No description provided for @eventsReload.
@@ -671,7 +671,7 @@ abstract class AppLocalizations {
   /// No description provided for @cameraFaultHint.
   ///
   /// In de, this message translates to:
-  /// **'Nimm „Name oder Code“.'**
+  /// **'Nimm den Knopf unten.'**
   String get cameraFaultHint;
 
   /// No description provided for @cameraRetry.
@@ -809,7 +809,7 @@ abstract class AppLocalizations {
   /// No description provided for @detailListInvalid.
   ///
   /// In de, this message translates to:
-  /// **'So steht es auf der Ticketliste.'**
+  /// **'Laut Ticketliste ungültig.'**
   String get detailListInvalid;
 
   /// No description provided for @detailNoTicket.
@@ -887,7 +887,7 @@ abstract class AppLocalizations {
   /// No description provided for @sayOtherDayFrom.
   ///
   /// In de, this message translates to:
-  /// **'„Dein Ticket ist erst für {date}. Heute leider noch nicht.“'**
+  /// **'„Dein Ticket gilt erst am {date}. Heute leider noch nicht.“'**
   String sayOtherDayFrom(String date);
 
   /// No description provided for @sayOtherDay.
@@ -1061,7 +1061,7 @@ abstract class AppLocalizations {
   /// No description provided for @searchMore.
   ///
   /// In de, this message translates to:
-  /// **'Es gibt mehr Treffer. Tipp mehr vom Namen.'**
+  /// **'Es gibt mehr Treffer. Tipp mehr Buchstaben.'**
   String get searchMore;
 
   /// No description provided for @searchNoNetwork.
@@ -1271,7 +1271,7 @@ abstract class AppLocalizations {
   /// No description provided for @signOutWaitingBody.
   ///
   /// In de, this message translates to:
-  /// **'Noch sind nicht alle Leute nachgetragen. Das klappt erst, wenn Du Dich hier wieder mit diesem Account anmeldest.'**
+  /// **'Noch sind nicht alle Leute nachgetragen. Nach dem Abmelden geht das erst, wenn Du Dich hier wieder mit diesem Account anmeldest.'**
   String get signOutWaitingBody;
 
   /// No description provided for @wayIn.
@@ -1343,7 +1343,7 @@ abstract class AppLocalizations {
   /// No description provided for @actionGoesOut.
   ///
   /// In de, this message translates to:
-  /// **'Kommt von drinnen, geht raus'**
+  /// **'Von drinnen, geht raus'**
   String get actionGoesOut;
 
   /// No description provided for @actionComeInAnyway.
@@ -1415,7 +1415,7 @@ abstract class AppLocalizations {
   /// No description provided for @noteStampUntil.
   ///
   /// In de, this message translates to:
-  /// **'Stempel von vor {time} gilt.'**
+  /// **'Stempel von vor {time} Uhr gilt.'**
   String noteStampUntil(String time);
 
   /// No description provided for @detailScanAgain.
@@ -1547,7 +1547,7 @@ abstract class AppLocalizations {
   /// No description provided for @passCompanion.
   ///
   /// In de, this message translates to:
-  /// **'Plus eins'**
+  /// **'Begleitung'**
   String get passCompanion;
 
   /// No description provided for @passCompanionOf.
@@ -1643,7 +1643,7 @@ abstract class AppLocalizations {
   /// No description provided for @notePassEnded.
   ///
   /// In de, this message translates to:
-  /// **'Kein neuer Link? Such den Namen auf der Liste.'**
+  /// **'Kein neuer Link? Such nach dem Namen.'**
   String get notePassEnded;
 
   /// No description provided for @detailPassOtherEvent.
@@ -1733,13 +1733,13 @@ abstract class AppLocalizations {
   /// No description provided for @searchUsed.
   ///
   /// In de, this message translates to:
-  /// **'Die Einladung ist schon benutzt. Such noch mal nach dem Namen.'**
+  /// **'Für die Einladung gibt es schon ein Ticket. Such noch mal nach dem Namen.'**
   String get searchUsed;
 
   /// No description provided for @searchEnded.
   ///
   /// In de, this message translates to:
-  /// **'Die Einladung gilt nicht mehr.'**
+  /// **'Die Einladung gilt nicht mehr. Frag bei den Veranstaltern.'**
   String get searchEnded;
 
   /// No description provided for @searchPaused.

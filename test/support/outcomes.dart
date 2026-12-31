@@ -79,7 +79,7 @@ final List<(String, Outcome, List<String>, List<String>)> outcomes = [
       'FALSCHER',
       'TAG',
       'Lautes Wochenende beginnt am Freitag, 5.\u00a0Februar.',
-      '„Dein Ticket ist erst für Freitag, 5.\u00a0Februar. '
+      '„Dein Ticket gilt erst am Freitag, 5.\u00a0Februar. '
           'Heute leider noch nicht.“',
     ],
     [
@@ -139,7 +139,7 @@ final List<(String, Outcome, List<String>, List<String>)> outcomes = [
     ],
     [
       'There’s no entry for this event right now. Ask the promoter.',
-      '“I can’t let anyone in right now. I’ll quickly ask.”',
+      '“I can’t let anyone in right now. Let me check.”',
     ],
   ),
   (
@@ -225,8 +225,8 @@ final List<(String, Outcome, List<String>, List<String>)> outcomes = [
       reentry: Reentry.scan,
       action: AnswerAction.goesOut,
     ),
-    ['SCHON', 'DRIN', 'Seit 20:41 Uhr', 'Kommt von drinnen, geht raus'],
-    ['ALREADY', 'IN', 'Since 20:41', 'Coming from inside, going out'],
+    ['SCHON', 'DRIN', 'Seit 20:41 Uhr', 'Von drinnen, geht raus'],
+    ['ALREADY', 'IN', 'Since 20:41', 'From inside, going out'],
   ),
   (
     'only just out',
@@ -267,7 +267,7 @@ final List<(String, Outcome, List<String>, List<String>)> outcomes = [
       'NICHT',
       'WIEDER REIN',
       'Heute kommt niemand wieder rein.',
-      'Stempel von vor 21:40 gilt.',
+      'Stempel von vor 21:40 Uhr gilt.',
     ],
     [
       'NO WAY',
@@ -356,19 +356,15 @@ final List<(String, Outcome, List<String>, List<String>)> outcomes = [
       pass: PassInfo(validUntil: DateTime(2027, 1, 16, 12)),
     ),
     ['VORBEI', 'Der Pass galt bis Samstag, 12 Uhr.'],
-    ['OVER', 'The pass was valid until Saturday, 12:00.'],
+    ['EXPIRED', 'The pass was valid until Saturday, 12:00.'],
   ),
   (
     'pass ended',
-    const Outcome(
-      Verdict.notValid,
-      reason: Reason.passEnded,
-      pass: PassInfo(),
-    ),
+    const Outcome(Verdict.notValid, reason: Reason.passEnded, pass: PassInfo()),
     [
       'UNGÜLTIG',
       'Dieser Pass gilt nicht mehr.',
-      'Kein neuer Link? Such den Namen auf der Liste.',
+      'Kein neuer Link? Such nach dem Namen.',
     ],
     ['NOT', 'VALID', 'This pass no longer works.'],
   ),

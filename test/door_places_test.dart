@@ -87,7 +87,7 @@ void main() {
 
       await scan(tester, door, 'ok');
       expect(find.text('SCHON'), findsOneWidget);
-      await tester.tap(find.text('Kommt von drinnen, geht raus'));
+      await tester.tap(find.text('Von drinnen, geht raus'));
       await settle(tester);
       expect(find.text('RAUS'), findsOneWidget);
       expect(find.text('„Bis gleich!“'), findsOneWidget);

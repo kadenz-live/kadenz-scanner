@@ -62,7 +62,7 @@ void main() {
     await tester.tap(find.byType(ResultView));
     await tester.pump(const Duration(seconds: 30));
     expect(find.text('JA'), findsOneWidget);
-    expect(find.text('Bleibt stehen. Tippen schließt.'), findsOneWidget);
+    expect(find.text('Antwort bleibt. Tipp zum Schließen.'), findsOneWidget);
 
     await tester.tap(find.byType(ResultView));
     await settle(tester);

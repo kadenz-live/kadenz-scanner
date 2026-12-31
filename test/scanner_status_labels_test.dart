@@ -48,7 +48,7 @@ void main() {
         'NO SCAN OUT',
         'FRONT ONLY',
         'NOT YET',
-        'OVER',
+        'EXPIRED',
         'PASSES ONLY',
         'WRONG EVENT',
         'WRONG DAY',
