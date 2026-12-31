@@ -369,7 +369,7 @@
     }
   },
   "doublesBody": "Ohne Netz wissen zwei Handys nichts voneinander. Wegen doppelter Tickets musst Du nichts tun.",
-  "doublesRefusedBody": "Kadenz hat nicht alle Tickets angenommen. Die Leute sind aber schon drin. Sag den Veranstaltern Bescheid.",
+  "doublesRefusedBody": "Kadenz hat nicht alle Tickets angenommen. Die Leute sind aber schon durch die Tür. Sag den Veranstaltern Bescheid.",
   "doublesTicket": "Ticket …{suffix}",
   "@doublesTicket": {
     "placeholders": {

@@ -653,7 +653,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get doublesRefusedBody =>
-      'Kadenz didn’t accept every ticket. The people are already in. Tell the promoter.';
+      'Kadenz didn’t accept every ticket. The people are already through the door. Tell the promoter.';
 
   @override
   String doublesTicket(String suffix) {

@@ -664,7 +664,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get doublesRefusedBody =>
-      'Kadenz hat nicht alle Tickets angenommen. Die Leute sind aber schon drin. Sag den Veranstaltern Bescheid.';
+      'Kadenz hat nicht alle Tickets angenommen. Die Leute sind aber schon durch die Tür. Sag den Veranstaltern Bescheid.';
 
   @override
   String doublesTicket(String suffix) {

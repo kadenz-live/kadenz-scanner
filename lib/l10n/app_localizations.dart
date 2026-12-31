@@ -1121,7 +1121,7 @@ abstract class AppLocalizations {
   /// No description provided for @doublesRefusedBody.
   ///
   /// In de, this message translates to:
-  /// **'Kadenz hat nicht alle Tickets angenommen. Die Leute sind aber schon drin. Sag den Veranstaltern Bescheid.'**
+  /// **'Kadenz hat nicht alle Tickets angenommen. Die Leute sind aber schon durch die Tür. Sag den Veranstaltern Bescheid.'**
   String get doublesRefusedBody;
 
   /// No description provided for @doublesTicket.
