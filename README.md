@@ -9,25 +9,104 @@ QR code, online against the [Kadenz](https://kadenz.live) API or offline from a
 pre-downloaded manifest. The backend that issues and signs tickets is a separate,
 proprietary service.
 
+**Status:** under development.
+
+## Screenshots
+
+Rendered by the golden tests with invented data. The camera picture is blank
+because a test has no camera.
+
+| Scanning | Yes | Already in | Not checked |
+|---|---|---|---|
+| <img src="test/goldens/scanning.png" width="180" alt="Camera screen with the number of people inside and the buttons for light, name or code, and more"> | <img src="test/goldens/scan_yes.png" width="180" alt="Green answer JA with name and ticket number above the camera strip"> | <img src="test/goldens/answer_already_in.png" width="180" alt="Amber answer SCHON DRIN with the time and a sentence to say"> | <img src="test/goldens/answer_retrying.png" width="180" alt="Light answer NICHT GEPRÜFT while the server does not reply"> |
+
+| Sign-in | Choose the event | Without a network | Name or code |
+|---|---|---|---|
+| <img src="test/goldens/login.png" width="180" alt="Sign-in screen"> | <img src="test/goldens/events.png" width="180" alt="List of today's and later events"> | <img src="test/goldens/scanning_offline.png" width="180" alt="Camera screen with a banner saying there is no network and one admission is waiting"> | <img src="test/goldens/search.png" width="180" alt="Search by name with a button to let each ticket in"> |
+
+## Features
+
+- **Sign-in** with a Kadenz account, including the second factor: a code from an
+  authenticator app or a recovery code. A passkey cannot be used here; the app
+  says so.
+- **Event picker** for today's and later events. A single event today opens on
+  its own.
+- **One answer per scan**, readable from a step away, in words, with a symbol, a
+  colour, a sound and a vibration: among others yes, already in, out, another
+  event, another day, not valid, no ticket, not checked, not in the list. A code
+  that stays in view counts once. An answer the app does not know is never a
+  yes, and neither is one that does not say back which way was scanned.
+- **Out and in again**, for events with a way out: two ways, "Rein" and "Raus".
+  The way that is on stands large in the camera picture, in words, with an arrow
+  and a fill of its own. It is kept per event and starts on "Rein". "Already in"
+  offers to let somebody coming from inside go out; somebody who went out less
+  than two minutes ago is asked about before coming back. The counter counts
+  first entries, and who is inside right now once somebody was scanned out. That
+  number is no count for fire safety.
+- **Passes** for crew, acts and press: the phone asks once where it stands
+  (door, backstage or photo pit), shows it in the header and lets you change it.
+  A yes to a pass shows its kind, the name where the account may read names, and
+  all three places, good or not.
+- **Name or code search** to let somebody in without a readable ticket: tickets,
+  invited guests with the name of who invited them, and names with a pass.
+  Guests and passes are let in after one look at the name. Each ticket says
+  whether its holder is not in yet, inside or outside, and has the button that
+  fits: let in, or let out. Going out and coming back by name are answered
+  large, like a scan, and need a network.
+- **Without a network** the app keeps scanning from the list it loaded for the
+  chosen event and sends the admissions later (see below).
+- **German and English**, screen reader announcements, text size up to 200 %.
+- Always dark.
+
 ## Offline validation
 
 - The server signs each QR token (HMAC). The signing secret never reaches the
-  device, and the app never parses the token.
-- The offline manifest lists a SHA-256 digest and a status per ticket. The app
+  device. The app reads one thing from a token, whether it is a pass, so that a
+  pass is looked up only among passes and a ticket only among tickets.
+- The list for no network (the offline manifest) is loaded when an event is
+  chosen, renewed while there is a network, and used on its own when the server
+  cannot be reached. It holds no names.
+- The manifest lists a SHA-256 digest and a status per ticket. The app
   hashes the scanned token and admits it only if the digest is listed as
   `active`, the manifest has not expired and this device has not admitted it
-  before.
+  before. A code that is missing is answered with "not in the list", never with
+  "no ticket": it may have been booked after the list was loaded.
+- Out and in again works without a network for whom this device scanned out or
+  the list shows as out. A new day at the door starts with everybody outside.
+- Passes are in the list with their digests, the digest of their typed code, the
+  places and the times, without names. The only thing kept and sent about a
+  pass is the first arrival of each name per day.
+- Typed codes work without a network too, `TIX-` or `PASS-` and twelve
+  characters, or the twelve alone: the list holds a digest of each code, and a
+  typed ticket is judged like a scanned one, in and out, and sent later with its
+  code. A list without ticket codes leaves typed ticket codes to the server.
+  Without a list nothing about a typed code is kept, and the screen says so.
 - The manifest carries an Ed25519 signature. The app verifies it against the
   public keys compiled into the build, and accepts a manifest only for the event
-  it names. No production key is pinned yet, so release builds currently treat
-  the manifest as unsigned
-  ([#76](https://github.com/kadenz-live/kadenz-scanner/issues/76)).
-- Offline scans are queued and reconciled with the server later. Two devices
-  that are both offline can each admit the same ticket; reconcile reports it as
-  a conflict.
+  it names. The release workflow stops without a public key and builds an app
+  that refuses an unsigned manifest.
+- Offline scans are queued with their way and an id of their own, and sent in
+  order when the network is back, before anything new is checked. Two devices
+  that are both offline can each admit the same ticket; the app lists those
+  afterwards, as it does anything else the server does not take; what was sent
+  is not sent again. A queued scan is only sent under the account that made it.
+  The scanned or typed code it needs for that is kept in the secure storage of
+  the device until then.
+- A ticket this device has let in is not let in a second time: it is answered
+  with "already in" until it is scanned out.
+- Expiry and scan times follow the server's clock. A queued scan carries the
+  phone's time and the last known difference to the server's. Setting the
+  phone's clock back does not bring a manifest back that has run out.
+- Signing out deletes the manifests, the event list, the admission times and
+  who was scanned in or out.
+  Ids of admitted tickets stay until the event is over, and queued scans until
+  they are sent. If the server says the account may no longer work a door, its
+  manifest is deleted.
 
-Code: [`manifest_verifier.dart`](lib/services/manifest_verifier.dart),
+Code: [`door_machine.dart`](lib/scanning/door_machine.dart),
+[`manifest_verifier.dart`](lib/services/manifest_verifier.dart),
 [`offline_validator.dart`](lib/services/offline_validator.dart),
+[`presence.dart`](lib/scanning/presence.dart),
 [`manifest_signing_keys.dart`](lib/security/manifest_signing_keys.dart).
 
 ## Why are `ios/` and `android/` not in the repo?
@@ -57,20 +136,24 @@ flutter run -d "iPhone 15 Pro"
 flutter run -d emulator-5554
 ```
 
+### Without a server
+
+```bash
+flutter run --dart-define=KADENZ_FAKE_SERVER=true
+```
+
+starts the app against a fake server inside the app, with one button per possible
+answer where the camera would be. Sign in with any e-mail address and password;
+an address containing `code`, `passkey` or `none` shows those sign-in paths. The
+event has a way out and passes: the `ok` ticket can go out and come back, and in
+the search `bran` finds bookings, `mara` guests and `kim` passes. Codes to type
+are `TIX-FAKE-TICK-0001` and `PASS-FAKE-PASS-0001`. The flag works in debug builds only, and nothing
+it does is stored.
+
 ### API base URL
 
-The scanner resolves its API base URL in this order:
-
-1. **Compile-time** — `--dart-define=KADENZ_API=<url>`. Wins over everything.
-2. **Stored override** — set via the in-app settings screen (gear icon),
-   persisted to `flutter_secure_storage`.
-3. **Default** — `https://kadenz.live` (compiled in).
-
-The settings screen surfaces the active URL and its source. The login screen
-shows a loud amber banner if the resolved URL is not HTTPS or if `GET /healthz`
-does not return 2xx.
-
-#### Local development overrides
+The address is fixed when the app is built: `--dart-define=KADENZ_API=<url>`,
+otherwise `https://kadenz.live`. It cannot be changed on the device.
 
 ```bash
 # iOS simulator
@@ -85,12 +168,12 @@ flutter run --dart-define=KADENZ_API=http://<MAC-IP>:3000
 
 iOS allows `http://` to localhost / `*.local` / RFC1918 via the
 `NSAllowsLocalNetworking` ATS exception in
-`_native_overrides/ios/Info.plist.patch.plist`. Production traffic still must be
-HTTPS; that ATS key does not widen to public hosts. On Android, only debug
-builds permit plain HTTP.
+`_native_overrides/ios/Info.plist.patch.plist`; that key does not widen to
+public hosts. On Android, only debug builds permit plain HTTP. A release build
+does not start with an address that is not `https`.
 
-To sign in you need a `scanner`- or `admin`-role account on the Kadenz backend
-you point the app at. A local development backend seeds its own demo accounts.
+To sign in you need an account that may scan on the Kadenz backend you point the
+app at. A local development backend seeds its own demo accounts.
 
 ## Build for release
 
@@ -100,17 +183,30 @@ flutter build ios --release   --dart-define=KADENZ_API=https://kadenz.live
 ```
 
 CI (`.github/workflows/release.yml`) pins `--dart-define=KADENZ_API=https://kadenz.live`
-explicitly so the production endpoint is part of the release record.
+explicitly so the production endpoint is part of the release record. It also
+passes the manifest public key from the repository variable
+`KADENZ_MANIFEST_SIGNING_KEYS` and
+`--dart-define=KADENZ_REQUIRE_MANIFEST_SIGNATURE=true`, and fails if the
+variable is not set.
 
-## Features
+## Fonts and sounds
 
-- **Login** as a `scanner` or `admin` user against the Kadenz API.
-- **Event picker** lists today's and upcoming events.
-- **Camera scanner** (`mobile_scanner`) reads ticket QR payloads.
-- **Live validation** against `POST /api/v1/scanner/tickets/validate`.
-- **Offline validation** and later reconcile (see above).
-- **Visual + audio feedback** with green / amber / red result panels.
-- **Configurable API endpoint** persisted via `flutter_secure_storage`.
+Antonio and Inter are bundled under the SIL Open Font License 1.1; the licence
+texts lie beside the files in [`assets/fonts`](assets/fonts) and are shown in the
+app under the open-source licences.
+
+The sounds `success.wav`, `fail.wav`, `already.wav` and `open.wav` are made by
+[`tool/make_sounds.py`](tool/make_sounds.py) (Python standard library only).
+
+## Golden tests
+
+`test/golden_test.dart` draws the screens at 390 x 844, most of them again with
+text at 200 %. They run on macOS only, since other platforms draw text
+differently. After a deliberate change:
+
+```bash
+flutter test --update-goldens test/golden_test.dart
+```
 
 ## Contributing
 

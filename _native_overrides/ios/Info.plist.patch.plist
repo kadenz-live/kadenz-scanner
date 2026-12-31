@@ -69,7 +69,7 @@
 
 	<!-- Project-specific additions -->
 	<key>NSCameraUsageDescription</key>
-	<string>Wir benötigen Zugriff auf die Kamera, um Tickets per QR-Code zu validieren.</string>
+	<string>Damit Du Tickets scannen kannst.</string>
 	<key>NSAppTransportSecurity</key>
 	<dict>
 		<!-- Allow HTTP to your local API during development. Keep restricted for production. -->

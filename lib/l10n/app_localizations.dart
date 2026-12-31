@@ -104,17 +104,11 @@ abstract class AppLocalizations {
   /// **'Kadenz Scanner'**
   String get appTitle;
 
-  /// No description provided for @loginTitle.
+  /// No description provided for @settingsLicenses.
   ///
   /// In de, this message translates to:
-  /// **'Validator'**
-  String get loginTitle;
-
-  /// No description provided for @loginServer.
-  ///
-  /// In de, this message translates to:
-  /// **'Server: {url}'**
-  String loginServer(String url);
+  /// **'Open-Source-Lizenzen'**
+  String get settingsLicenses;
 
   /// No description provided for @loginEmail.
   ///
@@ -133,228 +127,6 @@ abstract class AppLocalizations {
   /// In de, this message translates to:
   /// **'Anmelden'**
   String get loginButton;
-
-  /// No description provided for @loginErrorConnection.
-  ///
-  /// In de, this message translates to:
-  /// **'Verbindung fehlgeschlagen: {error}'**
-  String loginErrorConnection(String error);
-
-  /// No description provided for @loginApiUnreachableBannerTitle.
-  ///
-  /// In de, this message translates to:
-  /// **'Server nicht erreichbar'**
-  String get loginApiUnreachableBannerTitle;
-
-  /// No description provided for @loginApiUnreachableBannerBody.
-  ///
-  /// In de, this message translates to:
-  /// **'Der Scanner erreicht {url} nicht. Verbindung prüfen oder Server in den Einstellungen ändern.'**
-  String loginApiUnreachableBannerBody(String url);
-
-  /// No description provided for @settingsTitle.
-  ///
-  /// In de, this message translates to:
-  /// **'Einstellungen'**
-  String get settingsTitle;
-
-  /// No description provided for @settingsApiBaseUrl.
-  ///
-  /// In de, this message translates to:
-  /// **'API-Basis-URL'**
-  String get settingsApiBaseUrl;
-
-  /// No description provided for @settingsApiBaseUrlHint.
-  ///
-  /// In de, this message translates to:
-  /// **'https://kadenz.live'**
-  String get settingsApiBaseUrlHint;
-
-  /// No description provided for @settingsApiBaseUrlTips.
-  ///
-  /// In de, this message translates to:
-  /// **'Produktion: https://kadenz.live (Standard)\nLokale Entwicklung (iOS-Sim): http://localhost:3000\nLokale Entwicklung (Android-Emu): http://10.0.2.2:3000'**
-  String get settingsApiBaseUrlTips;
-
-  /// No description provided for @settingsApiBaseUrlLockedByEnv.
-  ///
-  /// In de, this message translates to:
-  /// **'Die API-URL ist durch den Build festgelegt (--dart-define=KADENZ_API).'**
-  String get settingsApiBaseUrlLockedByEnv;
-
-  /// No description provided for @settingsApiResolvedTitle.
-  ///
-  /// In de, this message translates to:
-  /// **'Aktuell verwendet'**
-  String get settingsApiResolvedTitle;
-
-  /// No description provided for @settingsApiSourceEnv.
-  ///
-  /// In de, this message translates to:
-  /// **'Quelle: Build-Env (--dart-define)'**
-  String get settingsApiSourceEnv;
-
-  /// No description provided for @settingsApiSourceStored.
-  ///
-  /// In de, this message translates to:
-  /// **'Quelle: gespeicherter Override'**
-  String get settingsApiSourceStored;
-
-  /// No description provided for @settingsApiSourceDefault.
-  ///
-  /// In de, this message translates to:
-  /// **'Quelle: Standard'**
-  String get settingsApiSourceDefault;
-
-  /// No description provided for @settingsSave.
-  ///
-  /// In de, this message translates to:
-  /// **'Speichern'**
-  String get settingsSave;
-
-  /// No description provided for @settingsLicenses.
-  ///
-  /// In de, this message translates to:
-  /// **'Open-Source-Lizenzen'**
-  String get settingsLicenses;
-
-  /// No description provided for @eventPickerTitle.
-  ///
-  /// In de, this message translates to:
-  /// **'Event auswählen'**
-  String get eventPickerTitle;
-
-  /// No description provided for @eventPickerLoadError.
-  ///
-  /// In de, this message translates to:
-  /// **'Konnte Events nicht laden:\n{error}'**
-  String eventPickerLoadError(String error);
-
-  /// No description provided for @eventPickerRetry.
-  ///
-  /// In de, this message translates to:
-  /// **'Erneut versuchen'**
-  String get eventPickerRetry;
-
-  /// No description provided for @eventPickerEmpty.
-  ///
-  /// In de, this message translates to:
-  /// **'Keine kommenden Events.'**
-  String get eventPickerEmpty;
-
-  /// No description provided for @eventPickerAnyTitle.
-  ///
-  /// In de, this message translates to:
-  /// **'Beliebiges Event scannen'**
-  String get eventPickerAnyTitle;
-
-  /// No description provided for @eventPickerAnySubtitle.
-  ///
-  /// In de, this message translates to:
-  /// **'Server validiert die Event-Zuordnung anhand des Tickets.'**
-  String get eventPickerAnySubtitle;
-
-  /// No description provided for @eventPickerCheckedIn.
-  ///
-  /// In de, this message translates to:
-  /// **'{used}/{total} eingecheckt'**
-  String eventPickerCheckedIn(int used, int total);
-
-  /// No description provided for @scannerAnyEvent.
-  ///
-  /// In de, this message translates to:
-  /// **'Beliebiges Event'**
-  String get scannerAnyEvent;
-
-  /// No description provided for @scannerTooltipTorch.
-  ///
-  /// In de, this message translates to:
-  /// **'Taschenlampe'**
-  String get scannerTooltipTorch;
-
-  /// No description provided for @scannerTooltipCamera.
-  ///
-  /// In de, this message translates to:
-  /// **'Kamera wechseln'**
-  String get scannerTooltipCamera;
-
-  /// No description provided for @scannerCameraPermissionDenied.
-  ///
-  /// In de, this message translates to:
-  /// **'Kamerazugriff verweigert'**
-  String get scannerCameraPermissionDenied;
-
-  /// No description provided for @scannerCameraPermissionHint.
-  ///
-  /// In de, this message translates to:
-  /// **'Kamerazugriff in den Systemeinstellungen erlauben.'**
-  String get scannerCameraPermissionHint;
-
-  /// No description provided for @scannerCameraUnsupported.
-  ///
-  /// In de, this message translates to:
-  /// **'Keine Kamera verfügbar'**
-  String get scannerCameraUnsupported;
-
-  /// No description provided for @scannerCameraError.
-  ///
-  /// In de, this message translates to:
-  /// **'Kamerafehler'**
-  String get scannerCameraError;
-
-  /// No description provided for @scannerCameraFaultHint.
-  ///
-  /// In de, this message translates to:
-  /// **'Code manuell eingeben.'**
-  String get scannerCameraFaultHint;
-
-  /// No description provided for @scannerCameraFaultHintNoEvent.
-  ///
-  /// In de, this message translates to:
-  /// **'Zurück und Event wählen, dann manuelle Eingabe.'**
-  String get scannerCameraFaultHintNoEvent;
-
-  /// No description provided for @scannerCameraRetry.
-  ///
-  /// In de, this message translates to:
-  /// **'Erneut versuchen'**
-  String get scannerCameraRetry;
-
-  /// No description provided for @scannerCameraSelectEvent.
-  ///
-  /// In de, this message translates to:
-  /// **'Event auswählen'**
-  String get scannerCameraSelectEvent;
-
-  /// No description provided for @scannerNetworkError.
-  ///
-  /// In de, this message translates to:
-  /// **'Netzwerkfehler'**
-  String get scannerNetworkError;
-
-  /// No description provided for @scannerHudCheckedIn.
-  ///
-  /// In de, this message translates to:
-  /// **'{used} / {total} eingecheckt'**
-  String scannerHudCheckedIn(int used, int total);
-
-  /// No description provided for @scannerHudCounted.
-  ///
-  /// In de, this message translates to:
-  /// **'{count} gescannt'**
-  String scannerHudCounted(int count);
-
-  /// No description provided for @scannerHistoryTitle.
-  ///
-  /// In de, this message translates to:
-  /// **'Zuletzt'**
-  String get scannerHistoryTitle;
-
-  /// No description provided for @scannerTooltipManualEntry.
-  ///
-  /// In de, this message translates to:
-  /// **'Code manuell eingeben'**
-  String get scannerTooltipManualEntry;
 
   /// No description provided for @scannerManualEntryTitle.
   ///
@@ -386,191 +158,1685 @@ abstract class AppLocalizations {
   /// **'Prüfen'**
   String get scannerManualEntryValidate;
 
-  /// No description provided for @scannerStatusOk.
-  ///
-  /// In de, this message translates to:
-  /// **'OK'**
-  String get scannerStatusOk;
-
-  /// No description provided for @scannerStatusAlreadyUsed.
-  ///
-  /// In de, this message translates to:
-  /// **'BEREITS GENUTZT'**
-  String get scannerStatusAlreadyUsed;
-
-  /// No description provided for @scannerStatusVoid.
-  ///
-  /// In de, this message translates to:
-  /// **'UNGÜLTIG'**
-  String get scannerStatusVoid;
-
-  /// No description provided for @scannerStatusNotFound.
-  ///
-  /// In de, this message translates to:
-  /// **'UNBEKANNT'**
-  String get scannerStatusNotFound;
-
-  /// No description provided for @scannerStatusNetworkError.
-  ///
-  /// In de, this message translates to:
-  /// **'KEIN NETZ'**
-  String get scannerStatusNetworkError;
-
-  /// No description provided for @scannerStatusUnknown.
-  ///
-  /// In de, this message translates to:
-  /// **'FEHLER'**
-  String get scannerStatusUnknown;
-
-  /// No description provided for @offlineMenuPrepare.
-  ///
-  /// In de, this message translates to:
-  /// **'Offline-Modus vorbereiten'**
-  String get offlineMenuPrepare;
-
-  /// No description provided for @offlineMenuEnter.
-  ///
-  /// In de, this message translates to:
-  /// **'Offline-Modus starten'**
-  String get offlineMenuEnter;
-
-  /// No description provided for @offlineMenuExit.
-  ///
-  /// In de, this message translates to:
-  /// **'Offline-Modus verlassen'**
-  String get offlineMenuExit;
-
-  /// No description provided for @offlineMenuReconcile.
-  ///
-  /// In de, this message translates to:
-  /// **'Abgleichen ({count})'**
-  String offlineMenuReconcile(int count);
-
-  /// No description provided for @offlineBannerStatus.
-  ///
-  /// In de, this message translates to:
-  /// **'OFFLINE – {count} Scans in Warteschlange'**
-  String offlineBannerStatus(int count);
-
-  /// No description provided for @offlineBannerManifest.
-  ///
-  /// In de, this message translates to:
-  /// **'Manifest: {datetime}'**
-  String offlineBannerManifest(String datetime);
-
-  /// No description provided for @offlineBannerReconcile.
-  ///
-  /// In de, this message translates to:
-  /// **'Abgleichen'**
-  String get offlineBannerReconcile;
-
-  /// No description provided for @offlineSnackManifestLoaded.
-  ///
-  /// In de, this message translates to:
-  /// **'Offline-Manifest geladen: {count} Tickets'**
-  String offlineSnackManifestLoaded(int count);
-
-  /// No description provided for @offlineSnackSyncFailed.
-  ///
-  /// In de, this message translates to:
-  /// **'Sync fehlgeschlagen: {error}'**
-  String offlineSnackSyncFailed(String error);
-
-  /// No description provided for @offlineSnackManifestRejected.
-  ///
-  /// In de, this message translates to:
-  /// **'Manifest abgelehnt ({reason}). Das zuletzt gültige Manifest bleibt aktiv.'**
-  String offlineSnackManifestRejected(String reason);
-
   /// No description provided for @manifestRejectionSignatureInvalid.
   ///
   /// In de, this message translates to:
-  /// **'Signatur ungültig – Dokument wurde verändert'**
+  /// **'Sie wurde unterwegs verändert. Lade sie noch mal.'**
   String get manifestRejectionSignatureInvalid;
 
   /// No description provided for @manifestRejectionSignatureMissing.
   ///
   /// In de, this message translates to:
-  /// **'Keine Signatur – Server signiert nicht'**
+  /// **'Ihr fehlt die Unterschrift von Kadenz. Lade sie noch mal.'**
   String get manifestRejectionSignatureMissing;
 
   /// No description provided for @manifestRejectionSignatureUnknownKey.
   ///
   /// In de, this message translates to:
-  /// **'Unbekannter Signaturschlüssel – App-Update nötig'**
+  /// **'Diese App ist zu alt dafür. Hol Dir das Update.'**
   String get manifestRejectionSignatureUnknownKey;
 
   /// No description provided for @manifestRejectionMalformed.
   ///
   /// In de, this message translates to:
-  /// **'Unlesbares Manifest'**
+  /// **'Sie ist nicht lesbar. Lade sie noch mal.'**
   String get manifestRejectionMalformed;
 
   /// No description provided for @manifestRejectionWrongEvent.
   ///
   /// In de, this message translates to:
-  /// **'Manifest gehört zu einem anderen Event'**
+  /// **'Sie gehört zu einem anderen Event. Lade sie noch mal.'**
   String get manifestRejectionWrongEvent;
 
   /// No description provided for @offlineManifestUnverified.
   ///
   /// In de, this message translates to:
-  /// **'Manifest unsigniert – noch nicht kryptografisch geprüft'**
+  /// **'Ob die Ticketliste echt ist, prüft diese App noch nicht. Du kannst trotzdem scannen.'**
   String get offlineManifestUnverified;
 
-  /// No description provided for @offlineSnackReconcileFailed.
+  /// No description provided for @buildRefused.
   ///
   /// In de, this message translates to:
-  /// **'Abgleich fehlgeschlagen: {error}'**
-  String offlineSnackReconcileFailed(String error);
+  /// **'Diese Version der App ist nicht sicher und startet nicht. Hol Dir das Update.'**
+  String get buildRefused;
 
-  /// No description provided for @reconcileTitle.
+  /// No description provided for @fieldMissing.
   ///
   /// In de, this message translates to:
-  /// **'Abgleich abgeschlossen'**
-  String get reconcileTitle;
+  /// **'Hier fehlt noch was.'**
+  String get fieldMissing;
 
-  /// No description provided for @reconcileSummary.
+  /// No description provided for @stripHeld.
   ///
   /// In de, this message translates to:
-  /// **'{accepted} übernommen · {conflicts} Konflikt(e)'**
-  String reconcileSummary(int accepted, int conflicts);
+  /// **'Antwort bleibt. Tipp zum Schließen.'**
+  String get stripHeld;
 
-  /// No description provided for @reconcileNoConflicts.
+  /// No description provided for @searchAdmitted.
   ///
   /// In de, this message translates to:
-  /// **'Keine Konflikte – alle Offline-Scans übernommen.'**
-  String get reconcileNoConflicts;
+  /// **'JA, drin seit {time} Uhr'**
+  String searchAdmitted(String time);
 
-  /// No description provided for @reconcileConflictTicket.
+  /// No description provided for @searchCount.
   ///
   /// In de, this message translates to:
-  /// **'Ticket {code}'**
-  String reconcileConflictTicket(String code);
+  /// **'{count, plural, =1{1 Treffer} other{{count} Treffer}}'**
+  String searchCount(int count);
 
-  /// No description provided for @reconcileConflictDevices.
+  /// No description provided for @moreReloadHint.
   ///
   /// In de, this message translates to:
-  /// **'Gerät {deviceA} {timeA} / Gerät {deviceB}'**
-  String reconcileConflictDevices(String deviceA, String timeA, String deviceB);
+  /// **'Tippen lädt neu.'**
+  String get moreReloadHint;
 
-  /// No description provided for @reconcileReasonAlreadyUsed.
+  /// No description provided for @moreListLoaded.
   ///
   /// In de, this message translates to:
-  /// **'Doppel-Scan'**
-  String get reconcileReasonAlreadyUsed;
+  /// **'Ticketliste geladen.'**
+  String get moreListLoaded;
 
-  /// No description provided for @reconcileReasonNotEligible.
+  /// No description provided for @splashLabel.
   ///
   /// In de, this message translates to:
-  /// **'Ticket nicht gültig'**
-  String get reconcileReasonNotEligible;
+  /// **'Kadenz Einlasskontrolle'**
+  String get splashLabel;
 
-  /// No description provided for @reconcileReasonUnknown.
+  /// No description provided for @back.
+  ///
+  /// In de, this message translates to:
+  /// **'Zurück'**
+  String get back;
+
+  /// No description provided for @cancel.
+  ///
+  /// In de, this message translates to:
+  /// **'Abbrechen'**
+  String get cancel;
+
+  /// No description provided for @gotIt.
+  ///
+  /// In de, this message translates to:
+  /// **'Alles klar'**
+  String get gotIt;
+
+  /// No description provided for @loading.
+  ///
+  /// In de, this message translates to:
+  /// **'Lädt'**
+  String get loading;
+
+  /// No description provided for @signOut.
+  ///
+  /// In de, this message translates to:
+  /// **'Abmelden'**
+  String get signOut;
+
+  /// No description provided for @loginHeadline.
+  ///
+  /// In de, this message translates to:
+  /// **'Wer macht\ndie Tür?'**
+  String get loginHeadline;
+
+  /// No description provided for @loginLead.
+  ///
+  /// In de, this message translates to:
+  /// **'Melde Dich mit Deinem Account bei Kadenz an.'**
+  String get loginLead;
+
+  /// No description provided for @loginShow.
+  ///
+  /// In de, this message translates to:
+  /// **'Zeigen'**
+  String get loginShow;
+
+  /// No description provided for @loginHide.
+  ///
+  /// In de, this message translates to:
+  /// **'Verbergen'**
+  String get loginHide;
+
+  /// No description provided for @loginForgot.
+  ///
+  /// In de, this message translates to:
+  /// **'Passwort vergessen'**
+  String get loginForgot;
+
+  /// No description provided for @loginForgotBody.
+  ///
+  /// In de, this message translates to:
+  /// **'Setz es auf kadenz.live zurück. Danach meldest Du Dich hier an.'**
+  String get loginForgotBody;
+
+  /// No description provided for @loginWrong.
+  ///
+  /// In de, this message translates to:
+  /// **'E-Mail oder Passwort stimmt nicht.'**
+  String get loginWrong;
+
+  /// No description provided for @loginNoNetwork.
+  ///
+  /// In de, this message translates to:
+  /// **'Kein Netz. Zum Anmelden brauchst Du Netz.'**
+  String get loginNoNetwork;
+
+  /// No description provided for @loginFailed.
+  ///
+  /// In de, this message translates to:
+  /// **'Das Anmelden hat nicht geklappt. Versuch es noch mal.'**
+  String get loginFailed;
+
+  /// No description provided for @loginTooMany.
+  ///
+  /// In de, this message translates to:
+  /// **'Zu viele Versuche. Warte kurz.'**
+  String get loginTooMany;
+
+  /// No description provided for @loginLocked.
+  ///
+  /// In de, this message translates to:
+  /// **'Dein Account ist gerade gesperrt. Schau in Deine Mails.'**
+  String get loginLocked;
+
+  /// No description provided for @codeHeadline.
+  ///
+  /// In de, this message translates to:
+  /// **'Noch sechs Ziffern.'**
+  String get codeHeadline;
+
+  /// No description provided for @codeLead.
+  ///
+  /// In de, this message translates to:
+  /// **'Sie stehen in Deiner Authenticator-App. Nach der letzten geht es von allein weiter.'**
+  String get codeLead;
+
+  /// No description provided for @codeFieldLabel.
+  ///
+  /// In de, this message translates to:
+  /// **'Code mit sechs Ziffern'**
+  String get codeFieldLabel;
+
+  /// No description provided for @codeOtherWay.
+  ///
+  /// In de, this message translates to:
+  /// **'Wiederherstellungscode nehmen'**
+  String get codeOtherWay;
+
+  /// No description provided for @codeWrong.
+  ///
+  /// In de, this message translates to:
+  /// **'Der Code stimmt nicht. Nimm den neuen aus der App.'**
+  String get codeWrong;
+
+  /// No description provided for @codeExpired.
+  ///
+  /// In de, this message translates to:
+  /// **'Das hat zu lange gedauert. Gib Dein Passwort noch mal ein.'**
+  String get codeExpired;
+
+  /// No description provided for @codeUnreadable.
+  ///
+  /// In de, this message translates to:
+  /// **'Deine Authenticator-App passt nicht mehr. Richte sie auf kadenz.live neu ein.'**
+  String get codeUnreadable;
+
+  /// No description provided for @recoveryHeadline.
+  ///
+  /// In de, this message translates to:
+  /// **'Dein Wiederherstellungscode.'**
+  String get recoveryHeadline;
+
+  /// No description provided for @recoveryLead.
+  ///
+  /// In de, this message translates to:
+  /// **'Jeder geht nur einmal.'**
+  String get recoveryLead;
+
+  /// No description provided for @recoveryLabel.
+  ///
+  /// In de, this message translates to:
+  /// **'Wiederherstellungscode'**
+  String get recoveryLabel;
+
+  /// No description provided for @recoveryConfirm.
+  ///
+  /// In de, this message translates to:
+  /// **'Bestätigen'**
+  String get recoveryConfirm;
+
+  /// No description provided for @recoveryUseApp.
+  ///
+  /// In de, this message translates to:
+  /// **'Code aus der App nehmen'**
+  String get recoveryUseApp;
+
+  /// No description provided for @passkeyHeadline.
+  ///
+  /// In de, this message translates to:
+  /// **'Passkeys gehen hier noch nicht.'**
+  String get passkeyHeadline;
+
+  /// No description provided for @passkeyBody.
+  ///
+  /// In de, this message translates to:
+  /// **'Richte auf kadenz.live eine Authenticator-App ein. Dann kannst Du Dich hier anmelden.'**
+  String get passkeyBody;
+
+  /// No description provided for @reloginHeadline.
+  ///
+  /// In de, this message translates to:
+  /// **'Melde Dich\nnoch mal an.'**
+  String get reloginHeadline;
+
+  /// No description provided for @reloginLead.
+  ///
+  /// In de, this message translates to:
+  /// **'Du bist abgemeldet. Eine Anmeldung hält 24 Stunden.'**
+  String get reloginLead;
+
+  /// No description provided for @reloginWaiting.
+  ///
+  /// In de, this message translates to:
+  /// **'{count, plural, =1{1 Person ist noch nicht nachgetragen. Das macht die App nach dem Anmelden.} other{{count} Leute sind noch nicht nachgetragen. Das macht die App nach dem Anmelden.}}'**
+  String reloginWaiting(int count);
+
+  /// No description provided for @reloginButton.
+  ///
+  /// In de, this message translates to:
+  /// **'Anmelden und weiterscannen'**
+  String get reloginButton;
+
+  /// No description provided for @sessionHeadline.
+  ///
+  /// In de, this message translates to:
+  /// **'Melde Dich\nnoch mal an.'**
+  String get sessionHeadline;
+
+  /// No description provided for @sessionBody.
+  ///
+  /// In de, this message translates to:
+  /// **'Um {time} Uhr bist Du sonst abgemeldet, mitten im Einlass. Eine Anmeldung hält 24 Stunden.'**
+  String sessionBody(String time);
+
+  /// No description provided for @sessionNow.
+  ///
+  /// In de, this message translates to:
+  /// **'Noch mal anmelden'**
+  String get sessionNow;
+
+  /// No description provided for @sessionLater.
+  ///
+  /// In de, this message translates to:
+  /// **'Später'**
+  String get sessionLater;
+
+  /// No description provided for @eventsHeadline.
+  ///
+  /// In de, this message translates to:
+  /// **'Wo stehst Du\nheute?'**
+  String get eventsHeadline;
+
+  /// No description provided for @eventsToday.
+  ///
+  /// In de, this message translates to:
+  /// **'Heute, {date}'**
+  String eventsToday(String date);
+
+  /// No description provided for @eventsEarlier.
+  ///
+  /// In de, this message translates to:
+  /// **'Früher begonnen'**
+  String get eventsEarlier;
+
+  /// No description provided for @eventsLater.
+  ///
+  /// In de, this message translates to:
+  /// **'Später'**
+  String get eventsLater;
+
+  /// No description provided for @eventVenueTime.
+  ///
+  /// In de, this message translates to:
+  /// **'{venue}, {time} Uhr'**
+  String eventVenueTime(String venue, String time);
+
+  /// No description provided for @eventTime.
+  ///
+  /// In de, this message translates to:
+  /// **'{time} Uhr'**
+  String eventTime(String time);
+
+  /// No description provided for @eventTickets.
+  ///
+  /// In de, this message translates to:
+  /// **'{count, plural, =1{1 Ticket} other{{count} Tickets}}'**
+  String eventTickets(int count);
+
+  /// No description provided for @dateLong.
+  ///
+  /// In de, this message translates to:
+  /// **'EEEE, d. MMMM'**
+  String get dateLong;
+
+  /// No description provided for @dateShort.
+  ///
+  /// In de, this message translates to:
+  /// **'EEE, d. MMMM'**
+  String get dateShort;
+
+  /// No description provided for @eventsNoneHeadline.
+  ///
+  /// In de, this message translates to:
+  /// **'Noch keine\nTür für Dich.'**
+  String get eventsNoneHeadline;
+
+  /// No description provided for @eventsNoneBody.
+  ///
+  /// In de, this message translates to:
+  /// **'Du bist bei keinem Event für den Einlass eingetragen. Das machen die Veranstalter.'**
+  String get eventsNoneBody;
+
+  /// No description provided for @eventsNoneTell.
+  ///
+  /// In de, this message translates to:
+  /// **'Gib ihnen diese E-Mail-Adresse:'**
+  String get eventsNoneTell;
+
+  /// No description provided for @eventsReload.
+  ///
+  /// In de, this message translates to:
+  /// **'Noch mal nachsehen'**
+  String get eventsReload;
+
+  /// No description provided for @eventsStored.
+  ///
+  /// In de, this message translates to:
+  /// **'Kein Netz. Das sind die Events vom letzten Mal.'**
+  String get eventsStored;
+
+  /// No description provided for @eventsNoNetwork.
+  ///
+  /// In de, this message translates to:
+  /// **'Kein Netz.'**
+  String get eventsNoNetwork;
+
+  /// No description provided for @eventsNoAnswer.
+  ///
+  /// In de, this message translates to:
+  /// **'Kadenz antwortet gerade nicht.'**
+  String get eventsNoAnswer;
+
+  /// No description provided for @scannerOfTotal.
+  ///
+  /// In de, this message translates to:
+  /// **'von {total} drin'**
+  String scannerOfTotal(int total);
+
+  /// No description provided for @scannerCountLabel.
+  ///
+  /// In de, this message translates to:
+  /// **'{inside} von {total} drin'**
+  String scannerCountLabel(int inside, int total);
+
+  /// No description provided for @scannerTorch.
+  ///
+  /// In de, this message translates to:
+  /// **'Licht'**
+  String get scannerTorch;
+
+  /// No description provided for @scannerNameOrCode.
+  ///
+  /// In de, this message translates to:
+  /// **'Name oder Code'**
+  String get scannerNameOrCode;
+
+  /// No description provided for @scannerNameNeedsNetwork.
+  ///
+  /// In de, this message translates to:
+  /// **'Suche nur mit Netz'**
+  String get scannerNameNeedsNetwork;
+
+  /// No description provided for @scannerMore.
+  ///
+  /// In de, this message translates to:
+  /// **'Mehr'**
+  String get scannerMore;
+
+  /// No description provided for @scannerHint.
+  ///
+  /// In de, this message translates to:
+  /// **'Halt das Ticket vor die Kamera.'**
+  String get scannerHint;
+
+  /// No description provided for @scannerChecking.
+  ///
+  /// In de, this message translates to:
+  /// **'Wird geprüft'**
+  String get scannerChecking;
+
+  /// No description provided for @offlineTitle.
+  ///
+  /// In de, this message translates to:
+  /// **'Kein Netz. Scann einfach weiter.'**
+  String get offlineTitle;
+
+  /// No description provided for @offlineWaiting.
+  ///
+  /// In de, this message translates to:
+  /// **'{count, plural, =0{Die App merkt sich, wen Du einlässt.} =1{Die App trägt 1 Person später nach.} other{Die App trägt {count} Leute später nach.}}'**
+  String offlineWaiting(int count);
+
+  /// No description provided for @offlineNoList.
+  ///
+  /// In de, this message translates to:
+  /// **'Kein Netz, keine Ticketliste. Such Dir kurz Netz.'**
+  String get offlineNoList;
+
+  /// No description provided for @backTitle.
+  ///
+  /// In de, this message translates to:
+  /// **'Netz ist wieder da.'**
+  String get backTitle;
+
+  /// No description provided for @backSending.
+  ///
+  /// In de, this message translates to:
+  /// **'{count, plural, =1{Scann weiter. Die App trägt 1 Person nach.} other{Scann weiter. Die App trägt {count} Leute nach.}}'**
+  String backSending(int count);
+
+  /// No description provided for @cameraDenied.
+  ///
+  /// In de, this message translates to:
+  /// **'Die App darf die Kamera nicht benutzen.'**
+  String get cameraDenied;
+
+  /// No description provided for @cameraDeniedHint.
+  ///
+  /// In de, this message translates to:
+  /// **'Erlaub die Kamera in den Einstellungen des Handys.'**
+  String get cameraDeniedHint;
+
+  /// No description provided for @cameraUnsupported.
+  ///
+  /// In de, this message translates to:
+  /// **'Keine Kamera gefunden.'**
+  String get cameraUnsupported;
+
+  /// No description provided for @cameraError.
+  ///
+  /// In de, this message translates to:
+  /// **'Die Kamera geht gerade nicht.'**
+  String get cameraError;
+
+  /// No description provided for @cameraFaultHint.
+  ///
+  /// In de, this message translates to:
+  /// **'Nimm den Knopf unten.'**
+  String get cameraFaultHint;
+
+  /// No description provided for @cameraRetry.
+  ///
+  /// In de, this message translates to:
+  /// **'Noch mal versuchen'**
+  String get cameraRetry;
+
+  /// No description provided for @verdictYes.
+  ///
+  /// In de, this message translates to:
+  /// **'JA'**
+  String get verdictYes;
+
+  /// No description provided for @verdictAlreadyIn.
+  ///
+  /// In de, this message translates to:
+  /// **'SCHON\nDRIN'**
+  String get verdictAlreadyIn;
+
+  /// No description provided for @verdictOtherEvent.
+  ///
+  /// In de, this message translates to:
+  /// **'FALSCHES\nEVENT'**
+  String get verdictOtherEvent;
+
+  /// No description provided for @verdictOtherDay.
+  ///
+  /// In de, this message translates to:
+  /// **'FALSCHER\nTAG'**
+  String get verdictOtherDay;
+
+  /// No description provided for @verdictNotValid.
+  ///
+  /// In de, this message translates to:
+  /// **'UNGÜLTIG'**
+  String get verdictNotValid;
+
+  /// No description provided for @verdictNoTicket.
+  ///
+  /// In de, this message translates to:
+  /// **'KEIN\nTICKET'**
+  String get verdictNoTicket;
+
+  /// No description provided for @verdictNotChecked.
+  ///
+  /// In de, this message translates to:
+  /// **'NICHT\nGEPRÜFT'**
+  String get verdictNotChecked;
+
+  /// No description provided for @verdictNotInList.
+  ///
+  /// In de, this message translates to:
+  /// **'NICHT\nGEFUNDEN'**
+  String get verdictNotInList;
+
+  /// No description provided for @resultOnePerson.
+  ///
+  /// In de, this message translates to:
+  /// **'1 Person'**
+  String get resultOnePerson;
+
+  /// No description provided for @resultTicketNumber.
+  ///
+  /// In de, this message translates to:
+  /// **'Ticket {number}'**
+  String resultTicketNumber(int number);
+
+  /// No description provided for @resultHolderTicket.
+  ///
+  /// In de, this message translates to:
+  /// **'{name}, Ticket {number}'**
+  String resultHolderTicket(String name, int number);
+
+  /// No description provided for @resultGuestOf.
+  ///
+  /// In de, this message translates to:
+  /// **'Gast von {name}'**
+  String resultGuestOf(String name);
+
+  /// No description provided for @resultSince.
+  ///
+  /// In de, this message translates to:
+  /// **'Seit {time} Uhr'**
+  String resultSince(String time);
+
+  /// No description provided for @detailOtherEvent.
+  ///
+  /// In de, this message translates to:
+  /// **'Das Ticket gilt nicht für {event}.'**
+  String detailOtherEvent(String event);
+
+  /// No description provided for @detailOtherDayFrom.
+  ///
+  /// In de, this message translates to:
+  /// **'{event} beginnt am {date}.'**
+  String detailOtherDayFrom(String event, String date);
+
+  /// No description provided for @detailOtherDay.
+  ///
+  /// In de, this message translates to:
+  /// **'{event} ist an einem anderen Tag.'**
+  String detailOtherDay(String event);
+
+  /// No description provided for @detailWithdrawn.
+  ///
+  /// In de, this message translates to:
+  /// **'Dieses Ticket gibt es nicht mehr.'**
+  String get detailWithdrawn;
+
+  /// No description provided for @detailCancelled.
+  ///
+  /// In de, this message translates to:
+  /// **'Das Event ist abgesagt.'**
+  String get detailCancelled;
+
+  /// No description provided for @detailHeld.
+  ///
+  /// In de, this message translates to:
+  /// **'Für dieses Event gibt es gerade keinen Einlass. Frag bei den Veranstaltern.'**
+  String get detailHeld;
+
+  /// No description provided for @detailOver.
+  ///
+  /// In de, this message translates to:
+  /// **'Das Event ist vorbei.'**
+  String get detailOver;
+
+  /// No description provided for @detailOutdatedCode.
+  ///
+  /// In de, this message translates to:
+  /// **'Es gibt einen neueren Code.'**
+  String get detailOutdatedCode;
+
+  /// No description provided for @detailListInvalid.
+  ///
+  /// In de, this message translates to:
+  /// **'Laut Ticketliste ungültig.'**
+  String get detailListInvalid;
+
+  /// No description provided for @detailNoTicket.
+  ///
+  /// In de, this message translates to:
+  /// **'Der Code ist nicht von Kadenz.'**
+  String get detailNoTicket;
+
+  /// No description provided for @detailTypedUnknown.
+  ///
+  /// In de, this message translates to:
+  /// **'Den Code gibt es nicht. Vertippt?'**
+  String get detailTypedUnknown;
+
+  /// No description provided for @detailServerSilent.
+  ///
+  /// In de, this message translates to:
+  /// **'Kadenz antwortet gerade nicht.'**
+  String get detailServerSilent;
+
+  /// No description provided for @detailNoList.
+  ///
+  /// In de, this message translates to:
+  /// **'Kein Netz, keine Ticketliste.'**
+  String get detailNoList;
+
+  /// No description provided for @detailListTooOld.
+  ///
+  /// In de, this message translates to:
+  /// **'Kein Netz, Ticketliste zu alt.'**
+  String get detailListTooOld;
+
+  /// No description provided for @detailNotAllowed.
+  ///
+  /// In de, this message translates to:
+  /// **'Für das Event von eben bist Du nicht mehr eingetragen. Frag bei den Veranstaltern.'**
+  String get detailNotAllowed;
+
+  /// No description provided for @detailUnknownAnswer.
+  ///
+  /// In de, this message translates to:
+  /// **'Die App versteht die Antwort nicht.'**
+  String get detailUnknownAnswer;
+
+  /// No description provided for @detailEventGone.
+  ///
+  /// In de, this message translates to:
+  /// **'Das Event gibt es nicht mehr. Wähl unter „Mehr“ ein anderes.'**
+  String get detailEventGone;
+
+  /// No description provided for @detailCodeNeedsNetwork.
+  ///
+  /// In de, this message translates to:
+  /// **'Ohne Netz kannst Du nur scannen.'**
+  String get detailCodeNeedsNetwork;
+
+  /// No description provided for @detailNotInList.
+  ///
+  /// In de, this message translates to:
+  /// **'Vielleicht erst nach {time} Uhr gebucht.'**
+  String detailNotInList(String time);
+
+  /// No description provided for @sayAlreadyIn.
+  ///
+  /// In de, this message translates to:
+  /// **'„Mit dem Ticket ist schon jemand drin. Hast Du noch eins?“'**
+  String get sayAlreadyIn;
+
+  /// No description provided for @sayOtherEvent.
+  ///
+  /// In de, this message translates to:
+  /// **'„Das Ticket ist für ein anderes Event. Hast Du noch eins?“'**
+  String get sayOtherEvent;
+
+  /// No description provided for @sayOtherDayFrom.
+  ///
+  /// In de, this message translates to:
+  /// **'„Dein Ticket gilt erst am {date}. Heute leider noch nicht.“'**
+  String sayOtherDayFrom(String date);
+
+  /// No description provided for @sayOtherDay.
+  ///
+  /// In de, this message translates to:
+  /// **'„Dein Ticket ist leider für einen anderen Tag. Hast Du noch eins?“'**
+  String get sayOtherDay;
+
+  /// No description provided for @sayNotValid.
+  ///
+  /// In de, this message translates to:
+  /// **'„Das Ticket gilt leider nicht. Schau bitte mal in Deine Mails.“'**
+  String get sayNotValid;
+
+  /// No description provided for @sayNoTicket.
+  ///
+  /// In de, this message translates to:
+  /// **'„Der Code passt hier nicht. Hast Du die Mail mit dem Ticket?“'**
+  String get sayNoTicket;
+
+  /// No description provided for @sayNotChecked.
+  ///
+  /// In de, this message translates to:
+  /// **'„Moment bitte, halt das Ticket noch kurz hin.“'**
+  String get sayNotChecked;
+
+  /// No description provided for @sayNotInList.
+  ///
+  /// In de, this message translates to:
+  /// **'„Stell Dich bitte kurz an die Seite, ich frag nach.“'**
+  String get sayNotInList;
+
+  /// No description provided for @sayOldCode.
+  ///
+  /// In de, this message translates to:
+  /// **'„Das ist ein alter Code. Hast Du eine neuere Mail?“'**
+  String get sayOldCode;
+
+  /// No description provided for @sayCancelled.
+  ///
+  /// In de, this message translates to:
+  /// **'„Das Event ist leider abgesagt. Schau bitte in Deine Mails.“'**
+  String get sayCancelled;
+
+  /// No description provided for @sayBlocked.
+  ///
+  /// In de, this message translates to:
+  /// **'„Gerade darf ich niemanden reinlassen. Ich frag kurz nach.“'**
+  String get sayBlocked;
+
+  /// No description provided for @noteRetrying.
+  ///
+  /// In de, this message translates to:
+  /// **'Die App versucht es von allein weiter.'**
+  String get noteRetrying;
+
+  /// No description provided for @noteStamp.
+  ///
+  /// In de, this message translates to:
+  /// **'Stempel auf der Hand? Dann rein.'**
+  String get noteStamp;
+
+  /// No description provided for @noteNotYet.
+  ///
+  /// In de, this message translates to:
+  /// **'Noch nicht einlassen. Scann noch mal.'**
+  String get noteNotYet;
+
+  /// No description provided for @noteScanAgain.
+  ///
+  /// In de, this message translates to:
+  /// **'Scann noch mal.'**
+  String get noteScanAgain;
+
+  /// No description provided for @noteScanWithNetwork.
+  ///
+  /// In de, this message translates to:
+  /// **'Frag bei den Veranstaltern. Sobald Netz da ist, scann noch mal.'**
+  String get noteScanWithNetwork;
+
+  /// No description provided for @noteCheckedWithList.
+  ///
+  /// In de, this message translates to:
+  /// **'Ohne Netz geprüft, Stand {time} Uhr. Darum kein Name.'**
+  String noteCheckedWithList(String time);
+
+  /// No description provided for @stripNext.
+  ///
+  /// In de, this message translates to:
+  /// **'Nächstes Ticket hier ins Bild'**
+  String get stripNext;
+
+  /// No description provided for @stripKeep.
+  ///
+  /// In de, this message translates to:
+  /// **'Ticket hier im Bild lassen'**
+  String get stripKeep;
+
+  /// No description provided for @countInside.
+  ///
+  /// In de, this message translates to:
+  /// **'{count} drin'**
+  String countInside(int count);
+
+  /// No description provided for @searchBack.
+  ///
+  /// In de, this message translates to:
+  /// **'Zurück zum Scannen'**
+  String get searchBack;
+
+  /// No description provided for @searchHint.
+  ///
+  /// In de, this message translates to:
+  /// **'Drei Buchstaben reichen.'**
+  String get searchHint;
+
+  /// No description provided for @searchClear.
+  ///
+  /// In de, this message translates to:
+  /// **'Eingabe löschen'**
+  String get searchClear;
+
+  /// No description provided for @searchCheckCode.
+  ///
+  /// In de, this message translates to:
+  /// **'Code prüfen'**
+  String get searchCheckCode;
+
+  /// No description provided for @searchLetIn.
+  ///
+  /// In de, this message translates to:
+  /// **'Einlassen'**
+  String get searchLetIn;
+
+  /// No description provided for @searchLetInLabel.
+  ///
+  /// In de, this message translates to:
+  /// **'{name}, Ticket {number} einlassen'**
+  String searchLetInLabel(String name, int number);
+
+  /// No description provided for @searchInSince.
+  ///
+  /// In de, this message translates to:
+  /// **'drin seit {time} Uhr'**
+  String searchInSince(String time);
+
+  /// No description provided for @searchIn.
+  ///
+  /// In de, this message translates to:
+  /// **'schon drin'**
+  String get searchIn;
+
+  /// No description provided for @searchNobody.
+  ///
+  /// In de, this message translates to:
+  /// **'Niemand mit diesem Namen.'**
+  String get searchNobody;
+
+  /// No description provided for @searchAsk.
+  ///
+  /// In de, this message translates to:
+  /// **'„Wer von Euch hat gebucht?“'**
+  String get searchAsk;
+
+  /// No description provided for @searchNobodyBody.
+  ///
+  /// In de, this message translates to:
+  /// **'Alle Tickets einer Buchung laufen auf einen Namen. Der Code vom Ticket geht auch.'**
+  String get searchNobodyBody;
+
+  /// No description provided for @searchMore.
+  ///
+  /// In de, this message translates to:
+  /// **'Es gibt mehr Treffer. Tipp mehr Buchstaben.'**
+  String get searchMore;
+
+  /// No description provided for @searchNoNetwork.
+  ///
+  /// In de, this message translates to:
+  /// **'Kein Netz. Versuch es noch mal, sobald Netz da ist.'**
+  String get searchNoNetwork;
+
+  /// No description provided for @searchNoAnswer.
+  ///
+  /// In de, this message translates to:
+  /// **'Kadenz antwortet gerade nicht. Versuch es noch mal.'**
+  String get searchNoAnswer;
+
+  /// No description provided for @searchOtherDay.
+  ///
+  /// In de, this message translates to:
+  /// **'Falscher Tag. Das Ticket gilt heute nicht.'**
+  String get searchOtherDay;
+
+  /// No description provided for @searchGone.
+  ///
+  /// In de, this message translates to:
+  /// **'Dieses Ticket gibt es nicht mehr. Such noch mal nach dem Namen.'**
+  String get searchGone;
+
+  /// No description provided for @searchFailed.
+  ///
+  /// In de, this message translates to:
+  /// **'Das hat nicht geklappt. Versuch es noch mal.'**
+  String get searchFailed;
+
+  /// No description provided for @doublesPassed.
+  ///
+  /// In de, this message translates to:
+  /// **'{count, plural, =1{1 ist nachgetragen.} other{{count} sind nachgetragen.}}'**
+  String doublesPassed(int count);
+
+  /// No description provided for @doublesDouble.
+  ///
+  /// In de, this message translates to:
+  /// **'{count, plural, =1{1 war doppelt.} other{{count} waren doppelt.}}'**
+  String doublesDouble(int count);
+
+  /// No description provided for @doublesRefused.
+  ///
+  /// In de, this message translates to:
+  /// **'{count, plural, =1{{count} wurde abgelehnt.} other{{count} wurden abgelehnt.}}'**
+  String doublesRefused(int count);
+
+  /// No description provided for @doublesBody.
+  ///
+  /// In de, this message translates to:
+  /// **'Ohne Netz wissen zwei Handys nichts voneinander. Wegen doppelter Tickets musst Du nichts tun.'**
+  String get doublesBody;
+
+  /// No description provided for @doublesRefusedBody.
+  ///
+  /// In de, this message translates to:
+  /// **'Kadenz hat nicht alle Tickets angenommen. Die Leute sind aber schon durch die Tür. Sag den Veranstaltern Bescheid.'**
+  String get doublesRefusedBody;
+
+  /// No description provided for @doublesTicket.
+  ///
+  /// In de, this message translates to:
+  /// **'Ticket …{suffix}'**
+  String doublesTicket(String suffix);
+
+  /// No description provided for @doublesOtherPhone.
+  ///
+  /// In de, this message translates to:
+  /// **'{time} Uhr an einem anderen Handy'**
+  String doublesOtherPhone(String time);
+
+  /// No description provided for @doublesHere.
+  ///
+  /// In de, this message translates to:
+  /// **'{time} Uhr hier'**
+  String doublesHere(String time);
+
+  /// No description provided for @reasonNotEligible.
+  ///
+  /// In de, this message translates to:
+  /// **'Ungültig'**
+  String get reasonNotEligible;
+
+  /// No description provided for @reasonDoorClosed.
+  ///
+  /// In de, this message translates to:
+  /// **'Falscher Tag'**
+  String get reasonDoorClosed;
+
+  /// No description provided for @reasonUnknown.
   ///
   /// In de, this message translates to:
   /// **'Unbekanntes Ticket'**
-  String get reconcileReasonUnknown;
+  String get reasonUnknown;
+
+  /// No description provided for @reasonOther.
+  ///
+  /// In de, this message translates to:
+  /// **'Nicht angenommen'**
+  String get reasonOther;
+
+  /// No description provided for @keepScanning.
+  ///
+  /// In de, this message translates to:
+  /// **'Weiterscannen'**
+  String get keepScanning;
+
+  /// No description provided for @moreRecent.
+  ///
+  /// In de, this message translates to:
+  /// **'Zuletzt'**
+  String get moreRecent;
+
+  /// No description provided for @moreRecentEmpty.
+  ///
+  /// In de, this message translates to:
+  /// **'Noch nichts.'**
+  String get moreRecentEmpty;
+
+  /// No description provided for @moreSounds.
+  ///
+  /// In de, this message translates to:
+  /// **'So klingt es'**
+  String get moreSounds;
+
+  /// No description provided for @moreSoundNo.
+  ///
+  /// In de, this message translates to:
+  /// **'NEIN'**
+  String get moreSoundNo;
+
+  /// No description provided for @moreDoor.
+  ///
+  /// In de, this message translates to:
+  /// **'Einlass'**
+  String get moreDoor;
+
+  /// No description provided for @moreOtherEvent.
+  ///
+  /// In de, this message translates to:
+  /// **'Anderes Event'**
+  String get moreOtherEvent;
+
+  /// No description provided for @moreNow.
+  ///
+  /// In de, this message translates to:
+  /// **'Jetzt: {value}'**
+  String moreNow(String value);
+
+  /// No description provided for @moreOtherCamera.
+  ///
+  /// In de, this message translates to:
+  /// **'Andere Kamera'**
+  String get moreOtherCamera;
+
+  /// No description provided for @moreCameraBack.
+  ///
+  /// In de, this message translates to:
+  /// **'hinten'**
+  String get moreCameraBack;
+
+  /// No description provided for @moreCameraFront.
+  ///
+  /// In de, this message translates to:
+  /// **'vorne'**
+  String get moreCameraFront;
+
+  /// No description provided for @moreReady.
+  ///
+  /// In de, this message translates to:
+  /// **'Geht auch ohne Netz'**
+  String get moreReady;
+
+  /// No description provided for @moreReadyDetail.
+  ///
+  /// In de, this message translates to:
+  /// **'{count, plural, =1{1 Ticket} other{{count} Tickets}} auf diesem Handy, Stand {time} Uhr'**
+  String moreReadyDetail(int count, String time);
+
+  /// No description provided for @moreNotReady.
+  ///
+  /// In de, this message translates to:
+  /// **'Geht noch nicht ohne Netz'**
+  String get moreNotReady;
+
+  /// No description provided for @moreNotReadyDetail.
+  ///
+  /// In de, this message translates to:
+  /// **'Tipp hier und lade die Ticketliste, solange Du Netz hast.'**
+  String get moreNotReadyDetail;
+
+  /// No description provided for @moreListRejected.
+  ///
+  /// In de, this message translates to:
+  /// **'Neue Ticketliste abgelehnt. {reason}'**
+  String moreListRejected(String reason);
+
+  /// No description provided for @moreWaiting.
+  ///
+  /// In de, this message translates to:
+  /// **'{count, plural, =1{1 Person ist noch nicht nachgetragen.} other{{count} Leute sind noch nicht nachgetragen.}}'**
+  String moreWaiting(int count);
+
+  /// No description provided for @signOutWaitingBody.
+  ///
+  /// In de, this message translates to:
+  /// **'Noch sind nicht alle Leute nachgetragen. Nach dem Abmelden geht das erst, wenn Du Dich hier wieder mit diesem Account anmeldest.'**
+  String get signOutWaitingBody;
+
+  /// No description provided for @wayIn.
+  ///
+  /// In de, this message translates to:
+  /// **'Rein'**
+  String get wayIn;
+
+  /// No description provided for @wayOut.
+  ///
+  /// In de, this message translates to:
+  /// **'Raus'**
+  String get wayOut;
+
+  /// No description provided for @wayNow.
+  ///
+  /// In de, this message translates to:
+  /// **'Richtung: {way}'**
+  String wayNow(String way);
+
+  /// No description provided for @verdictWentOut.
+  ///
+  /// In de, this message translates to:
+  /// **'RAUS'**
+  String get verdictWentOut;
+
+  /// No description provided for @verdictJustLeft.
+  ///
+  /// In de, this message translates to:
+  /// **'GERADE\nERST RAUS'**
+  String get verdictJustLeft;
+
+  /// No description provided for @verdictAlreadyOut.
+  ///
+  /// In de, this message translates to:
+  /// **'SCHON\nDRAUSSEN'**
+  String get verdictAlreadyOut;
+
+  /// No description provided for @verdictNotInYet.
+  ///
+  /// In de, this message translates to:
+  /// **'WAR NOCH\nNICHT DRIN'**
+  String get verdictNotInYet;
+
+  /// No description provided for @verdictNoReentry.
+  ///
+  /// In de, this message translates to:
+  /// **'NICHT\nWIEDER REIN'**
+  String get verdictNoReentry;
+
+  /// No description provided for @verdictNoExit.
+  ///
+  /// In de, this message translates to:
+  /// **'KEIN\nRAUS-SCAN'**
+  String get verdictNoExit;
+
+  /// No description provided for @resultBack.
+  ///
+  /// In de, this message translates to:
+  /// **'Wieder da'**
+  String get resultBack;
+
+  /// No description provided for @sayBye.
+  ///
+  /// In de, this message translates to:
+  /// **'„Bis gleich!“'**
+  String get sayBye;
+
+  /// No description provided for @actionGoesOut.
+  ///
+  /// In de, this message translates to:
+  /// **'Von drinnen, geht raus'**
+  String get actionGoesOut;
+
+  /// No description provided for @actionComeInAnyway.
+  ///
+  /// In de, this message translates to:
+  /// **'Doch rein'**
+  String get actionComeInAnyway;
+
+  /// No description provided for @detailJustLeft.
+  ///
+  /// In de, this message translates to:
+  /// **'Mit dem Ticket ist eben jemand rausgegangen.'**
+  String get detailJustLeft;
+
+  /// No description provided for @sayJustLeft.
+  ///
+  /// In de, this message translates to:
+  /// **'„Warst Du das gerade?“'**
+  String get sayJustLeft;
+
+  /// No description provided for @detailAlreadyOut.
+  ///
+  /// In de, this message translates to:
+  /// **'Mit dem Ticket ist schon jemand draußen.'**
+  String get detailAlreadyOut;
+
+  /// No description provided for @detailNotInYet.
+  ///
+  /// In de, this message translates to:
+  /// **'Mit dem Ticket war noch niemand drin.'**
+  String get detailNotInYet;
+
+  /// No description provided for @noteNoReentry.
+  ///
+  /// In de, this message translates to:
+  /// **'Heute kommt niemand wieder rein.'**
+  String get noteNoReentry;
+
+  /// No description provided for @sayNoReentry.
+  ///
+  /// In de, this message translates to:
+  /// **'„Heute geht es leider nicht wieder rein.“'**
+  String get sayNoReentry;
+
+  /// No description provided for @detailNoExitStamp.
+  ///
+  /// In de, this message translates to:
+  /// **'Raus geht es hier mit Stempel, nicht mit Scan.'**
+  String get detailNoExitStamp;
+
+  /// No description provided for @noteStampOut.
+  ///
+  /// In de, this message translates to:
+  /// **'Gib einen Stempel auf die Hand.'**
+  String get noteStampOut;
+
+  /// No description provided for @detailNoExitNone.
+  ///
+  /// In de, this message translates to:
+  /// **'Hier wird niemand rausgescannt.'**
+  String get detailNoExitNone;
+
+  /// No description provided for @detailNoExitTicket.
+  ///
+  /// In de, this message translates to:
+  /// **'Dieses Ticket kannst Du nicht rausscannen.'**
+  String get detailNoExitTicket;
+
+  /// No description provided for @noteStampUntil.
+  ///
+  /// In de, this message translates to:
+  /// **'Stempel von vor {time} Uhr gilt.'**
+  String noteStampUntil(String time);
+
+  /// No description provided for @detailScanAgain.
+  ///
+  /// In de, this message translates to:
+  /// **'Dieser Scan zählt nicht.'**
+  String get detailScanAgain;
+
+  /// No description provided for @detailAppTooOld.
+  ///
+  /// In de, this message translates to:
+  /// **'Diese App ist zu alt dafür. Hol Dir das Update.'**
+  String get detailAppTooOld;
+
+  /// No description provided for @scannerOfTotalLetIn.
+  ///
+  /// In de, this message translates to:
+  /// **'von {total} eingelassen'**
+  String scannerOfTotalLetIn(int total);
+
+  /// No description provided for @scannerCountLabelLetIn.
+  ///
+  /// In de, this message translates to:
+  /// **'{inside} von {total} eingelassen'**
+  String scannerCountLabelLetIn(int inside, int total);
+
+  /// No description provided for @countLetIn.
+  ///
+  /// In de, this message translates to:
+  /// **'{count} eingelassen'**
+  String countLetIn(int count);
+
+  /// No description provided for @countInsideNow.
+  ///
+  /// In de, this message translates to:
+  /// **'{count} gerade drin'**
+  String countInsideNow(int count);
+
+  /// No description provided for @noteNotForFire.
+  ///
+  /// In de, this message translates to:
+  /// **'Keine Zählung für den Brandschutz.'**
+  String get noteNotForFire;
+
+  /// No description provided for @placeHeadline.
+  ///
+  /// In de, this message translates to:
+  /// **'Vorn oder hinten?'**
+  String get placeHeadline;
+
+  /// No description provided for @placeLead.
+  ///
+  /// In de, this message translates to:
+  /// **'Sag der App, wo Du stehst. Dann stimmt die Antwort.'**
+  String get placeLead;
+
+  /// No description provided for @placeDoor.
+  ///
+  /// In de, this message translates to:
+  /// **'Einlass'**
+  String get placeDoor;
+
+  /// No description provided for @placeDoorHint.
+  ///
+  /// In de, this message translates to:
+  /// **'Tickets und Pässe'**
+  String get placeDoorHint;
+
+  /// No description provided for @placeBackstage.
+  ///
+  /// In de, this message translates to:
+  /// **'Backstage'**
+  String get placeBackstage;
+
+  /// No description provided for @placePit.
+  ///
+  /// In de, this message translates to:
+  /// **'Fotograben'**
+  String get placePit;
+
+  /// No description provided for @placePassHint.
+  ///
+  /// In de, this message translates to:
+  /// **'Nur Pässe'**
+  String get placePassHint;
+
+  /// No description provided for @placeChange.
+  ///
+  /// In de, this message translates to:
+  /// **'Wechseln'**
+  String get placeChange;
+
+  /// No description provided for @placeNow.
+  ///
+  /// In de, this message translates to:
+  /// **'Du stehst: {place}'**
+  String placeNow(String place);
+
+  /// No description provided for @scannerHintPass.
+  ///
+  /// In de, this message translates to:
+  /// **'Halt den Pass vor die Kamera.'**
+  String get scannerHintPass;
+
+  /// No description provided for @stripNextPass.
+  ///
+  /// In de, this message translates to:
+  /// **'Nächsten Pass hier ins Bild'**
+  String get stripNextPass;
+
+  /// No description provided for @passKindAct.
+  ///
+  /// In de, this message translates to:
+  /// **'Act'**
+  String get passKindAct;
+
+  /// No description provided for @passKindCrew.
+  ///
+  /// In de, this message translates to:
+  /// **'Crew'**
+  String get passKindCrew;
+
+  /// No description provided for @passKindPress.
+  ///
+  /// In de, this message translates to:
+  /// **'Presse'**
+  String get passKindPress;
+
+  /// No description provided for @passCompanion.
+  ///
+  /// In de, this message translates to:
+  /// **'Begleitung'**
+  String get passCompanion;
+
+  /// No description provided for @passCompanionOf.
+  ///
+  /// In de, this message translates to:
+  /// **'Begleitung von {name}'**
+  String passCompanionOf(String name);
+
+  /// No description provided for @passGoodFor.
+  ///
+  /// In de, this message translates to:
+  /// **'Gilt für {areas}'**
+  String passGoodFor(String areas);
+
+  /// No description provided for @passNotFor.
+  ///
+  /// In de, this message translates to:
+  /// **'Gilt nicht für {areas}'**
+  String passNotFor(String areas);
+
+  /// No description provided for @verdictFrontOnly.
+  ///
+  /// In de, this message translates to:
+  /// **'NUR\nVORN'**
+  String get verdictFrontOnly;
+
+  /// No description provided for @detailFrontOnlyBackstage.
+  ///
+  /// In de, this message translates to:
+  /// **'Der Pass gilt nicht für Backstage.'**
+  String get detailFrontOnlyBackstage;
+
+  /// No description provided for @detailFrontOnlyPit.
+  ///
+  /// In de, this message translates to:
+  /// **'Der Pass gilt nicht für den Fotograben.'**
+  String get detailFrontOnlyPit;
+
+  /// No description provided for @sayFrontOnly.
+  ///
+  /// In de, this message translates to:
+  /// **'„Hier kommst Du damit nicht durch. Vorn schon.“'**
+  String get sayFrontOnly;
+
+  /// No description provided for @verdictNotYet.
+  ///
+  /// In de, this message translates to:
+  /// **'NOCH\nNICHT'**
+  String get verdictNotYet;
+
+  /// No description provided for @detailNotYet.
+  ///
+  /// In de, this message translates to:
+  /// **'Der Pass gilt ab {when}.'**
+  String detailNotYet(String when);
+
+  /// No description provided for @sayNotYet.
+  ///
+  /// In de, this message translates to:
+  /// **'„Du bist zu früh. Ab {when} geht’s.“'**
+  String sayNotYet(String when);
+
+  /// No description provided for @verdictOver.
+  ///
+  /// In de, this message translates to:
+  /// **'VORBEI'**
+  String get verdictOver;
+
+  /// No description provided for @detailPassOver.
+  ///
+  /// In de, this message translates to:
+  /// **'Der Pass galt bis {when}.'**
+  String detailPassOver(String when);
+
+  /// No description provided for @sayPassOver.
+  ///
+  /// In de, this message translates to:
+  /// **'„Der Pass ist abgelaufen. Wen suchst Du?“'**
+  String get sayPassOver;
+
+  /// No description provided for @detailPassEnded.
+  ///
+  /// In de, this message translates to:
+  /// **'Dieser Pass gilt nicht mehr.'**
+  String get detailPassEnded;
+
+  /// No description provided for @sayPassEnded.
+  ///
+  /// In de, this message translates to:
+  /// **'„Der gilt nicht mehr. Hast Du einen neuen Link?“'**
+  String get sayPassEnded;
+
+  /// No description provided for @notePassEnded.
+  ///
+  /// In de, this message translates to:
+  /// **'Kein neuer Link? Such nach dem Namen.'**
+  String get notePassEnded;
+
+  /// No description provided for @detailPassOtherEvent.
+  ///
+  /// In de, this message translates to:
+  /// **'Der Pass gilt nicht für {event}.'**
+  String detailPassOtherEvent(String event);
+
+  /// No description provided for @sayPassOtherEvent.
+  ///
+  /// In de, this message translates to:
+  /// **'„Der Pass ist für ein anderes Event. Hast Du noch einen?“'**
+  String get sayPassOtherEvent;
+
+  /// No description provided for @verdictPassOnly.
+  ///
+  /// In de, this message translates to:
+  /// **'NUR MIT\nPASS'**
+  String get verdictPassOnly;
+
+  /// No description provided for @detailPassOnly.
+  ///
+  /// In de, this message translates to:
+  /// **'Das ist ein Ticket. Es bleibt gültig.'**
+  String get detailPassOnly;
+
+  /// No description provided for @sayPassOnly.
+  ///
+  /// In de, this message translates to:
+  /// **'„Mit dem Ticket bitte vorn rein.“'**
+  String get sayPassOnly;
+
+  /// No description provided for @notePassFromList.
+  ///
+  /// In de, this message translates to:
+  /// **'Ohne Netz geprüft, Stand {time} Uhr. Darum kein Name.'**
+  String notePassFromList(String time);
+
+  /// No description provided for @passWhen.
+  ///
+  /// In de, this message translates to:
+  /// **'{day}, {time} Uhr'**
+  String passWhen(String day, String time);
+
+  /// No description provided for @listAnd.
+  ///
+  /// In de, this message translates to:
+  /// **'{first} und {last}'**
+  String listAnd(String first, String last);
+
+  /// No description provided for @searchGuest.
+  ///
+  /// In de, this message translates to:
+  /// **'Gast'**
+  String get searchGuest;
+
+  /// No description provided for @searchCompanion.
+  ///
+  /// In de, this message translates to:
+  /// **'Begleitung'**
+  String get searchCompanion;
+
+  /// No description provided for @searchCompanionNumber.
+  ///
+  /// In de, this message translates to:
+  /// **'Begleitung {number}'**
+  String searchCompanionNumber(int number);
+
+  /// No description provided for @searchPass.
+  ///
+  /// In de, this message translates to:
+  /// **'Pass'**
+  String get searchPass;
+
+  /// No description provided for @searchConfirmTitle.
+  ///
+  /// In de, this message translates to:
+  /// **'{name} einlassen?'**
+  String searchConfirmTitle(String name);
+
+  /// No description provided for @searchConfirmBody.
+  ///
+  /// In de, this message translates to:
+  /// **'Frag nach dem Namen.'**
+  String get searchConfirmBody;
+
+  /// No description provided for @searchUsed.
+  ///
+  /// In de, this message translates to:
+  /// **'Für die Einladung gibt es schon ein Ticket. Such noch mal nach dem Namen.'**
+  String get searchUsed;
+
+  /// No description provided for @searchEnded.
+  ///
+  /// In de, this message translates to:
+  /// **'Die Einladung gilt nicht mehr. Frag bei den Veranstaltern.'**
+  String get searchEnded;
+
+  /// No description provided for @searchPaused.
+  ///
+  /// In de, this message translates to:
+  /// **'Gerade kein Einlass für Gäste. Frag bei den Veranstaltern.'**
+  String get searchPaused;
+
+  /// No description provided for @searchWasIn.
+  ///
+  /// In de, this message translates to:
+  /// **'schon eingelassen'**
+  String get searchWasIn;
+
+  /// No description provided for @searchWasInAt.
+  ///
+  /// In de, this message translates to:
+  /// **'eingelassen um {time} Uhr'**
+  String searchWasInAt(String time);
+
+  /// No description provided for @searchAtExit.
+  ///
+  /// In de, this message translates to:
+  /// **'Die Suche lässt nur ein, auch wenn Du auf „Raus“ stehst.'**
+  String get searchAtExit;
+
+  /// No description provided for @searchPassesOnly.
+  ///
+  /// In de, this message translates to:
+  /// **'Hier gelten nur Pässe.'**
+  String get searchPassesOnly;
+
+  /// No description provided for @searchNameLetInLabel.
+  ///
+  /// In de, this message translates to:
+  /// **'{name} einlassen'**
+  String searchNameLetInLabel(String name);
+
+  /// No description provided for @scannerTypeCode.
+  ///
+  /// In de, this message translates to:
+  /// **'Code tippen'**
+  String get scannerTypeCode;
+
+  /// No description provided for @searchOfflineCode.
+  ///
+  /// In de, this message translates to:
+  /// **'Ohne Netz geht nur ein Code.'**
+  String get searchOfflineCode;
+
+  /// No description provided for @searchWhereBefore.
+  ///
+  /// In de, this message translates to:
+  /// **'noch nicht drin'**
+  String get searchWhereBefore;
+
+  /// No description provided for @searchWhereIn.
+  ///
+  /// In de, this message translates to:
+  /// **'drin'**
+  String get searchWhereIn;
+
+  /// No description provided for @searchWhereOut.
+  ///
+  /// In de, this message translates to:
+  /// **'draußen'**
+  String get searchWhereOut;
+
+  /// No description provided for @searchLetOut.
+  ///
+  /// In de, this message translates to:
+  /// **'Rauslassen'**
+  String get searchLetOut;
+
+  /// No description provided for @searchLetOutLabel.
+  ///
+  /// In de, this message translates to:
+  /// **'{name}, Ticket {number} rauslassen'**
+  String searchLetOutLabel(String name, int number);
+
+  /// No description provided for @searchConfirmOutTitle.
+  ///
+  /// In de, this message translates to:
+  /// **'{name} rauslassen?'**
+  String searchConfirmOutTitle(String name);
+
+  /// No description provided for @noteTypedNotKept.
+  ///
+  /// In de, this message translates to:
+  /// **'Nicht gespeichert. Tipp den Code noch mal, sobald Netz da ist.'**
+  String get noteTypedNotKept;
+
+  /// No description provided for @noteTypedAgain.
+  ///
+  /// In de, this message translates to:
+  /// **'Nicht gespeichert. Tipp den Code noch mal.'**
+  String get noteTypedAgain;
 }
 
 class _AppLocalizationsDelegate

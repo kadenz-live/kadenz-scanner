@@ -12,17 +12,23 @@ OfflineManifest manifestWith(
   List<ManifestEntry> entries, {
   DateTime? generatedAt,
   DateTime? validUntil,
-}) =>
-    OfflineManifest(
-      eventId: 'evt-1',
-      eventTitle: 'Concert',
-      generatedAt: generatedAt ?? DateTime.utc(2030, 1, 1, 18),
-      entries: entries,
-      validUntil: validUntil,
-    );
+}) => OfflineManifest(
+  eventId: 'evt-1',
+  eventTitle: 'Concert',
+  generatedAt: generatedAt ?? DateTime.utc(2030, 1, 1, 18),
+  entries: entries,
+  validUntil: validUntil,
+);
 
-ManifestEntry entryFor(String token, {required String id, String status = 'active'}) =>
-    ManifestEntry(id: id, digest: OfflineManifest.digestOf(token), status: status);
+ManifestEntry entryFor(
+  String token, {
+  required String id,
+  String status = 'active',
+}) => ManifestEntry(
+  id: id,
+  digest: OfflineManifest.digestOf(token),
+  status: status,
+);
 
 void main() {
   group('OfflineManifest', () {
@@ -60,12 +66,16 @@ void main() {
     });
 
     test('rejects a void ticket', () {
-      final v = OfflineValidator(manifestWith([entryFor('A.sig', id: 't1', status: 'void')]));
+      final v = OfflineValidator(
+        manifestWith([entryFor('A.sig', id: 't1', status: 'void')]),
+      );
       expect(v.validate('A.sig').result.status, 'void');
     });
 
     test('rejects a ticket already used at sync time', () {
-      final v = OfflineValidator(manifestWith([entryFor('A.sig', id: 't1', status: 'used')]));
+      final v = OfflineValidator(
+        manifestWith([entryFor('A.sig', id: 't1', status: 'used')]),
+      );
       expect(v.validate('A.sig').result.status, 'already_used');
     });
 
@@ -90,7 +100,8 @@ void main() {
 
   group('OfflineValidator staleness gate', () {
     final gen = DateTime.utc(2030, 6, 1, 20);
-    DateTime Function() clockAt(DateTime t) => () => t;
+    DateTime Function() clockAt(DateTime t) =>
+        () => t;
 
     test('fresh manifest admits with no stale warning', () {
       final v = OfflineValidator(
@@ -106,7 +117,11 @@ void main() {
     test('past the soft threshold still admits but flags a stale warning', () {
       final v = OfflineValidator(
         manifestWith([entryFor('A.sig', id: 't1')], generatedAt: gen),
-        clock: clockAt(gen.add(OfflineManifest.softStaleThreshold + const Duration(minutes: 1))),
+        clock: clockAt(
+          gen.add(
+            OfflineManifest.softStaleThreshold + const Duration(minutes: 1),
+          ),
+        ),
       );
       final outcome = v.validate('A.sig');
       expect(outcome.accepted, true);
@@ -117,7 +132,11 @@ void main() {
     test('past the hard threshold refuses to admit and forces online', () {
       final v = OfflineValidator(
         manifestWith([entryFor('A.sig', id: 't1')], generatedAt: gen),
-        clock: clockAt(gen.add(OfflineManifest.hardStaleThreshold + const Duration(minutes: 1))),
+        clock: clockAt(
+          gen.add(
+            OfflineManifest.hardStaleThreshold + const Duration(minutes: 1),
+          ),
+        ),
       );
       final outcome = v.validate('A.sig');
       expect(outcome.accepted, false);
@@ -126,16 +145,19 @@ void main() {
       expect(outcome.result.status, 'manifest_stale');
     });
 
-    test('hard-stale gate fires before the digest lookup (even for a valid ticket)', () {
-      // A ticket that would otherwise admit must be refused once hard-stale:
-      // the manifest may pre-date a revoke/refund since the last sync.
-      final v = OfflineValidator(
-        manifestWith([entryFor('A.sig', id: 't1')], generatedAt: gen),
-        clock: clockAt(gen.add(const Duration(days: 2))),
-      );
-      expect(v.validate('A.sig').forceOnline, true);
-      expect(v.validate('A.sig').accepted, false);
-    });
+    test(
+      'hard-stale gate fires before the digest lookup (even for a valid ticket)',
+      () {
+        // A ticket that would otherwise admit must be refused once hard-stale:
+        // the manifest may pre-date a revoke/refund since the last sync.
+        final v = OfflineValidator(
+          manifestWith([entryFor('A.sig', id: 't1')], generatedAt: gen),
+          clock: clockAt(gen.add(const Duration(days: 2))),
+        );
+        expect(v.validate('A.sig').forceOnline, true);
+        expect(v.validate('A.sig').accepted, false);
+      },
+    );
 
     test('isStaleSoft / isStaleHard reflect the thresholds', () {
       final m = manifestWith([entryFor('A.sig', id: 't1')], generatedAt: gen);
@@ -156,71 +178,106 @@ void main() {
   group('OfflineManifest valid_until authority (kadenz#1778)', () {
     final gen = DateTime.utc(2030, 6, 1, 20);
 
-    test('server-expired beats constant-fresh: young manifest, past valid_until is hard-stale', () {
-      // Age 5 min — far inside the 12h constant. Server says expired.
-      // Would FAIL under fallback-first / AND semantics (constant-fresh wins).
-      final m = manifestWith(
-        [entryFor('A.sig', id: 't1')],
-        generatedAt: gen,
-        validUntil: gen.add(const Duration(minutes: 1)),
-      );
-      expect(m.isStaleHard(gen.add(const Duration(minutes: 5))), true);
-    });
-
-    test('server-fresh beats constant-expired: old manifest, future valid_until is not hard-stale', () {
-      // Age 24h — far past the 12h constant. Server extended the window
-      // (it knows event timing, e.g. multi-day events).
-      // Would FAIL under OR / min(server, constant) semantics.
-      final m = manifestWith(
-        [entryFor('A.sig', id: 't1')],
-        generatedAt: gen,
-        validUntil: gen.add(const Duration(hours: 36)),
-      );
-      expect(m.isStaleHard(gen.add(const Duration(hours: 24))), false);
-    });
-
-    test('the expiry instant itself is already stale (never admit at valid_until)', () {
-      final deadline = gen.add(const Duration(hours: 3));
-      final m = manifestWith([entryFor('A.sig', id: 't1')], generatedAt: gen, validUntil: deadline);
-      expect(m.isStaleHard(deadline.subtract(const Duration(seconds: 1))), false);
-      expect(m.isStaleHard(deadline), true);
-    });
-
-    test('absent valid_until keeps the 12h constant fallback (pre-#1778 server)', () {
-      final m = manifestWith([entryFor('A.sig', id: 't1')], generatedAt: gen);
-      expect(m.validUntil, isNull);
-      expect(m.isStaleHard(gen.add(OfflineManifest.hardStaleThreshold - const Duration(minutes: 1))), false);
-      expect(m.isStaleHard(gen.add(OfflineManifest.hardStaleThreshold)), true);
-    });
-
-    test('validator refuses to admit an otherwise-valid ticket once the server deadline passed', () {
-      // End-to-end never-admit guard: active ticket, young manifest, but the
-      // server deadline has passed → forceOnline, not admitted.
-      final v = OfflineValidator(
-        manifestWith(
+    test(
+      'server-expired beats constant-fresh: young manifest, past valid_until is hard-stale',
+      () {
+        // Age 5 min — far inside the 12h constant. Server says expired.
+        // Would FAIL under fallback-first / AND semantics (constant-fresh wins).
+        final m = manifestWith(
           [entryFor('A.sig', id: 't1')],
           generatedAt: gen,
           validUntil: gen.add(const Duration(minutes: 1)),
-        ),
-        clock: () => gen.add(const Duration(minutes: 5)),
-      );
-      final outcome = v.validate('A.sig');
-      expect(outcome.accepted, false);
-      expect(outcome.forceOnline, true);
-      expect(outcome.result.status, 'manifest_stale');
-    });
+        );
+        expect(m.isStaleHard(gen.add(const Duration(minutes: 5))), true);
+      },
+    );
 
-    test('validator admits past the 12h constant while the server deadline holds', () {
-      final v = OfflineValidator(
-        manifestWith(
+    test(
+      'server-fresh beats constant-expired: old manifest, future valid_until is not hard-stale',
+      () {
+        // Age 24h — far past the 12h constant. Server extended the window
+        // (it knows event timing, e.g. multi-day events).
+        // Would FAIL under OR / min(server, constant) semantics.
+        final m = manifestWith(
           [entryFor('A.sig', id: 't1')],
           generatedAt: gen,
           validUntil: gen.add(const Duration(hours: 36)),
-        ),
-        clock: () => gen.add(const Duration(hours: 24)),
-      );
-      expect(v.validate('A.sig').accepted, true);
-    });
+        );
+        expect(m.isStaleHard(gen.add(const Duration(hours: 24))), false);
+      },
+    );
+
+    test(
+      'the expiry instant itself is already stale (never admit at valid_until)',
+      () {
+        final deadline = gen.add(const Duration(hours: 3));
+        final m = manifestWith(
+          [entryFor('A.sig', id: 't1')],
+          generatedAt: gen,
+          validUntil: deadline,
+        );
+        expect(
+          m.isStaleHard(deadline.subtract(const Duration(seconds: 1))),
+          false,
+        );
+        expect(m.isStaleHard(deadline), true);
+      },
+    );
+
+    test(
+      'absent valid_until keeps the 12h constant fallback (pre-#1778 server)',
+      () {
+        final m = manifestWith([entryFor('A.sig', id: 't1')], generatedAt: gen);
+        expect(m.validUntil, isNull);
+        expect(
+          m.isStaleHard(
+            gen.add(
+              OfflineManifest.hardStaleThreshold - const Duration(minutes: 1),
+            ),
+          ),
+          false,
+        );
+        expect(
+          m.isStaleHard(gen.add(OfflineManifest.hardStaleThreshold)),
+          true,
+        );
+      },
+    );
+
+    test(
+      'validator refuses to admit an otherwise-valid ticket once the server deadline passed',
+      () {
+        // End-to-end never-admit guard: active ticket, young manifest, but the
+        // server deadline has passed → forceOnline, not admitted.
+        final v = OfflineValidator(
+          manifestWith(
+            [entryFor('A.sig', id: 't1')],
+            generatedAt: gen,
+            validUntil: gen.add(const Duration(minutes: 1)),
+          ),
+          clock: () => gen.add(const Duration(minutes: 5)),
+        );
+        final outcome = v.validate('A.sig');
+        expect(outcome.accepted, false);
+        expect(outcome.forceOnline, true);
+        expect(outcome.result.status, 'manifest_stale');
+      },
+    );
+
+    test(
+      'validator admits past the 12h constant while the server deadline holds',
+      () {
+        final v = OfflineValidator(
+          manifestWith(
+            [entryFor('A.sig', id: 't1')],
+            generatedAt: gen,
+            validUntil: gen.add(const Duration(hours: 36)),
+          ),
+          clock: () => gen.add(const Duration(hours: 24)),
+        );
+        expect(v.validate('A.sig').accepted, true);
+      },
+    );
 
     test('fromJson parses valid_until and tolerates its absence', () {
       final withField = OfflineManifest.fromJson({
@@ -239,18 +296,25 @@ void main() {
       expect(withoutField.validUntil, isNull);
     });
 
-    test('valid_until survives the JSON round-trip (offline-store persistence)', () {
-      // Dropping the field on persist would demote a server-expired manifest
-      // to the 12h fallback after an app relaunch — the unsafe direction.
-      final deadline = gen.add(const Duration(hours: 3));
-      final m = manifestWith([entryFor('A.sig', id: 't1')], generatedAt: gen, validUntil: deadline);
-      final back = OfflineManifest.fromJson(m.toJson());
-      expect(back.validUntil, isNotNull);
-      expect(back.validUntil!.toUtc(), deadline);
-      // And a null deadline stays null (no accidental fabrication).
-      final nullBack = OfflineManifest.fromJson(manifestWith([]).toJson());
-      expect(nullBack.validUntil, isNull);
-    });
+    test(
+      'valid_until survives the JSON round-trip (offline-store persistence)',
+      () {
+        // Dropping the field on persist would demote a server-expired manifest
+        // to the 12h fallback after an app relaunch — the unsafe direction.
+        final deadline = gen.add(const Duration(hours: 3));
+        final m = manifestWith(
+          [entryFor('A.sig', id: 't1')],
+          generatedAt: gen,
+          validUntil: deadline,
+        );
+        final back = OfflineManifest.fromJson(m.toJson());
+        expect(back.validUntil, isNotNull);
+        expect(back.validUntil!.toUtc(), deadline);
+        // And a null deadline stays null (no accidental fabrication).
+        final nullBack = OfflineManifest.fromJson(manifestWith([]).toJson());
+        expect(nullBack.validUntil, isNull);
+      },
+    );
 
     test('valid_until survives OfflineStore save/load', () async {
       // kadenz#1823: the store now round-trips the wire document verbatim, so
@@ -286,17 +350,20 @@ void main() {
       expect(await store.loadRawManifest('other'), isNull);
     });
 
-    test('stores the wire document byte for byte, not a re-serialised object', () async {
-      // Re-serialising would drop the signature envelope and any field this
-      // build does not know about, so the stored copy could never be verified
-      // again. Load and fetch have to run the identical check.
-      final fixtures = await ManifestFixtures.create();
-      final raw = await fixtures.signed();
+    test(
+      'stores the wire document byte for byte, not a re-serialised object',
+      () async {
+        // Re-serialising would drop the signature envelope and any field this
+        // build does not know about, so the stored copy could never be verified
+        // again. Load and fetch have to run the identical check.
+        final fixtures = await ManifestFixtures.create();
+        final raw = await fixtures.signed();
 
-      await store.saveRawManifest('evt-1', raw);
+        await store.saveRawManifest('evt-1', raw);
 
-      expect(await store.loadRawManifest('evt-1'), raw);
-    });
+        expect(await store.loadRawManifest('evt-1'), raw);
+      },
+    );
 
     test('reads a pre-#1823 record written by an older build', () async {
       // Upgrade path: the old build persisted the bare manifest object. It must
@@ -310,19 +377,27 @@ void main() {
       final loaded = await legacyStore.loadRawManifest('evt-1');
 
       expect(loaded, legacy);
-      final verified = await ManifestVerifier(publicKeys: const {})
-          .verify(loaded!, hasSeenSignedManifest: false);
-      expect(verified.accepted, isTrue, reason: 'a legacy record must still be usable during rollout');
+      final verified = await ManifestVerifier(
+        publicKeys: const {},
+      ).verify(loaded!, hasSeenSignedManifest: false);
+      expect(
+        verified.accepted,
+        isTrue,
+        reason: 'a legacy record must still be usable during rollout',
+      );
       expect(verified.verified, isFalse);
     });
 
-    test('the signed-manifest ratchet starts open and only ever closes', () async {
-      expect(await store.hasSeenSignedManifest(), isFalse);
+    test(
+      'the signed-manifest ratchet starts open and only ever closes',
+      () async {
+        expect(await store.hasSeenSignedManifest(), isFalse);
 
-      await store.markSignedManifestSeen();
+        await store.markSignedManifestSeen();
 
-      expect(await store.hasSeenSignedManifest(), isTrue);
-    });
+        expect(await store.hasSeenSignedManifest(), isTrue);
+      },
+    );
 
     test('the ratchet is not scoped to one event', () async {
       // It is a statement about the server, not about a door. Per-event scoping
@@ -334,42 +409,88 @@ void main() {
     });
 
     test('enqueues scans and reports queued ticket ids', () async {
-      await store.enqueue('evt-1', QueuedScan(ticketId: 't1', scannedAt: DateTime.utc(2030, 1, 1, 21), deviceId: 'd1'));
-      await store.enqueue('evt-1', QueuedScan(ticketId: 't2', scannedAt: DateTime.utc(2030, 1, 1, 21, 5), deviceId: 'd1'));
+      await store.enqueue(
+        'evt-1',
+        QueuedScan(
+          ticketId: 't1',
+          scannedAt: DateTime.utc(2030, 1, 1, 21),
+          deviceId: 'd1',
+        ),
+      );
+      await store.enqueue(
+        'evt-1',
+        QueuedScan(
+          ticketId: 't2',
+          scannedAt: DateTime.utc(2030, 1, 1, 21, 5),
+          deviceId: 'd1',
+        ),
+      );
 
       final queue = await store.loadQueue('evt-1');
       expect(queue.map((s) => s.ticketId), ['t1', 't2']);
       expect(await store.admittedTicketIds('evt-1'), {'t1', 't2'});
     });
 
-    test('removes only the sent scans and keeps the admission ledger', () async {
-      final first = QueuedScan(ticketId: 't1', scannedAt: DateTime.utc(2030), deviceId: 'd1');
-      await store.enqueue('evt-1', first);
-      await store.enqueue('evt-1', QueuedScan(ticketId: 't2', scannedAt: DateTime.utc(2030), deviceId: 'd1'));
+    test(
+      'removes only the sent scans and keeps the admission ledger',
+      () async {
+        final first = QueuedScan(
+          ticketId: 't1',
+          scannedAt: DateTime.utc(2030),
+          deviceId: 'd1',
+        );
+        await store.enqueue('evt-1', first);
+        await store.enqueue(
+          'evt-1',
+          QueuedScan(
+            ticketId: 't2',
+            scannedAt: DateTime.utc(2030),
+            deviceId: 'd1',
+          ),
+        );
 
-      expect(await store.removeFromQueue('evt-1', [first]), 1);
-      expect((await store.loadQueue('evt-1')).map((s) => s.ticketId), ['t2']);
-      expect(await store.admittedTicketIds('evt-1'), {'t1', 't2'});
-    });
+        expect(await store.removeFromQueue('evt-1', [first]), 1);
+        expect((await store.loadQueue('evt-1')).map((s) => s.ticketId), ['t2']);
+        expect(await store.admittedTicketIds('evt-1'), {'t1', 't2'});
+      },
+    );
 
     test('concurrent enqueues do not overwrite each other', () async {
       await Future.wait([
         for (final id in ['t1', 't2', 't3'])
-          store.enqueue('evt-1', QueuedScan(ticketId: id, scannedAt: DateTime.utc(2030), deviceId: 'd1')),
+          store.enqueue(
+            'evt-1',
+            QueuedScan(
+              ticketId: id,
+              scannedAt: DateTime.utc(2030),
+              deviceId: 'd1',
+            ),
+          ),
       ]);
       expect((await store.loadQueue('evt-1')).length, 3);
       expect(await store.admittedTicketIds('evt-1'), {'t1', 't2', 't3'});
     });
 
     test('queues are isolated per event', () async {
-      await store.enqueue('evt-1', QueuedScan(ticketId: 't1', scannedAt: DateTime.utc(2030), deviceId: 'd1'));
+      await store.enqueue(
+        'evt-1',
+        QueuedScan(
+          ticketId: 't1',
+          scannedAt: DateTime.utc(2030),
+          deviceId: 'd1',
+        ),
+      );
       expect(await store.loadQueue('evt-2'), isEmpty);
     });
   });
 
   group('QueuedScan', () {
     test('serialises scanned_at as UTC ISO-8601', () {
-      final scan = QueuedScan(ticketId: 't1', scannedAt: DateTime.utc(2030, 1, 1, 21, 2), deviceId: 'door-a');
+      final scan = QueuedScan(
+        ticketId: 't1',
+        scannedAt: DateTime.utc(2030, 1, 1, 21, 2),
+        deviceId: 'door-a',
+      );
       final json = scan.toJson();
       expect(json['ticket_id'], 't1');
       expect(json['device_id'], 'door-a');
@@ -389,7 +510,7 @@ void main() {
             'device_id': 'door-b',
             'already_checked_in_by': 'offline:scan@x:door-a',
             'already_checked_in_at': '2030-01-01T21:02:00Z',
-          }
+          },
         ],
       });
       expect(r.acceptedCount, 2);
@@ -403,7 +524,10 @@ void main() {
     });
 
     test('handles an empty conflict list', () {
-      final r = ReconcileResult.fromJson({'accepted_count': 5, 'conflicts': <Map<String, dynamic>>[]});
+      final r = ReconcileResult.fromJson({
+        'accepted_count': 5,
+        'conflicts': <Map<String, dynamic>>[],
+      });
       expect(r.hasConflicts, false);
       expect(r.acceptedCount, 5);
     });

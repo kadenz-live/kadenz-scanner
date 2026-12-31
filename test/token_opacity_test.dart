@@ -32,15 +32,18 @@ const rotatedDigest =
     '4823598d2b8a05e69849ced415b05f3c52e3ffd8869376ebec6e3b0b22bd2152';
 
 OfflineManifest manifestOf(List<ManifestEntry> entries) => OfflineManifest(
-      eventId: '1c2d3e4f-5a6b-4c7d-8e9f-0a1b2c3d4e5f',
-      eventTitle: 'Concert',
-      generatedAt: DateTime.utc(2030, 1, 1, 18),
-      entries: entries,
-      validUntil: DateTime.utc(2030, 1, 2, 6),
-    );
+  eventId: '1c2d3e4f-5a6b-4c7d-8e9f-0a1b2c3d4e5f',
+  eventTitle: 'Concert',
+  generatedAt: DateTime.utc(2030, 1, 1, 18),
+  entries: entries,
+  validUntil: DateTime.utc(2030, 1, 2, 6),
+);
 
-ManifestEntry entry(String digest, {required String id, String status = 'active'}) =>
-    ManifestEntry(id: id, digest: digest, status: status);
+ManifestEntry entry(
+  String digest, {
+  required String id,
+  String status = 'active',
+}) => ManifestEntry(id: id, digest: digest, status: status);
 
 /// Fixed clock, inside the manifest's validity window.
 DateTime clock() => DateTime.utc(2030, 1, 1, 20);
@@ -55,9 +58,12 @@ void main() {
       expect(OfflineManifest.digestOf(rotatedToken), rotatedDigest);
     });
 
-    test('the two shapes are distinguishable — the key id is inside the hash', () {
-      expect(legacyDigest, isNot(rotatedDigest));
-    });
+    test(
+      'the two shapes are distinguishable — the key id is inside the hash',
+      () {
+        expect(legacyDigest, isNot(rotatedDigest));
+      },
+    );
   });
 
   group('OfflineValidator is indifferent to the token shape', () {
@@ -111,51 +117,66 @@ void main() {
       expect(v.validate(tampered).result.status, 'not_found');
     });
 
-    test('honours manifest status regardless of which key signed the token', () {
-      final v = OfflineValidator(
-        manifestOf([entry(rotatedDigest, id: 't-rotated', status: 'void')]),
-        clock: clock,
-      );
+    test(
+      'honours manifest status regardless of which key signed the token',
+      () {
+        final v = OfflineValidator(
+          manifestOf([entry(rotatedDigest, id: 't-rotated', status: 'void')]),
+          clock: clock,
+        );
 
-      final outcome = v.validate(rotatedToken);
-      expect(outcome.result.ok, false);
-      expect(outcome.result.status, 'void');
-    });
+        final outcome = v.validate(rotatedToken);
+        expect(outcome.result.ok, false);
+        expect(outcome.result.status, 'void');
+      },
+    );
   });
 
   group('the app never reads the inside of a token', () {
-    test('a token that is not base64/JSON at all still validates by digest', () {
-      // If any code path had started decoding the payload, this would throw
-      // rather than admit. The device only ever hashes.
-      const opaque = 'not-base64-at-all!!.nor-is-this';
-      final v = OfflineValidator(
-        manifestOf([entry(OfflineManifest.digestOf(opaque), id: 't-opaque')]),
-        clock: clock,
-      );
+    test(
+      'a token that is not base64/JSON at all still validates by digest',
+      () {
+        // If any code path had started decoding the payload, this would throw
+        // rather than admit. The device only ever hashes.
+        const opaque = 'not-base64-at-all!!.nor-is-this';
+        final v = OfflineValidator(
+          manifestOf([entry(OfflineManifest.digestOf(opaque), id: 't-opaque')]),
+          clock: clock,
+        );
 
-      expect(v.validate(opaque).acceptedTicketId, 't-opaque');
-    });
+        expect(v.validate(opaque).acceptedTicketId, 't-opaque');
+      },
+    );
 
-    test('ticket identity comes from the manifest entry, not from the payload', () {
-      // The token's own `tid` claim says 6f1a5b2c-…; the manifest says
-      // 't-from-manifest'. The manifest is what the device reports, which is
-      // what keeps the client free of the payload format.
-      final claims = jsonDecode(
-        utf8.decode(base64Url.decode(base64Url.normalize(legacyToken.split('.').first))),
-      ) as Map<String, dynamic>;
-      expect(claims['tid'], '6f1a5b2c-0d3e-4f56-8a90-1b2c3d4e5f60');
+    test(
+      'ticket identity comes from the manifest entry, not from the payload',
+      () {
+        // The token's own `tid` claim says 6f1a5b2c-…; the manifest says
+        // 't-from-manifest'. The manifest is what the device reports, which is
+        // what keeps the client free of the payload format.
+        final claims =
+            jsonDecode(
+                  utf8.decode(
+                    base64Url.decode(
+                      base64Url.normalize(legacyToken.split('.').first),
+                    ),
+                  ),
+                )
+                as Map<String, dynamic>;
+        expect(claims['tid'], '6f1a5b2c-0d3e-4f56-8a90-1b2c3d4e5f60');
 
-      final v = OfflineValidator(
-        manifestOf([entry(legacyDigest, id: 't-from-manifest')]),
-        clock: clock,
-      );
+        final v = OfflineValidator(
+          manifestOf([entry(legacyDigest, id: 't-from-manifest')]),
+          clock: clock,
+        );
 
-      // One call only: a second scan of the same ticket would legitimately be
-      // rejected as already-used, which would make the assertion below pass
-      // for the wrong reason.
-      final accepted = v.validate(legacyToken).acceptedTicketId;
-      expect(accepted, 't-from-manifest');
-      expect(accepted, isNot(claims['tid']));
-    });
+        // One call only: a second scan of the same ticket would legitimately be
+        // rejected as already-used, which would make the assertion below pass
+        // for the wrong reason.
+        final accepted = v.validate(legacyToken).acceptedTicketId;
+        expect(accepted, 't-from-manifest');
+        expect(accepted, isNot(claims['tid']));
+      },
+    );
   });
 }

@@ -1,53 +1,30 @@
 import 'package:flutter/foundation.dart';
 
-import '../models/validation_result.dart';
+import '../scanning/verdict.dart';
 
-/// One row in the scanner's running history.
+/// One row of "recent": a time and an answer. Never a name: the list stays on
+/// screen while other guests stand in front of it.
 @immutable
 class ScanHistoryEntry {
-  const ScanHistoryEntry({
-    required this.result,
-    required this.at,
-  });
+  const ScanHistoryEntry({required this.verdict, required this.at});
 
-  final ValidationResult result;
+  final Verdict verdict;
   final DateTime at;
 }
 
-/// Pure ring-buffer-style state holder for the scanner's last-N results.
-///
-/// Extracted from `ScannerScreen` so the dedupe + capacity logic is testable
-/// without a widget tree. Defaults to capacity 3 because the result panel
-/// itself shows the live (most-recent) result already, so 3 more rows below
-/// it gives door staff a four-deep recall without scrolling.
+/// The last answers, newest first.
 class ScanHistory {
-  ScanHistory({this.capacity = 3});
+  ScanHistory({this.capacity = 5});
 
   final int capacity;
   final List<ScanHistoryEntry> _entries = <ScanHistoryEntry>[];
 
-  /// Most-recent first.
   List<ScanHistoryEntry> get entries => List.unmodifiable(_entries);
   int get length => _entries.length;
   bool get isEmpty => _entries.isEmpty;
 
-  /// Push a new result onto the history. Consecutive duplicates (same status
-  /// code AND same ticket id within a short window) collapse into the most
-  /// recent one so a noisy scanner does not flood the row. The capacity gate
-  /// then trims to [capacity].
-  void push(ValidationResult result, DateTime at) {
-    final ticketId = (result.ticket?['id'] as String?) ?? '';
-    if (_entries.isNotEmpty) {
-      final head = _entries.first;
-      final headTicketId = (head.result.ticket?['id'] as String?) ?? '';
-      final withinDedup = at.difference(head.at).abs() < const Duration(seconds: 2);
-      if (withinDedup &&
-          head.result.status == result.status &&
-          headTicketId == ticketId) {
-        return;
-      }
-    }
-    _entries.insert(0, ScanHistoryEntry(result: result, at: at));
+  void push(Verdict verdict, DateTime at) {
+    _entries.insert(0, ScanHistoryEntry(verdict: verdict, at: at));
     if (_entries.length > capacity) {
       _entries.removeRange(capacity, _entries.length);
     }

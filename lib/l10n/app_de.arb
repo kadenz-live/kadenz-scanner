@@ -1,180 +1,568 @@
 {
   "@@locale": "de",
-
   "appTitle": "Kadenz Scanner",
-
-  "loginTitle": "Validator",
-  "loginServer": "Server: {url}",
-  "@loginServer": {
-    "placeholders": {
-      "url": { "type": "String" }
-    }
-  },
+  "settingsLicenses": "Open-Source-Lizenzen",
   "loginEmail": "E-Mail",
   "loginPassword": "Passwort",
   "loginButton": "Anmelden",
-  "loginErrorConnection": "Verbindung fehlgeschlagen: {error}",
-  "@loginErrorConnection": {
-    "placeholders": {
-      "error": { "type": "String" }
-    }
-  },
-  "loginApiUnreachableBannerTitle": "Server nicht erreichbar",
-  "loginApiUnreachableBannerBody": "Der Scanner erreicht {url} nicht. Verbindung prüfen oder Server in den Einstellungen ändern.",
-  "@loginApiUnreachableBannerBody": {
-    "placeholders": {
-      "url": { "type": "String" }
-    }
-  },
-
-  "settingsTitle": "Einstellungen",
-  "settingsApiBaseUrl": "API-Basis-URL",
-  "settingsApiBaseUrlHint": "https://kadenz.live",
-  "settingsApiBaseUrlTips": "Produktion: https://kadenz.live (Standard)\nLokale Entwicklung (iOS-Sim): http://localhost:3000\nLokale Entwicklung (Android-Emu): http://10.0.2.2:3000",
-  "settingsApiBaseUrlLockedByEnv": "Die API-URL ist durch den Build festgelegt (--dart-define=KADENZ_API).",
-  "settingsApiResolvedTitle": "Aktuell verwendet",
-  "settingsApiSourceEnv": "Quelle: Build-Env (--dart-define)",
-  "settingsApiSourceStored": "Quelle: gespeicherter Override",
-  "settingsApiSourceDefault": "Quelle: Standard",
-  "settingsSave": "Speichern",
-  "settingsLicenses": "Open-Source-Lizenzen",
-
-  "eventPickerTitle": "Event auswählen",
-  "eventPickerLoadError": "Konnte Events nicht laden:\n{error}",
-  "@eventPickerLoadError": {
-    "placeholders": {
-      "error": { "type": "String" }
-    }
-  },
-  "eventPickerRetry": "Erneut versuchen",
-  "eventPickerEmpty": "Keine kommenden Events.",
-  "eventPickerAnyTitle": "Beliebiges Event scannen",
-  "eventPickerAnySubtitle": "Server validiert die Event-Zuordnung anhand des Tickets.",
-  "eventPickerCheckedIn": "{used}/{total} eingecheckt",
-  "@eventPickerCheckedIn": {
-    "placeholders": {
-      "used": { "type": "int" },
-      "total": { "type": "int" }
-    }
-  },
-
-  "scannerAnyEvent": "Beliebiges Event",
-  "scannerTooltipTorch": "Taschenlampe",
-  "scannerTooltipCamera": "Kamera wechseln",
-  "scannerCameraPermissionDenied": "Kamerazugriff verweigert",
-  "scannerCameraPermissionHint": "Kamerazugriff in den Systemeinstellungen erlauben.",
-  "scannerCameraUnsupported": "Keine Kamera verfügbar",
-  "scannerCameraError": "Kamerafehler",
-  "scannerCameraFaultHint": "Code manuell eingeben.",
-  "scannerCameraFaultHintNoEvent": "Zurück und Event wählen, dann manuelle Eingabe.",
-  "scannerCameraRetry": "Erneut versuchen",
-  "scannerCameraSelectEvent": "Event auswählen",
-  "scannerNetworkError": "Netzwerkfehler",
-  "scannerHudCheckedIn": "{used} / {total} eingecheckt",
-  "@scannerHudCheckedIn": {
-    "placeholders": {
-      "used": { "type": "int" },
-      "total": { "type": "int" }
-    }
-  },
-  "scannerHudCounted": "{count} gescannt",
-  "@scannerHudCounted": {
-    "placeholders": {
-      "count": { "type": "int" }
-    }
-  },
-  "scannerHistoryTitle": "Zuletzt",
-  "scannerTooltipManualEntry": "Code manuell eingeben",
   "scannerManualEntryTitle": "Code manuell eingeben",
   "scannerManualEntryHelp": "Aufgedruckten Code (TIX-XXXXXXXX) eingeben und auf Prüfen tippen.",
   "scannerManualEntryHint": "TIX-XXXXXXXX",
   "scannerManualEntryCancel": "Abbrechen",
   "scannerManualEntryValidate": "Prüfen",
+  "manifestRejectionSignatureInvalid": "Sie wurde unterwegs verändert. Lade sie noch mal.",
+  "manifestRejectionSignatureMissing": "Ihr fehlt die Unterschrift von Kadenz. Lade sie noch mal.",
+  "manifestRejectionSignatureUnknownKey": "Diese App ist zu alt dafür. Hol Dir das Update.",
+  "manifestRejectionMalformed": "Sie ist nicht lesbar. Lade sie noch mal.",
+  "manifestRejectionWrongEvent": "Sie gehört zu einem anderen Event. Lade sie noch mal.",
+  "offlineManifestUnverified": "Ob die Ticketliste echt ist, prüft diese App noch nicht. Du kannst trotzdem scannen.",
+  "buildRefused": "Diese Version der App ist nicht sicher und startet nicht. Hol Dir das Update.",
+  "fieldMissing": "Hier fehlt noch was.",
+  "stripHeld": "Antwort bleibt. Tipp zum Schließen.",
+  "searchAdmitted": "JA, drin seit {time} Uhr",
+  "@searchAdmitted": {"placeholders": {"time": {"type": "String"}}},
+  "searchCount": "{count, plural, =1{1 Treffer} other{{count} Treffer}}",
+  "@searchCount": {"placeholders": {"count": {"type": "int"}}},
+  "moreReloadHint": "Tippen lädt neu.",
+  "moreListLoaded": "Ticketliste geladen.",
+  "splashLabel": "Kadenz Einlasskontrolle",
+  "back": "Zurück",
+  "cancel": "Abbrechen",
+  "gotIt": "Alles klar",
+  "loading": "Lädt",
+  "signOut": "Abmelden",
+  "loginHeadline": "Wer macht\ndie Tür?",
+  "loginLead": "Melde Dich mit Deinem Account bei Kadenz an.",
+  "loginShow": "Zeigen",
+  "loginHide": "Verbergen",
+  "loginForgot": "Passwort vergessen",
+  "loginForgotBody": "Setz es auf kadenz.live zurück. Danach meldest Du Dich hier an.",
+  "loginWrong": "E-Mail oder Passwort stimmt nicht.",
+  "loginNoNetwork": "Kein Netz. Zum Anmelden brauchst Du Netz.",
+  "loginFailed": "Das Anmelden hat nicht geklappt. Versuch es noch mal.",
+  "loginTooMany": "Zu viele Versuche. Warte kurz.",
+  "loginLocked": "Dein Account ist gerade gesperrt. Schau in Deine Mails.",
+  "codeHeadline": "Noch sechs Ziffern.",
+  "codeLead": "Sie stehen in Deiner Authenticator-App. Nach der letzten geht es von allein weiter.",
+  "codeFieldLabel": "Code mit sechs Ziffern",
+  "codeOtherWay": "Wiederherstellungscode nehmen",
+  "codeWrong": "Der Code stimmt nicht. Nimm den neuen aus der App.",
+  "codeExpired": "Das hat zu lange gedauert. Gib Dein Passwort noch mal ein.",
+  "codeUnreadable": "Deine Authenticator-App passt nicht mehr. Richte sie auf kadenz.live neu ein.",
+  "recoveryHeadline": "Dein Wiederherstellungscode.",
+  "recoveryLead": "Jeder geht nur einmal.",
+  "recoveryLabel": "Wiederherstellungscode",
+  "recoveryConfirm": "Bestätigen",
+  "recoveryUseApp": "Code aus der App nehmen",
+  "passkeyHeadline": "Passkeys gehen hier noch nicht.",
+  "passkeyBody": "Richte auf kadenz.live eine Authenticator-App ein. Dann kannst Du Dich hier anmelden.",
+  "reloginHeadline": "Melde Dich\nnoch mal an.",
+  "reloginLead": "Du bist abgemeldet. Eine Anmeldung hält 24 Stunden.",
+  "reloginWaiting": "{count, plural, =1{1 Person ist noch nicht nachgetragen. Das macht die App nach dem Anmelden.} other{{count} Leute sind noch nicht nachgetragen. Das macht die App nach dem Anmelden.}}",
+  "@reloginWaiting": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "reloginButton": "Anmelden und weiterscannen",
+  "sessionHeadline": "Melde Dich\nnoch mal an.",
+  "sessionBody": "Um {time} Uhr bist Du sonst abgemeldet, mitten im Einlass. Eine Anmeldung hält 24 Stunden.",
+  "@sessionBody": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "sessionNow": "Noch mal anmelden",
+  "sessionLater": "Später",
+  "eventsHeadline": "Wo stehst Du\nheute?",
+  "eventsToday": "Heute, {date}",
+  "@eventsToday": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "eventsEarlier": "Früher begonnen",
+  "eventsLater": "Später",
+  "eventVenueTime": "{venue}, {time} Uhr",
+  "@eventVenueTime": {
+    "placeholders": {
+      "venue": {
+        "type": "String"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "eventTime": "{time} Uhr",
+  "@eventTime": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "eventTickets": "{count, plural, =1{1 Ticket} other{{count} Tickets}}",
+  "@eventTickets": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "dateLong": "EEEE, d.\u00a0MMMM",
+  "dateShort": "EEE, d. MMMM",
+  "eventsNoneHeadline": "Noch keine\nTür für Dich.",
+  "eventsNoneBody": "Du bist bei keinem Event für den Einlass eingetragen. Das machen die Veranstalter.",
+  "eventsNoneTell": "Gib ihnen diese E-Mail-Adresse:",
+  "eventsReload": "Noch mal nachsehen",
+  "eventsStored": "Kein Netz. Das sind die Events vom letzten Mal.",
+  "eventsNoNetwork": "Kein Netz.",
+  "eventsNoAnswer": "Kadenz antwortet gerade nicht.",
+  "scannerOfTotal": "von {total} drin",
+  "@scannerOfTotal": {
+    "placeholders": {
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "scannerCountLabel": "{inside} von {total} drin",
+  "@scannerCountLabel": {
+    "placeholders": {
+      "inside": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "scannerTorch": "Licht",
+  "scannerNameOrCode": "Name oder Code",
+  "scannerNameNeedsNetwork": "Suche nur mit Netz",
+  "scannerMore": "Mehr",
+  "scannerHint": "Halt das Ticket vor die Kamera.",
+  "scannerChecking": "Wird geprüft",
+  "offlineTitle": "Kein Netz. Scann einfach weiter.",
+  "offlineWaiting": "{count, plural, =0{Die App merkt sich, wen Du einlässt.} =1{Die App trägt 1 Person später nach.} other{Die App trägt {count} Leute später nach.}}",
+  "@offlineWaiting": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "offlineNoList": "Kein Netz, keine Ticketliste. Such Dir kurz Netz.",
+  "backTitle": "Netz ist wieder da.",
+  "backSending": "{count, plural, =1{Scann weiter. Die App trägt 1 Person nach.} other{Scann weiter. Die App trägt {count} Leute nach.}}",
+  "@backSending": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "cameraDenied": "Die App darf die Kamera nicht benutzen.",
+  "cameraDeniedHint": "Erlaub die Kamera in den Einstellungen des Handys.",
+  "cameraUnsupported": "Keine Kamera gefunden.",
+  "cameraError": "Die Kamera geht gerade nicht.",
+  "cameraFaultHint": "Nimm den Knopf unten.",
+  "cameraRetry": "Noch mal versuchen",
+  "verdictYes": "JA",
+  "verdictAlreadyIn": "SCHON\nDRIN",
+  "verdictOtherEvent": "FALSCHES\nEVENT",
+  "verdictOtherDay": "FALSCHER\nTAG",
+  "verdictNotValid": "UNGÜLTIG",
+  "verdictNoTicket": "KEIN\nTICKET",
+  "verdictNotChecked": "NICHT\nGEPRÜFT",
+  "verdictNotInList": "NICHT\nGEFUNDEN",
+  "resultOnePerson": "1 Person",
+  "resultTicketNumber": "Ticket {number}",
+  "@resultTicketNumber": {
+    "placeholders": {
+      "number": {
+        "type": "int"
+      }
+    }
+  },
+  "resultHolderTicket": "{name}, Ticket {number}",
+  "@resultHolderTicket": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "number": {
+        "type": "int"
+      }
+    }
+  },
+  "resultGuestOf": "Gast von {name}",
+  "@resultGuestOf": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "resultSince": "Seit {time} Uhr",
+  "@resultSince": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "detailOtherEvent": "Das Ticket gilt nicht für {event}.",
+  "@detailOtherEvent": {
+    "placeholders": {
+      "event": {
+        "type": "String"
+      }
+    }
+  },
+  "detailOtherDayFrom": "{event} beginnt am {date}.",
+  "@detailOtherDayFrom": {
+    "placeholders": {
+      "event": {
+        "type": "String"
+      },
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "detailOtherDay": "{event} ist an einem anderen Tag.",
+  "@detailOtherDay": {
+    "placeholders": {
+      "event": {
+        "type": "String"
+      }
+    }
+  },
+  "detailWithdrawn": "Dieses Ticket gibt es nicht mehr.",
+  "detailCancelled": "Das Event ist abgesagt.",
+  "detailHeld": "Für dieses Event gibt es gerade keinen Einlass. Frag bei den Veranstaltern.",
+  "detailOver": "Das Event ist vorbei.",
+  "detailOutdatedCode": "Es gibt einen neueren Code.",
+  "detailListInvalid": "Laut Ticketliste ungültig.",
+  "detailNoTicket": "Der Code ist nicht von Kadenz.",
+  "detailTypedUnknown": "Den Code gibt es nicht. Vertippt?",
+  "detailServerSilent": "Kadenz antwortet gerade nicht.",
+  "detailNoList": "Kein Netz, keine Ticketliste.",
+  "detailListTooOld": "Kein Netz, Ticketliste zu alt.",
+  "detailNotAllowed": "Für das Event von eben bist Du nicht mehr eingetragen. Frag bei den Veranstaltern.",
+  "detailUnknownAnswer": "Die App versteht die Antwort nicht.",
+  "detailEventGone": "Das Event gibt es nicht mehr. Wähl unter „Mehr“ ein anderes.",
+  "detailCodeNeedsNetwork": "Ohne Netz kannst Du nur scannen.",
+  "detailNotInList": "Vielleicht erst nach {time} Uhr gebucht.",
+  "@detailNotInList": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "sayAlreadyIn": "„Mit dem Ticket ist schon jemand drin. Hast Du noch eins?“",
+  "sayOtherEvent": "„Das Ticket ist für ein anderes Event. Hast Du noch eins?“",
+  "sayOtherDayFrom": "„Dein Ticket gilt erst am {date}. Heute leider noch nicht.“",
+  "@sayOtherDayFrom": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "sayOtherDay": "„Dein Ticket ist leider für einen anderen Tag. Hast Du noch eins?“",
+  "sayNotValid": "„Das Ticket gilt leider nicht. Schau bitte mal in Deine Mails.“",
+  "sayNoTicket": "„Der Code passt hier nicht. Hast Du die Mail mit dem Ticket?“",
+  "sayNotChecked": "„Moment bitte, halt das Ticket noch kurz hin.“",
+  "sayNotInList": "„Stell Dich bitte kurz an die Seite, ich frag nach.“",
+  "sayOldCode": "„Das ist ein alter Code. Hast Du eine neuere Mail?“",
+  "sayCancelled": "„Das Event ist leider abgesagt. Schau bitte in Deine Mails.“",
+  "sayBlocked": "„Gerade darf ich niemanden reinlassen. Ich frag kurz nach.“",
+  "noteRetrying": "Die App versucht es von allein weiter.",
+  "noteStamp": "Stempel auf der Hand? Dann rein.",
+  "noteNotYet": "Noch nicht einlassen. Scann noch mal.",
+  "noteScanAgain": "Scann noch mal.",
+  "noteScanWithNetwork": "Frag bei den Veranstaltern. Sobald Netz da ist, scann noch mal.",
+  "noteCheckedWithList": "Ohne Netz geprüft, Stand {time} Uhr. Darum kein Name.",
+  "@noteCheckedWithList": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "stripNext": "Nächstes Ticket hier ins Bild",
+  "stripKeep": "Ticket hier im Bild lassen",
+  "countInside": "{count} drin",
+  "@countInside": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "searchBack": "Zurück zum Scannen",
+  "searchHint": "Drei Buchstaben reichen.",
+  "searchClear": "Eingabe löschen",
+  "searchCheckCode": "Code prüfen",
+  "searchLetIn": "Einlassen",
+  "searchLetInLabel": "{name}, Ticket {number} einlassen",
+  "@searchLetInLabel": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "number": {
+        "type": "int"
+      }
+    }
+  },
+  "searchInSince": "drin seit {time} Uhr",
+  "@searchInSince": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "searchIn": "schon drin",
+  "searchNobody": "Niemand mit diesem Namen.",
+  "searchAsk": "„Wer von Euch hat gebucht?“",
+  "searchNobodyBody": "Alle Tickets einer Buchung laufen auf einen Namen. Der Code vom Ticket geht auch.",
+  "searchMore": "Es gibt mehr Treffer. Tipp mehr Buchstaben.",
+  "searchNoNetwork": "Kein Netz. Versuch es noch mal, sobald Netz da ist.",
+  "searchNoAnswer": "Kadenz antwortet gerade nicht. Versuch es noch mal.",
+  "searchOtherDay": "Falscher Tag. Das Ticket gilt heute nicht.",
+  "searchGone": "Dieses Ticket gibt es nicht mehr. Such noch mal nach dem Namen.",
+  "searchFailed": "Das hat nicht geklappt. Versuch es noch mal.",
+  "doublesPassed": "{count, plural, =1{1 ist nachgetragen.} other{{count} sind nachgetragen.}}",
+  "@doublesPassed": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "doublesDouble": "{count, plural, =1{1 war doppelt.} other{{count} waren doppelt.}}",
+  "@doublesDouble": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "doublesRefused": "{count, plural, =1{{count} wurde abgelehnt.} other{{count} wurden abgelehnt.}}",
+  "@doublesRefused": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "doublesBody": "Ohne Netz wissen zwei Handys nichts voneinander. Wegen doppelter Tickets musst Du nichts tun.",
+  "doublesRefusedBody": "Kadenz hat nicht alle Tickets angenommen. Die Leute sind aber schon durch die Tür. Sag den Veranstaltern Bescheid.",
+  "doublesTicket": "Ticket …{suffix}",
+  "@doublesTicket": {
+    "placeholders": {
+      "suffix": {
+        "type": "String"
+      }
+    }
+  },
+  "doublesOtherPhone": "{time} Uhr an einem anderen Handy",
+  "@doublesOtherPhone": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "doublesHere": "{time} Uhr hier",
+  "@doublesHere": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "reasonNotEligible": "Ungültig",
+  "reasonDoorClosed": "Falscher Tag",
+  "reasonUnknown": "Unbekanntes Ticket",
+  "reasonOther": "Nicht angenommen",
+  "keepScanning": "Weiterscannen",
+  "moreRecent": "Zuletzt",
+  "moreRecentEmpty": "Noch nichts.",
+  "moreSounds": "So klingt es",
+  "moreSoundNo": "NEIN",
+  "moreDoor": "Einlass",
+  "moreOtherEvent": "Anderes Event",
+  "moreNow": "Jetzt: {value}",
+  "@moreNow": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "moreOtherCamera": "Andere Kamera",
+  "moreCameraBack": "hinten",
+  "moreCameraFront": "vorne",
+  "moreReady": "Geht auch ohne Netz",
+  "moreReadyDetail": "{count, plural, =1{1 Ticket} other{{count} Tickets}} auf diesem Handy, Stand {time} Uhr",
+  "@moreReadyDetail": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "moreNotReady": "Geht noch nicht ohne Netz",
+  "moreNotReadyDetail": "Tipp hier und lade die Ticketliste, solange Du Netz hast.",
+  "moreListRejected": "Neue Ticketliste abgelehnt. {reason}",
+  "@moreListRejected": {
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "moreWaiting": "{count, plural, =1{1 Person ist noch nicht nachgetragen.} other{{count} Leute sind noch nicht nachgetragen.}}",
+  "@moreWaiting": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "signOutWaitingBody": "Noch sind nicht alle Leute nachgetragen. Nach dem Abmelden geht das erst, wenn Du Dich hier wieder mit diesem Account anmeldest.",
 
-  "scannerStatusOk": "OK",
-  "scannerStatusAlreadyUsed": "BEREITS GENUTZT",
-  "scannerStatusVoid": "UNGÜLTIG",
-  "scannerStatusNotFound": "UNBEKANNT",
-  "scannerStatusNetworkError": "KEIN NETZ",
-  "scannerStatusUnknown": "FEHLER",
-
-  "offlineMenuPrepare": "Offline-Modus vorbereiten",
-  "offlineMenuEnter": "Offline-Modus starten",
-  "offlineMenuExit": "Offline-Modus verlassen",
-  "offlineMenuReconcile": "Abgleichen ({count})",
-  "@offlineMenuReconcile": {
-    "placeholders": {
-      "count": { "type": "int" }
-    }
-  },
-  "offlineBannerStatus": "OFFLINE – {count} Scans in Warteschlange",
-  "@offlineBannerStatus": {
-    "placeholders": {
-      "count": { "type": "int" }
-    }
-  },
-  "offlineBannerManifest": "Manifest: {datetime}",
-  "@offlineBannerManifest": {
-    "placeholders": {
-      "datetime": { "type": "String" }
-    }
-  },
-  "offlineBannerReconcile": "Abgleichen",
-  "offlineSnackManifestLoaded": "Offline-Manifest geladen: {count} Tickets",
-  "@offlineSnackManifestLoaded": {
-    "placeholders": {
-      "count": { "type": "int" }
-    }
-  },
-  "offlineSnackSyncFailed": "Sync fehlgeschlagen: {error}",
-  "@offlineSnackSyncFailed": {
-    "placeholders": {
-      "error": { "type": "String" }
-    }
-  },
-  "offlineSnackManifestRejected": "Manifest abgelehnt ({reason}). Das zuletzt gültige Manifest bleibt aktiv.",
-  "@offlineSnackManifestRejected": {
-    "placeholders": {
-      "reason": { "type": "String" }
-    }
-  },
-  "manifestRejectionSignatureInvalid": "Signatur ungültig – Dokument wurde verändert",
-  "manifestRejectionSignatureMissing": "Keine Signatur – Server signiert nicht",
-  "manifestRejectionSignatureUnknownKey": "Unbekannter Signaturschlüssel – App-Update nötig",
-  "manifestRejectionMalformed": "Unlesbares Manifest",
-  "manifestRejectionWrongEvent": "Manifest gehört zu einem anderen Event",
-  "offlineManifestUnverified": "Manifest unsigniert – noch nicht kryptografisch geprüft",
-  "offlineSnackReconcileFailed": "Abgleich fehlgeschlagen: {error}",
-  "@offlineSnackReconcileFailed": {
-    "placeholders": {
-      "error": { "type": "String" }
-    }
-  },
-
-  "reconcileTitle": "Abgleich abgeschlossen",
-  "reconcileSummary": "{accepted} übernommen · {conflicts} Konflikt(e)",
-  "@reconcileSummary": {
-    "placeholders": {
-      "accepted": { "type": "int" },
-      "conflicts": { "type": "int" }
-    }
-  },
-  "reconcileNoConflicts": "Keine Konflikte – alle Offline-Scans übernommen.",
-  "reconcileConflictTicket": "Ticket {code}",
-  "@reconcileConflictTicket": {
-    "placeholders": {
-      "code": { "type": "String" }
-    }
-  },
-  "reconcileConflictDevices": "Gerät {deviceA} {timeA} / Gerät {deviceB}",
-  "@reconcileConflictDevices": {
-    "placeholders": {
-      "deviceA": { "type": "String" },
-      "timeA": { "type": "String" },
-      "deviceB": { "type": "String" }
-    }
-  },
-  "reconcileReasonAlreadyUsed": "Doppel-Scan",
-  "reconcileReasonNotEligible": "Ticket nicht gültig",
-  "reconcileReasonUnknown": "Unbekanntes Ticket"
+  "wayIn": "Rein",
+  "wayOut": "Raus",
+  "wayNow": "Richtung: {way}",
+  "@wayNow": {"placeholders": {"way": {"type": "String"}}},
+  "verdictWentOut": "RAUS",
+  "verdictJustLeft": "GERADE\nERST RAUS",
+  "verdictAlreadyOut": "SCHON\nDRAUSSEN",
+  "verdictNotInYet": "WAR NOCH\nNICHT DRIN",
+  "verdictNoReentry": "NICHT\nWIEDER REIN",
+  "verdictNoExit": "KEIN\nRAUS-SCAN",
+  "resultBack": "Wieder da",
+  "sayBye": "„Bis gleich!“",
+  "actionGoesOut": "Von drinnen, geht raus",
+  "actionComeInAnyway": "Doch rein",
+  "detailJustLeft": "Mit dem Ticket ist eben jemand rausgegangen.",
+  "sayJustLeft": "„Warst Du das gerade?“",
+  "detailAlreadyOut": "Mit dem Ticket ist schon jemand draußen.",
+  "detailNotInYet": "Mit dem Ticket war noch niemand drin.",
+  "noteNoReentry": "Heute kommt niemand wieder rein.",
+  "sayNoReentry": "„Heute geht es leider nicht wieder rein.“",
+  "detailNoExitStamp": "Raus geht es hier mit Stempel, nicht mit Scan.",
+  "noteStampOut": "Gib einen Stempel auf die Hand.",
+  "detailNoExitNone": "Hier wird niemand rausgescannt.",
+  "detailNoExitTicket": "Dieses Ticket kannst Du nicht rausscannen.",
+  "noteStampUntil": "Stempel von vor {time} Uhr gilt.",
+  "@noteStampUntil": {"placeholders": {"time": {"type": "String"}}},
+  "detailScanAgain": "Dieser Scan zählt nicht.",
+  "detailAppTooOld": "Diese App ist zu alt dafür. Hol Dir das Update.",
+  "scannerOfTotalLetIn": "von {total} eingelassen",
+  "@scannerOfTotalLetIn": {"placeholders": {"total": {"type": "int"}}},
+  "scannerCountLabelLetIn": "{inside} von {total} eingelassen",
+  "@scannerCountLabelLetIn": {"placeholders": {"inside": {"type": "int"}, "total": {"type": "int"}}},
+  "countLetIn": "{count} eingelassen",
+  "@countLetIn": {"placeholders": {"count": {"type": "int"}}},
+  "countInsideNow": "{count} gerade drin",
+  "@countInsideNow": {"placeholders": {"count": {"type": "int"}}},
+  "noteNotForFire": "Keine Zählung für den Brandschutz.",
+  "placeHeadline": "Vorn oder hinten?",
+  "placeLead": "Sag der App, wo Du stehst. Dann stimmt die Antwort.",
+  "placeDoor": "Einlass",
+  "placeDoorHint": "Tickets und Pässe",
+  "placeBackstage": "Backstage",
+  "placePit": "Fotograben",
+  "placePassHint": "Nur Pässe",
+  "placeChange": "Wechseln",
+  "placeNow": "Du stehst: {place}",
+  "@placeNow": {"placeholders": {"place": {"type": "String"}}},
+  "scannerHintPass": "Halt den Pass vor die Kamera.",
+  "stripNextPass": "Nächsten Pass hier ins Bild",
+  "passKindAct": "Act",
+  "passKindCrew": "Crew",
+  "passKindPress": "Presse",
+  "passCompanion": "Begleitung",
+  "passCompanionOf": "Begleitung von {name}",
+  "@passCompanionOf": {"placeholders": {"name": {"type": "String"}}},
+  "passGoodFor": "Gilt für {areas}",
+  "@passGoodFor": {"placeholders": {"areas": {"type": "String"}}},
+  "passNotFor": "Gilt nicht für {areas}",
+  "@passNotFor": {"placeholders": {"areas": {"type": "String"}}},
+  "verdictFrontOnly": "NUR\nVORN",
+  "detailFrontOnlyBackstage": "Der Pass gilt nicht für Backstage.",
+  "detailFrontOnlyPit": "Der Pass gilt nicht für den Fotograben.",
+  "sayFrontOnly": "„Hier kommst Du damit nicht durch. Vorn schon.“",
+  "verdictNotYet": "NOCH\nNICHT",
+  "detailNotYet": "Der Pass gilt ab {when}.",
+  "@detailNotYet": {"placeholders": {"when": {"type": "String"}}},
+  "sayNotYet": "„Du bist zu früh. Ab {when} geht’s.“",
+  "@sayNotYet": {"placeholders": {"when": {"type": "String"}}},
+  "verdictOver": "VORBEI",
+  "detailPassOver": "Der Pass galt bis {when}.",
+  "@detailPassOver": {"placeholders": {"when": {"type": "String"}}},
+  "sayPassOver": "„Der Pass ist abgelaufen. Wen suchst Du?“",
+  "detailPassEnded": "Dieser Pass gilt nicht mehr.",
+  "sayPassEnded": "„Der gilt nicht mehr. Hast Du einen neuen Link?“",
+  "notePassEnded": "Kein neuer Link? Such nach dem Namen.",
+  "detailPassOtherEvent": "Der Pass gilt nicht für {event}.",
+  "@detailPassOtherEvent": {"placeholders": {"event": {"type": "String"}}},
+  "sayPassOtherEvent": "„Der Pass ist für ein anderes Event. Hast Du noch einen?“",
+  "verdictPassOnly": "NUR MIT\nPASS",
+  "detailPassOnly": "Das ist ein Ticket. Es bleibt gültig.",
+  "sayPassOnly": "„Mit dem Ticket bitte vorn rein.“",
+  "notePassFromList": "Ohne Netz geprüft, Stand {time} Uhr. Darum kein Name.",
+  "@notePassFromList": {"placeholders": {"time": {"type": "String"}}},
+  "passWhen": "{day}, {time} Uhr",
+  "@passWhen": {"placeholders": {"day": {"type": "String"}, "time": {"type": "String"}}},
+  "listAnd": "{first} und {last}",
+  "@listAnd": {"placeholders": {"first": {"type": "String"}, "last": {"type": "String"}}},
+  "searchGuest": "Gast",
+  "searchCompanion": "Begleitung",
+  "searchCompanionNumber": "Begleitung {number}",
+  "@searchCompanionNumber": {"placeholders": {"number": {"type": "int"}}},
+  "searchPass": "Pass",
+  "searchConfirmTitle": "{name} einlassen?",
+  "@searchConfirmTitle": {"placeholders": {"name": {"type": "String"}}},
+  "searchConfirmBody": "Frag nach dem Namen.",
+  "searchUsed": "Für die Einladung gibt es schon ein Ticket. Such noch mal nach dem Namen.",
+  "searchEnded": "Die Einladung gilt nicht mehr. Frag bei den Veranstaltern.",
+  "searchPaused": "Gerade kein Einlass für Gäste. Frag bei den Veranstaltern.",
+  "searchWasIn": "schon eingelassen",
+  "searchWasInAt": "eingelassen um {time} Uhr",
+  "@searchWasInAt": {"placeholders": {"time": {"type": "String"}}},
+  "searchAtExit": "Die Suche lässt nur ein, auch wenn Du auf „Raus“ stehst.",
+  "searchPassesOnly": "Hier gelten nur Pässe.",
+  "searchNameLetInLabel": "{name} einlassen",
+  "@searchNameLetInLabel": {"placeholders": {"name": {"type": "String"}}},
+  "scannerTypeCode": "Code tippen",
+  "searchOfflineCode": "Ohne Netz geht nur ein Code.",
+  "searchWhereBefore": "noch nicht drin",
+  "searchWhereIn": "drin",
+  "searchWhereOut": "draußen",
+  "searchLetOut": "Rauslassen",
+  "searchLetOutLabel": "{name}, Ticket {number} rauslassen",
+  "@searchLetOutLabel": {"placeholders": {"name": {"type": "String"}, "number": {"type": "int"}}},
+  "searchConfirmOutTitle": "{name} rauslassen?",
+  "@searchConfirmOutTitle": {"placeholders": {"name": {"type": "String"}}},
+  "noteTypedNotKept": "Nicht gespeichert. Tipp den Code noch mal, sobald Netz da ist.",
+  "noteTypedAgain": "Nicht gespeichert. Tipp den Code noch mal."
 }

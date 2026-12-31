@@ -43,7 +43,7 @@ void main() {
       await audio.playSuccess();
 
       expect(player.releaseModes, [ReleaseMode.release]);
-      expect(player.playedPaths, ['sounds/success.m4a']);
+      expect(player.playedPaths, ['sounds/success.wav']);
     });
 
     test('playFail plays the fail asset', () async {
@@ -52,34 +52,40 @@ void main() {
 
       await audio.playFail();
 
-      expect(player.playedPaths, ['sounds/fail.m4a']);
+      expect(player.playedPaths, ['sounds/fail.wav']);
     });
 
-    test('swallows player errors silently — audio must never crash a scan',
-        () async {
-      final player = _RecordingPlayer()..throwOnSetReleaseMode = true;
-      final audio = ScanAudio(playerFactory: () => player);
+    test(
+      'swallows player errors silently — audio must never crash a scan',
+      () async {
+        final player = _RecordingPlayer()..throwOnSetReleaseMode = true;
+        final audio = ScanAudio(playerFactory: () => player);
 
-      // No throw, no rethrow — silent failure is the contract.
-      await expectLater(audio.playSuccess(), completes);
-      expect(player.playedPaths, isEmpty);
-    });
+        // No throw, no rethrow — silent failure is the contract.
+        await expectLater(audio.playSuccess(), completes);
+        expect(player.playedPaths, isEmpty);
+      },
+    );
 
-    test('uses a fresh player per call so overlapping scans layer naturally',
-        () async {
-      final players = <_RecordingPlayer>[];
-      final audio = ScanAudio(playerFactory: () {
-        final p = _RecordingPlayer();
-        players.add(p);
-        return p;
-      });
+    test(
+      'uses a fresh player per call so overlapping scans layer naturally',
+      () async {
+        final players = <_RecordingPlayer>[];
+        final audio = ScanAudio(
+          playerFactory: () {
+            final p = _RecordingPlayer();
+            players.add(p);
+            return p;
+          },
+        );
 
-      await audio.playSuccess();
-      await audio.playSuccess();
+        await audio.playSuccess();
+        await audio.playSuccess();
 
-      expect(players.length, 2);
-      expect(players[0].playedPaths, ['sounds/success.m4a']);
-      expect(players[1].playedPaths, ['sounds/success.m4a']);
-    });
+        expect(players.length, 2);
+        expect(players[0].playedPaths, ['sounds/success.wav']);
+        expect(players[1].playedPaths, ['sounds/success.wav']);
+      },
+    );
   });
 }

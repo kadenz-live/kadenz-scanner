@@ -32,11 +32,8 @@ import 'package:flutter/foundation.dart';
 
 /// Production/staging keys compiled into every build.
 ///
-/// Empty until the API's `MANIFEST_SIGNING_KEY_V1` has been generated. That is
-/// deliberately not a blocker: with nothing pinned, a signed manifest reads as
-/// "signed by a key I do not know", which is tolerated until this device has
-/// verified something (see `ManifestVerifier`). Doors keep working; nothing is
-/// verified yet.
+/// Nothing is pinned here yet; the release workflow passes the key at build
+/// time and builds with `KADENZ_REQUIRE_MANIFEST_SIGNATURE=true`.
 const Map<String, String> _pinnedProductionKeys = <String, String>{
   // '5859c087': '<base64 raw ed25519 public key>',
 };
@@ -53,7 +50,9 @@ const Map<String, String> kDevelopmentManifestSigningKeys = <String, String>{
 };
 
 /// `kid:base64[,kid:base64...]`, supplied at build time.
-const String _keysFromBuild = String.fromEnvironment('KADENZ_MANIFEST_SIGNING_KEYS');
+const String _keysFromBuild = String.fromEnvironment(
+  'KADENZ_MANIFEST_SIGNING_KEYS',
+);
 
 /// The keyring this build verifies against.
 ///
@@ -81,7 +80,9 @@ Map<String, String> parseManifestSigningKeys(String source) {
     if (trimmed.isEmpty) continue;
     final separator = trimmed.indexOf(':');
     if (separator <= 0 || separator == trimmed.length - 1) continue;
-    keys[trimmed.substring(0, separator).trim()] = trimmed.substring(separator + 1).trim();
+    keys[trimmed.substring(0, separator).trim()] = trimmed
+        .substring(separator + 1)
+        .trim();
   }
   return keys;
 }

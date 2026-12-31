@@ -49,35 +49,48 @@ void main() {
   ];
 
   Map<String, dynamic> signInBody(String role) => {
-        'user': {
-          'id': 'u-1',
-          'email': email,
-          'role': role,
-          'first_name': 'Door',
-          'last_name': 'Staff',
-        },
-        'token': 'jwt-token-123',
-      };
+    'user': {
+      'id': 'u-1',
+      'email': email,
+      'role': role,
+      'first_name': 'Door',
+      'last_name': 'Staff',
+    },
+    'token': 'jwt-token-123',
+  };
 
   void stubStorage() {
-    when(() => storage.read(key: any(named: 'key'))).thenAnswer((invocation) async {
+    when(() => storage.read(key: any(named: 'key'))).thenAnswer((
+      invocation,
+    ) async {
       // A stable device id, and no stored base-url override.
-      return invocation.namedArguments[#key] == 'device_id' ? 'dev-door-1' : null;
+      return invocation.namedArguments[#key] == 'device_id'
+          ? 'dev-door-1'
+          : null;
     });
-    when(() => storage.write(key: any(named: 'key'), value: any(named: 'value')))
-        .thenAnswer((_) async {});
+    when(
+      () => storage.write(
+        key: any(named: 'key'),
+        value: any(named: 'value'),
+      ),
+    ).thenAnswer((_) async {});
     when(() => storage.delete(key: any(named: 'key'))).thenAnswer((_) async {});
   }
 
   void stubSignIn(String role) {
-    when(() => client.post(any(),
-            headers: any(named: 'headers'), body: any(named: 'body')))
-        .thenAnswer((_) async => http.Response(jsonEncode(signInBody(role)), 200));
+    when(
+      () => client.post(
+        any(),
+        headers: any(named: 'headers'),
+        body: any(named: 'body'),
+      ),
+    ).thenAnswer((_) async => http.Response(jsonEncode(signInBody(role)), 200));
   }
 
   void stubProbe(int status, {String body = '{"events":[]}'}) {
-    when(() => client.get(any(), headers: any(named: 'headers')))
-        .thenAnswer((_) async => http.Response(body, status));
+    when(
+      () => client.get(any(), headers: any(named: 'headers')),
+    ).thenAnswer((_) async => http.Response(body, status));
   }
 
   setUp(() {
@@ -87,36 +100,53 @@ void main() {
     stubStorage();
   });
 
-  group('signIn accepts every role the server issues when the server allows it', () {
-    for (final role in roles) {
-      test('role="$role" + probe 200 => signed in', () async {
-        stubSignIn(role);
-        stubProbe(200);
+  group(
+    'signIn accepts every role the server issues when the server allows it',
+    () {
+      for (final role in roles) {
+        test('role="$role" + probe 200 => signed in', () async {
+          stubSignIn(role);
+          stubProbe(200);
 
-        final user = await auth.signIn(email, password);
+          final user = await auth.signIn(email, password);
 
-        expect(user.role, role);
-        verify(() => storage.write(key: 'auth_token', value: 'jwt-token-123'))
-            .called(1);
-      });
-    }
-  });
+          expect(user.role, role);
+          verify(
+            () => storage.write(key: 'auth_token', value: 'jwt-token-123'),
+          ).called(1);
+        });
+      }
+    },
+  );
 
   group('signIn refuses every role when the server answers 403', () {
     for (final role in roles) {
-      test('role="$role" + probe 403 => AuthException, nothing persisted', () async {
-        stubSignIn(role);
-        stubProbe(403, body: '{"error":{"message":"forbidden"}}');
+      test(
+        'role="$role" + probe 403 => AuthException, nothing persisted',
+        () async {
+          stubSignIn(role);
+          stubProbe(403, body: '{"error":{"message":"forbidden"}}');
 
-        await expectLater(
-          auth.signIn(email, password),
-          throwsA(isA<AuthException>()),
-        );
+          await expectLater(
+            auth.signIn(email, password),
+            throwsA(isA<AuthException>()),
+          );
 
-        // A refused operator must not be left holding a usable token.
-        verifyNever(() => storage.write(key: 'auth_token', value: any(named: 'value')));
-        verifyNever(() => storage.write(key: 'auth_user', value: any(named: 'value')));
-      });
+          // A refused operator must not be left holding a usable token.
+          verifyNever(
+            () => storage.write(
+              key: 'auth_token',
+              value: any(named: 'value'),
+            ),
+          );
+          verifyNever(
+            () => storage.write(
+              key: 'auth_user',
+              value: any(named: 'value'),
+            ),
+          );
+        },
+      );
     }
   });
 
@@ -130,76 +160,103 @@ void main() {
         stubProbe(status, body: status == 200 ? '{"events":[]}' : 'boom');
 
         await expectLater(auth.signIn(email, password), completes);
-        verify(() => storage.write(key: 'auth_token', value: 'jwt-token-123'))
-            .called(1);
+        verify(
+          () => storage.write(key: 'auth_token', value: 'jwt-token-123'),
+        ).called(1);
       });
     }
 
     test('probe transport failure => login proceeds', () async {
       stubSignIn('customer');
-      when(() => client.get(any(), headers: any(named: 'headers')))
-          .thenThrow(Exception('connection reset'));
+      when(
+        () => client.get(any(), headers: any(named: 'headers')),
+      ).thenThrow(Exception('connection reset'));
 
       await expectLater(auth.signIn(email, password), completes);
-      verify(() => storage.write(key: 'auth_token', value: 'jwt-token-123'))
-          .called(1);
+      verify(
+        () => storage.write(key: 'auth_token', value: 'jwt-token-123'),
+      ).called(1);
     });
   });
 
   group('device binding', () {
-    test('sign-in carries X-Device-Id so the API can bind it to the session',
-        () async {
-      stubSignIn('customer');
-      stubProbe(200);
+    test(
+      'sign-in carries X-Device-Id so the API can bind it to the session',
+      () async {
+        stubSignIn('customer');
+        stubProbe(200);
 
-      await auth.signIn(email, password);
+        await auth.signIn(email, password);
 
-      final captured = verify(() => client.post(any(),
-              headers: captureAny(named: 'headers'), body: any(named: 'body')))
-          .captured
-          .single as Map<String, String>;
+        final captured =
+            verify(
+                  () => client.post(
+                    any(),
+                    headers: captureAny(named: 'headers'),
+                    body: any(named: 'body'),
+                  ),
+                ).captured.single
+                as Map<String, String>;
 
-      expect(captured['X-Device-Id'], 'dev-door-1');
-      expect(captured['X-Kadenz-Client'], 'mobile-scanner/1.8.2');
-    });
+        expect(captured['X-Device-Id'], 'dev-door-1');
+        expect(captured['X-Kadenz-Client'], 'mobile-scanner/1.8.2');
+      },
+    );
 
-    test('the scan-access probe carries the bearer token and the device id',
-        () async {
-      stubSignIn('customer');
-      stubProbe(200);
+    test(
+      'the scan-access probe carries the bearer token and the device id',
+      () async {
+        stubSignIn('customer');
+        stubProbe(200);
 
-      await auth.signIn(email, password);
+        await auth.signIn(email, password);
 
-      final captured = verify(() =>
-              client.get(any(), headers: captureAny(named: 'headers')))
-          .captured
-          .single as Map<String, String>;
+        final captured =
+            verify(
+                  () =>
+                      client.get(any(), headers: captureAny(named: 'headers')),
+                ).captured.single
+                as Map<String, String>;
 
-      expect(captured['Authorization'], 'Bearer jwt-token-123');
-      expect(captured['X-Device-Id'], 'dev-door-1');
-    });
+        expect(captured['Authorization'], 'Bearer jwt-token-123');
+        expect(captured['X-Device-Id'], 'dev-door-1');
+      },
+    );
 
-    test('probes the scanner events endpoint on the resolved base URL', () async {
-      stubSignIn('customer');
-      stubProbe(200);
+    test(
+      'probes the scanner events endpoint on the resolved base URL',
+      () async {
+        stubSignIn('customer');
+        stubProbe(200);
 
-      await auth.signIn(email, password);
+        await auth.signIn(email, password);
 
-      final uri = verify(() =>
-              client.get(captureAny(), headers: any(named: 'headers')))
-          .captured
-          .single as Uri;
+        final uri =
+            verify(
+                  () =>
+                      client.get(captureAny(), headers: any(named: 'headers')),
+                ).captured.single
+                as Uri;
 
-      expect(uri.toString(), 'https://kadenz.live/api/v1/scanner/events');
-    });
+        expect(uri.toString(), 'https://kadenz.live/api/v1/scanner/events');
+      },
+    );
   });
 
   group('failures before the probe are unchanged', () {
     test('a non-2xx sign-in still surfaces the server error', () async {
-      when(() => client.post(any(),
-              headers: any(named: 'headers'), body: any(named: 'body')))
-          .thenAnswer((_) async => http.Response(
-              '{"error":{"message":"Invalid Email or password."}}', 401));
+      when(
+        () => client.post(
+          any(),
+          headers: any(named: 'headers'),
+          body: any(named: 'body'),
+        ),
+      ).thenAnswer(
+        (_) async => http.Response(
+          '{"error":{"message":"Invalid Email or password."}}',
+          401,
+        ),
+      );
 
       await expectLater(
         auth.signIn(email, password),
@@ -208,21 +265,30 @@ void main() {
       verifyNever(() => client.get(any(), headers: any(named: 'headers')));
     });
 
-    test('a 200 with no token is still a failure and never reaches the probe',
-        () async {
-      when(() => client.post(any(),
-              headers: any(named: 'headers'), body: any(named: 'body')))
-          .thenAnswer((_) async => http.Response(
-              jsonEncode({
-                'user': {'id': 'u-1', 'email': email, 'role': 'customer'}
-              }),
-              200));
+    test(
+      'a 200 with no token is still a failure and never reaches the probe',
+      () async {
+        when(
+          () => client.post(
+            any(),
+            headers: any(named: 'headers'),
+            body: any(named: 'body'),
+          ),
+        ).thenAnswer(
+          (_) async => http.Response(
+            jsonEncode({
+              'user': {'id': 'u-1', 'email': email, 'role': 'customer'},
+            }),
+            200,
+          ),
+        );
 
-      await expectLater(
-        auth.signIn(email, password),
-        throwsA(isA<AuthException>()),
-      );
-      verifyNever(() => client.get(any(), headers: any(named: 'headers')));
-    });
+        await expectLater(
+          auth.signIn(email, password),
+          throwsA(isA<AuthException>()),
+        );
+        verifyNever(() => client.get(any(), headers: any(named: 'headers')));
+      },
+    );
   });
 }

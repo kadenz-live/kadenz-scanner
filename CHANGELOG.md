@@ -6,8 +6,38 @@ project aims to follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- New design for every screen: always dark, one large answer per scan with its
+  own colour, symbol, words, sound and vibration, and a camera that stays on
+  under the answer.
+- Sign-in with the second factor of the account: a code from an authenticator
+  app or a recovery code
+  ([#87](https://github.com/kadenz-live/kadenz-scanner/issues/87)).
+- Search by name or ticket code, and letting somebody in from the result.
+- The list for no network loads when an event is chosen, renews itself and takes
+  over by itself. Admissions waiting to be sent carry an id of their own.
+- A screen for tickets that were admitted twice while there was no network.
+- Screen reader announcements and text size up to 200 %.
+- A development flag, `KADENZ_FAKE_SERVER`, to run the app against a fake server.
+  It does nothing in a release build.
+
+### Fixed
+
+- A refusal from the server is shown as that refusal, not as a server error
+  ([#86](https://github.com/kadenz-live/kadenz-scanner/issues/86)).
+- A code that stays in view of the camera is checked once.
+
+### Removed
+
+- The settings screen for the server address. The address is set when the app is
+  built.
+- Scanning without a chosen event.
+
 ### Changed
 
+- The former settings button opens "More": the latest answers (without names),
+  the sounds, event, camera, the state of the list and sign-out.
 - App icon, splash screens and word mark show the current Kadenz logo: the
   repeat sign of music, off-white and bronze on near-black. The splash
   background is near-black.
@@ -19,6 +49,26 @@ project aims to follow [Semantic Versioning](https://semver.org/).
   persisted credentials, job timeouts.
 - Release builds accept manifest public keys from the
   `KADENZ_MANIFEST_SIGNING_KEYS` repository variable.
+- Releases require that variable and refuse an unsigned list for no network.
+- A release build does not start with a server address that is not `https`. A
+  server address stored by an older version is no longer read.
+- "Already used" counts as this phone's own admission only for a check that got
+  no answer. A ticket this phone has let in is never a second yes.
+- Signing out deletes lists, events and admission times. Waiting admissions are
+  sent only under the account that made them. Data of an event is deleted once
+  it is over.
+- A door that the account may no longer work is closed and its list deleted.
+- The list and the time of a scan follow the server's clock.
+- Signing in again ends the previous session; the password field is emptied
+  when the code is asked for.
+- The app is covered while it is not in front. On iOS the session stays on the
+  device and is readable only while it is unlocked.
+- The fake server exists in debug builds only and stores nothing.
+- Letting in by name says when somebody was faster.
+- Accessibility: answers can be held by a tap, louder tones and distinct vibrations.
+- Screen reader, keyboard, large text and landscape: clearer announcements and
+  focus outlines, nothing out of reach.
+- All texts revised in German and English, with clearer words for every answer.
 
 ### Build
 

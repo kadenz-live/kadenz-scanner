@@ -85,6 +85,13 @@ class ScanCameraStatus {
       'facing: $facing, fault: $fault)';
 }
 
+/// Anything that reads ticket codes. The camera is one; the door logic only
+/// ever sees the codes, not where they came from.
+abstract interface class ScanSource {
+  /// Non-empty raw ticket payloads, in detection order.
+  Stream<String> get payloads;
+}
+
 /// The camera surface the scanner screen talks to.
 ///
 /// Deliberately thin: it covers exactly what `ScannerScreen` uses — lifecycle
@@ -98,7 +105,7 @@ class ScanCameraStatus {
 /// (`MobileScanCamera`, in `mobile_scan_camera.dart`, the only file in the app
 /// that imports `package:mobile_scanner`), while tests supply a fake that
 /// pushes payloads and faults on demand.
-abstract interface class ScanCamera {
+abstract interface class ScanCamera implements ScanSource {
   /// Current camera state. Emits on torch/facing/run-state/fault changes.
   ValueListenable<ScanCameraStatus> get status;
 
@@ -106,6 +113,7 @@ abstract interface class ScanCamera {
   ///
   /// One event per capture: unwrapping a capture to its first non-empty
   /// barcode is the implementation's job, not the screen's.
+  @override
   Stream<String> get payloads;
 
   /// Begin (or resume) the camera. Safe to call when already running.

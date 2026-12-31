@@ -60,8 +60,8 @@ permissions:
 env:
   FLUTTER_VERSION: 3.50.3
   ORG_ID: live.kadenz
-  # Public keys only (kid:base64[,...]), from a repository variable. Empty means
-  # the build verifies against the keys pinned in the source.
+  # Public keys only (kid:base64[,...]), from a repository variable. A release
+  # requires a signed offline list, so both jobs stop without it.
   MANIFEST_SIGNING_KEYS: ${{ vars.KADENZ_MANIFEST_SIGNING_KEYS }}
 
 jobs:
@@ -73,6 +73,14 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           persist-credentials: false
+
+      - name: Require the public key for the offline list
+        run: |
+          key='[^:,[:space:]]+:[A-Za-z0-9+/]{43}='
+          if ! [[ "${MANIFEST_SIGNING_KEYS}" =~ ^${key}(,${key})*$ ]]; then
+            echo "::error::Repository variable KADENZ_MANIFEST_SIGNING_KEYS is not set or not of the form kid:base64[,kid:base64]" >&2
+            exit 1
+          fi
 
       - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc  # v2.24.0
         with:
@@ -182,6 +190,7 @@ jobs:
             --build-number "$BUILD_NUMBER" \
             --dart-define=KADENZ_API=https://kadenz.live \
             --dart-define="KADENZ_MANIFEST_SIGNING_KEYS=${MANIFEST_SIGNING_KEYS}" \
+            --dart-define=KADENZ_REQUIRE_MANIFEST_SIGNATURE=true \
             --export-options-plist ios/ExportOptions.plist
 
           IPA_PATH="$(find build/ios/ipa -name '*.ipa' | head -n1)"
@@ -219,6 +228,14 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: Require the public key for the offline list
+        run: |
+          key='[^:,[:space:]]+:[A-Za-z0-9+/]{43}='
+          if ! [[ "${MANIFEST_SIGNING_KEYS}" =~ ^${key}(,${key})*$ ]]; then
+            echo "::error::Repository variable KADENZ_MANIFEST_SIGNING_KEYS is not set or not of the form kid:base64[,kid:base64]" >&2
+            exit 1
+          fi
+
       - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc  # v2.24.0
         with:
           flutter-version: ${{ env.FLUTTER_VERSION }}
@@ -246,7 +263,8 @@ jobs:
             --tree-shake-icons \
             --build-number "${{ github.run_number }}" \
             --dart-define=KADENZ_API=https://kadenz.live \
-            --dart-define="KADENZ_MANIFEST_SIGNING_KEYS=${MANIFEST_SIGNING_KEYS}"
+            --dart-define="KADENZ_MANIFEST_SIGNING_KEYS=${MANIFEST_SIGNING_KEYS}" \
+            --dart-define=KADENZ_REQUIRE_MANIFEST_SIGNATURE=true
 
       - name: Upload .aab as workflow artifact
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2

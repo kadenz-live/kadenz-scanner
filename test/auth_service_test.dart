@@ -15,70 +15,37 @@ void main() {
     registerFallbackValue(_FakeUri());
   });
 
-  group('AuthService.resolveBaseUrl precedence', () {
-    late _MockSecureStorage storage;
-    late _MockHttpClient client;
-    late AuthService auth;
+  group('AuthService server address', () {
+    test('an address stored by an older version is not read', () async {
+      final storage = _MockSecureStorage();
+      when(
+        () => storage.read(key: any(named: 'key')),
+      ).thenAnswer((_) async => 'http://example.test');
+      final auth = AuthService(storage: storage);
 
-    setUp(() {
-      storage = _MockSecureStorage();
-      client = _MockHttpClient();
-      auth = AuthService(storage: storage, httpClient: client);
+      expect(await auth.baseUrl(), 'https://kadenz.live');
+      verifyNever(() => storage.read(key: any(named: 'key')));
     });
 
-    test('returns stored override when env unset and storage has value',
-        () async {
-      when(() => storage.read(key: any(named: 'key')))
-          .thenAnswer((_) async => 'https://staging.kadenz.live');
+    test('a release build takes nothing but https', () {
+      bool allowed(String address) =>
+          AuthService.isAllowedServerAddress(address, release: true);
 
-      final resolved = await auth.resolveBaseUrl();
-
-      expect(resolved.url, 'https://staging.kadenz.live');
-      expect(resolved.source, ApiUrlSource.storedOverride);
+      expect(allowed('https://kadenz.live'), isTrue);
+      expect(allowed('http://kadenz.live'), isFalse);
+      expect(allowed('http://localhost:3000'), isFalse);
+      expect(allowed('kadenz.live'), isFalse);
+      expect(allowed(''), isFalse);
     });
 
-    test('returns https://kadenz.live default when both env and storage unset',
-        () async {
-      when(() => storage.read(key: any(named: 'key')))
-          .thenAnswer((_) async => null);
-
-      final resolved = await auth.resolveBaseUrl();
-
-      expect(resolved.url, 'https://kadenz.live');
-      expect(resolved.source, ApiUrlSource.defaultProd);
-      expect(AuthService.defaultApiUrl, 'https://kadenz.live');
-    });
-
-    test('trims whitespace-only stored value and falls back to default',
-        () async {
-      when(() => storage.read(key: any(named: 'key')))
-          .thenAnswer((_) async => '   ');
-
-      final resolved = await auth.resolveBaseUrl();
-
-      expect(resolved.url, 'https://kadenz.live');
-      expect(resolved.source, ApiUrlSource.defaultProd);
-    });
-
-    test('baseUrl() returns the same string as resolveBaseUrl().url',
-        () async {
-      when(() => storage.read(key: any(named: 'key')))
-          .thenAnswer((_) async => 'http://10.0.2.2:3000');
-
-      expect(await auth.baseUrl(), 'http://10.0.2.2:3000');
-    });
-
-    // We cannot mutate the value of `String.fromEnvironment` from a unit test
-    // — it is resolved at compile time. The build-env precedence is exercised
-    // indirectly here by asserting the resolution helper's contract and is
-    // covered end-to-end via the `--dart-define` build flag in CI's release
-    // lane (see `.github/workflows/mobile-release.yml`).
-    test('compile-time KADENZ_API constant exists and defaults to empty',
-        () {
-      // If a developer ever runs `flutter test --dart-define=KADENZ_API=...`
-      // the resolveBaseUrl() output should reflect it. We don't assert a
-      // value here because the build env is empty under `flutter test`.
-      expect(AuthService.defaultApiUrl, startsWith('https://'));
+    test('a debug build may use a local server', () {
+      expect(
+        AuthService.isAllowedServerAddress(
+          'http://localhost:3000',
+          release: false,
+        ),
+        isTrue,
+      );
     });
   });
 
@@ -91,20 +58,23 @@ void main() {
       storage = _MockSecureStorage();
       client = _MockHttpClient();
       auth = AuthService(storage: storage, httpClient: client);
-      when(() => storage.read(key: any(named: 'key')))
-          .thenAnswer((_) async => null);
+      when(
+        () => storage.read(key: any(named: 'key')),
+      ).thenAnswer((_) async => null);
     });
 
     test('returns true on 200', () async {
-      when(() => client.get(any())).thenAnswer(
-          (_) async => http.Response('ok', 200));
+      when(
+        () => client.get(any()),
+      ).thenAnswer((_) async => http.Response('ok', 200));
 
       expect(await auth.isApiReachable(), isTrue);
     });
 
     test('returns false on 500', () async {
-      when(() => client.get(any())).thenAnswer(
-          (_) async => http.Response('bang', 500));
+      when(
+        () => client.get(any()),
+      ).thenAnswer((_) async => http.Response('bang', 500));
 
       expect(await auth.isApiReachable(), isFalse);
     });
@@ -115,46 +85,25 @@ void main() {
       expect(await auth.isApiReachable(), isFalse);
     });
 
-    test('hits the /healthz endpoint on the resolved base URL', () async {
-      when(() => storage.read(key: any(named: 'key')))
-          .thenAnswer((_) async => 'http://example.test:3000');
-      when(() => client.get(any())).thenAnswer(
-          (_) async => http.Response('ok', 200));
+    test('hits the /healthz endpoint on the server address', () async {
+      when(
+        () => client.get(any()),
+      ).thenAnswer((_) async => http.Response('ok', 200));
 
       await auth.isApiReachable();
 
       final captured = verify(() => client.get(captureAny())).captured;
       final uri = captured.single as Uri;
-      expect(uri.toString(), 'http://example.test:3000/healthz');
+      expect(uri.toString(), 'https://kadenz.live/healthz');
     });
   });
 
-  group('AuthService.setBaseUrl / clearStoredBaseUrl', () {
-    late _MockSecureStorage storage;
-    late AuthService auth;
+  test('clearStoredBaseUrl deletes the old storage key', () async {
+    final storage = _MockSecureStorage();
+    when(() => storage.delete(key: any(named: 'key'))).thenAnswer((_) async {});
 
-    setUp(() {
-      storage = _MockSecureStorage();
-      auth = AuthService(storage: storage);
-      when(() => storage.write(
-              key: any(named: 'key'), value: any(named: 'value')))
-          .thenAnswer((_) async {});
-      when(() => storage.delete(key: any(named: 'key')))
-          .thenAnswer((_) async {});
-    });
+    await AuthService(storage: storage).clearStoredBaseUrl();
 
-    test('setBaseUrl trims whitespace before persisting', () async {
-      await auth.setBaseUrl('  https://staging.kadenz.live  ');
-
-      verify(() => storage.write(
-              key: 'api_base_url', value: 'https://staging.kadenz.live'))
-          .called(1);
-    });
-
-    test('clearStoredBaseUrl deletes the storage key', () async {
-      await auth.clearStoredBaseUrl();
-
-      verify(() => storage.delete(key: 'api_base_url')).called(1);
-    });
+    verify(() => storage.delete(key: 'api_base_url')).called(1);
   });
 }

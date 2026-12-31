@@ -1,72 +1,77 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kadenz_scanner/l10n/app_localizations.dart';
 import 'package:kadenz_scanner/models/reconcile_result.dart';
 import 'package:kadenz_scanner/screens/conflict_list_screen.dart';
 
-Widget _harness(ReconcileResult result) => MaterialApp(
-      localizationsDelegates: AppLocalizations.localizationsDelegates,
-      supportedLocales: AppLocalizations.supportedLocales,
-      locale: const Locale('en'),
-      home: ConflictListScreen(result: result),
-    );
+import 'support/door.dart';
 
 void main() {
-  testWidgets('a clean reconcile says so instead of showing an empty list',
-      (tester) async {
-    await tester.pumpWidget(
-      _harness(const ReconcileResult(acceptedCount: 12, conflicts: [])),
-    );
+  ReconcileConflict conflict(String reason, String code) => ReconcileConflict(
+    ticketId: 'id-$code',
+    reason: reason,
+    ticketCode: code,
+    scannedAt: DateTime(2027, 1, 16, 20, 44),
+    alreadyCheckedInAt: reason == 'already_used'
+        ? DateTime(2027, 1, 16, 20, 41)
+        : null,
+    alreadyCheckedInBy: 'Somebody Named · door-b',
+  );
 
-    expect(find.text('12 accepted · 0 conflict(s)'), findsOneWidget);
-    expect(find.text('No conflicts — all offline scans accepted.'), findsOneWidget);
-    expect(find.byIcon(Icons.check_circle), findsOneWidget);
-    expect(find.byType(ListView), findsNothing);
-  });
-
-  testWidgets('a double scan names both devices and the time', (tester) async {
+  testWidgets('a double shows when, where and the end of the code, no name', (
+    tester,
+  ) async {
+    usePhone(tester);
     await tester.pumpWidget(
-      _harness(ReconcileResult(
-        acceptedCount: 3,
-        conflicts: [
-          ReconcileConflict(
-            ticketId: 't1',
-            reason: 'already_used',
-            ticketCode: 'TIX-AAA1111',
-            deviceId: 'door-b',
-            alreadyCheckedInBy: 'door-a',
-            alreadyCheckedInAt: DateTime.utc(2026, 6, 1, 20, 15),
+      inApp(
+        ConflictListScreen(
+          result: ReconcileResult(
+            acceptedCount: 21,
+            conflicts: [
+              conflict('already_used', 'TIX-AAAABBBBB7NE'),
+              conflict('already_used', 'TIX-AAAABBBBB4TM'),
+            ],
           ),
-        ],
-      )),
+        ),
+      ),
     );
 
-    expect(find.text('3 accepted · 1 conflict(s)'), findsOneWidget);
-    expect(find.byIcon(Icons.warning_amber_rounded), findsOneWidget);
-    expect(find.text('Double scan'), findsOneWidget);
-    expect(find.text('Ticket TIX-AAA1111'), findsOneWidget);
-    expect(find.textContaining('door-a'), findsOneWidget);
-    expect(find.textContaining('door-b'), findsOneWidget);
+    expect(
+      find.text('21 sind nachgetragen.\n2 waren doppelt.'),
+      findsOneWidget,
+    );
+    expect(find.text('Ticket …\u20607NE'), findsOneWidget);
+    expect(find.text('20:41 Uhr an einem anderen Handy'), findsNWidgets(2));
+    expect(find.text('20:44 Uhr hier'), findsNWidgets(2));
+    expect(find.textContaining('Somebody'), findsNothing);
+    expect(find.text('Weiterscannen'), findsOneWidget);
   });
 
-  testWidgets('the other server reasons get their own labels', (tester) async {
+  testWidgets('other refusals are counted apart and say why', (tester) async {
+    usePhone(tester);
     await tester.pumpWidget(
-      _harness(const ReconcileResult(
-        acceptedCount: 0,
-        conflicts: [
-          ReconcileConflict(ticketId: 't1', reason: 'not_eligible'),
-          ReconcileConflict(ticketId: 't2', reason: 'unknown'),
-          // A status the app has not learned yet must still render something
-          // the operator can read back over the radio, not crash the list.
-          ReconcileConflict(ticketId: 't3', reason: 'server_invented_this'),
-        ],
-      )),
+      inApp(
+        ConflictListScreen(
+          result: ReconcileResult(
+            acceptedCount: 1,
+            conflicts: [
+              conflict('not_eligible', 'TIX-1'),
+              conflict('door_closed', 'TIX-2'),
+              conflict('unknown', 'TIX-3'),
+              conflict('something_later', 'TIX-4'),
+            ],
+          ),
+        ),
+        language: 'en',
+      ),
     );
 
-    expect(find.text('Ticket not eligible'), findsOneWidget);
-    expect(find.text('Unknown ticket'), findsOneWidget);
-    expect(find.text('server_invented_this'), findsOneWidget);
-    // No ticket code from the server: the raw id is shown rather than a blank.
-    expect(find.text('Ticket t3'), findsOneWidget);
+    expect(find.text('1 logged.\n4 were refused.'), findsOneWidget);
+    for (final reason in [
+      'Not valid',
+      'Wrong day',
+      'Unknown ticket',
+      'Not accepted',
+    ]) {
+      expect(find.text(reason, skipOffstage: false), findsOneWidget);
+    }
   });
 }

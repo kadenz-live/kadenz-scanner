@@ -44,7 +44,9 @@ void main() {
     });
 
     test('2xx with a non-JSON / garbled body is rejected', () {
-      final r = ApiService.parseValidation(http.Response('<html>oops</html>', 200));
+      final r = ApiService.parseValidation(
+        http.Response('<html>oops</html>', 200),
+      );
       expect(r.ok, false);
       expect(r.status, 'server_error');
     });
@@ -57,7 +59,9 @@ void main() {
 
     test('2xx object missing the ok key defaults to reject (no admit)', () {
       // Envelope change: ok key renamed/dropped. Must not admit.
-      final r = ApiService.parseValidation(http.Response('{"status":"ok"}', 200));
+      final r = ApiService.parseValidation(
+        http.Response('{"status":"ok"}', 200),
+      );
       expect(r.ok, false);
     });
 
