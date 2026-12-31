@@ -146,16 +146,13 @@ class OutcomeText {
         final detail = switch (o.reason) {
           Reason.noList => l.detailNoList,
           Reason.listTooOld => l.detailListTooOld,
-          Reason.notAllowed => l.detailNotAllowed,
           Reason.eventGone => l.detailEventGone,
           Reason.codeNeedsNetwork => l.detailCodeNeedsNetwork,
           _ => l.detailServerSilent,
         };
         // Where asking again cannot help, nobody is asked to wait.
         final waits =
-            o.reason != Reason.notAllowed &&
-            o.reason != Reason.eventGone &&
-            o.reason != Reason.codeNeedsNetwork;
+            o.reason != Reason.eventGone && o.reason != Reason.codeNeedsNetwork;
         return OutcomeText(
           detail: detail,
           say: waits ? l.sayNotChecked : null,

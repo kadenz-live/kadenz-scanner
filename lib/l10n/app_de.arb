@@ -16,6 +16,7 @@
   "manifestRejectionMalformed": "Die Liste ist nicht lesbar.",
   "manifestRejectionWrongEvent": "Die Liste gehört zu einem anderen Event.",
   "offlineManifestUnverified": "Ob die Liste von Kadenz ist, kann diese App noch nicht prüfen.",
+  "buildRefused": "Diese Version der App ist nicht sicher und startet nicht. Lade die neue Version.",
   "splashLabel": "Kadenz Einlasskontrolle",
   "back": "Zurück",
   "cancel": "Abbrechen",
@@ -434,5 +435,5 @@
       }
     }
   },
-  "signOutWaitingBody": "Auf diesem Handy warten noch Einlässe. Sie bleiben hier und gehen nach dem nächsten Anmelden raus."
+  "signOutWaitingBody": "Auf diesem Handy warten noch Einlässe. Sie gehen erst raus, wenn Du Dich wieder mit diesem Account anmeldest."
 }

@@ -106,6 +106,7 @@ class _LoginScreenState extends State<LoginScreen> {
       if (!mounted) return;
       setState(() {
         _challenge = challenge;
+        _password.clear();
         _code.clear();
         _recovery.clear();
         _step = challenge.hasTotp
@@ -335,7 +336,7 @@ class _LoginScreenState extends State<LoginScreen> {
   }
 
   Future<void> _signOutInstead() async {
-    await _auth.signOut();
+    await widget.services.signOut();
     if (!mounted) return;
     unawaited(
       Navigator.of(context).pushAndRemoveUntil(

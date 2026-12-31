@@ -50,6 +50,12 @@ if [ -f "$PATCH_DIR/android/AndroidManifest.xml" ]; then
   echo "✓ Replaced android/app/src/main/AndroidManifest.xml with camera-enabled version"
 fi
 
+if [ -f "$PATCH_DIR/android/data_extraction_rules.xml" ]; then
+  mkdir -p android/app/src/main/res/xml
+  cp "$PATCH_DIR/android/data_extraction_rules.xml" android/app/src/main/res/xml/
+  echo "✓ Excluded app data from Android backup and device transfer"
+fi
+
 # Overlay TestFlight/App Store release tooling (fastlane + export options).
 # The .p8 App Store Connect API key is NEVER stored here — the Appfile/Fastfile
 # reference it via the ASC_KEY_ID / ASC_ISSUER_ID / ASC_KEY_FILEPATH env vars.

@@ -32,11 +32,8 @@ import 'package:flutter/foundation.dart';
 
 /// Production/staging keys compiled into every build.
 ///
-/// Empty until the API's `MANIFEST_SIGNING_KEY_V1` has been generated. That is
-/// deliberately not a blocker: with nothing pinned, a signed manifest reads as
-/// "signed by a key I do not know", which is tolerated until this device has
-/// verified something (see `ManifestVerifier`). Doors keep working; nothing is
-/// verified yet.
+/// Nothing is pinned here yet; the release workflow passes the key at build
+/// time and builds with `KADENZ_REQUIRE_MANIFEST_SIGNATURE=true`.
 const Map<String, String> _pinnedProductionKeys = <String, String>{
   // '5859c087': '<base64 raw ed25519 public key>',
 };

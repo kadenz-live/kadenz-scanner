@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:kadenz_scanner/main.dart';
 import 'package:kadenz_scanner/screens/login_screen.dart';
 import 'package:kadenz_scanner/screens/scanner_screen.dart';
+import 'package:kadenz_scanner/theme/brand.dart';
 
 import 'support/door.dart';
 
@@ -62,6 +63,45 @@ void main() {
 
     final context = tester.element(find.byType(LoginScreen));
     expect(MediaQuery.textScalerOf(context).scale(10), 20);
+  });
+
+  testWidgets('a cover lies over the app while it is not in front', (
+    tester,
+  ) async {
+    usePhone(tester);
+    final door = Door.make(tester, signedIn: false);
+    await tester.pumpWidget(KadenzScannerApp(services: door.services));
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pump(const Duration(seconds: 1));
+    final cover = find.byWidgetPredicate(
+      (w) => w is ColoredBox && w.color == KadenzBrand.logoGround,
+    );
+    expect(cover, findsNothing);
+
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    await tester.pump();
+    expect(cover, findsOneWidget);
+
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pump();
+    expect(cover, findsNothing);
+  });
+
+  testWidgets('a refused build says so and offers nothing', (tester) async {
+    usePhone(tester);
+    tester.platformDispatcher.localesTestValue = const [Locale('de', 'DE')];
+    addTearDown(tester.platformDispatcher.clearLocalesTestValue);
+    await tester.pumpWidget(const RefusedBuildApp());
+    await tester.pump();
+
+    expect(
+      find.text(
+        'Diese Version der App ist nicht sicher und startet nicht. '
+        'Lade die neue Version.',
+      ),
+      findsOneWidget,
+    );
+    expect(find.byType(TextField), findsNothing);
   });
 
   test('the licences of the two typefaces are registered', () async {

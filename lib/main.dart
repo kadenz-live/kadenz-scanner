@@ -10,10 +10,15 @@ import 'l10n/app_localizations.dart';
 import 'screens/splash_screen.dart';
 import 'services/auth_service.dart';
 import 'theme/brand.dart';
+import 'widgets/privacy_cover.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   LicenseRegistry.addLicense(fontLicences);
+  if (!AuthService.isAllowedServerAddress(AuthService.serverAddress)) {
+    runApp(const RefusedBuildApp());
+    return;
+  }
   final services = kUseFakeServer
       ? fakeServices()
       : AppServices(auth: AuthService());
@@ -65,11 +70,44 @@ class KadenzScannerApp extends StatelessWidget {
         return const Locale('de');
       },
       theme: KadenzBrand.theme(),
-      builder: (context, child) => MediaQuery.withClampedTextScaling(
-        maxScaleFactor: maxTextScale,
-        child: child!,
+      builder: (context, child) => PrivacyCover(
+        child: MediaQuery.withClampedTextScaling(
+          maxScaleFactor: maxTextScale,
+          child: child!,
+        ),
       ),
       home: SplashScreen(authService: services.auth, services: services),
     );
   }
+}
+
+/// All a release build shows if its server address is not https. It sends
+/// nothing.
+class RefusedBuildApp extends StatelessWidget {
+  const RefusedBuildApp({super.key});
+
+  @override
+  Widget build(BuildContext context) => MaterialApp(
+    title: 'Kadenz Scanner',
+    debugShowCheckedModeBanner: false,
+    localizationsDelegates: AppLocalizations.localizationsDelegates,
+    supportedLocales: AppLocalizations.supportedLocales,
+    theme: KadenzBrand.theme(),
+    home: Builder(
+      builder: (context) => Scaffold(
+        body: SafeArea(
+          child: Center(
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: Text(
+                AppLocalizations.of(context)!.buildRefused,
+                textAlign: TextAlign.center,
+                style: KadenzBrand.text(20, weight: FontWeight.w600),
+              ),
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
 }

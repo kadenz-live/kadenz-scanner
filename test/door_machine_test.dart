@@ -271,15 +271,9 @@ void main() {
       await rig.close();
     });
 
-    testWidgets('no access and a vanished event are no verdict on the guest', (
-      tester,
-    ) async {
+    testWidgets('a vanished event is no verdict on the guest', (tester) async {
       final rig = Rig(tester);
       await rig.open();
-      rig.server.onCheck = (_) =>
-          rig.server.json({'error': <String, Object>{}}, 403);
-      await rig.see('a');
-      expect(rig.outcome!.reason, Reason.notAllowed);
       rig.server.onCheck = (_) =>
           rig.server.json({'error': <String, Object>{}}, 404);
       await rig.see('b');
@@ -720,6 +714,280 @@ void main() {
     await rig.see('good');
     expect(rig.verdict, Verdict.yes);
     await rig.close();
+  });
+
+  _securityRules();
+}
+
+Map<String, Object?> _usedAt(DateTime t) => {
+  'id': 't-good',
+  'checked_in_at': t.toUtc().toIso8601String(),
+};
+
+void _securityRules() {
+  group('"already used" is yes only for an attempt that got no answer', () {
+    testWidgets('a 429 is an answer and is not remembered', (tester) async {
+      final rig = Rig(tester);
+      await rig.open();
+      final other = rig.now().add(const Duration(milliseconds: 400));
+      var asked = 0;
+      rig.server.onCheck = (_) => ++asked == 1
+          ? rig.server.json(<String, Object>{}, 429)
+          : rig.server.refuse('already_used', ticket: _usedAt(other));
+      await rig.hold('good', 3);
+
+      expect(rig.machine.history.entries.first.verdict, Verdict.alreadyIn);
+      await rig.close();
+    });
+
+    testWidgets('an old attempt does not widen the time of a new one', (
+      tester,
+    ) async {
+      final rig = Rig(tester);
+      await rig.open();
+      rig.server.onCheck = never;
+      await rig.see('good');
+      await tester.pump(const Duration(seconds: 5));
+      await rig.flush();
+      final other = rig.now().add(const Duration(minutes: 5));
+      await tester.pump(const Duration(minutes: 30));
+      await rig.flush();
+      var asked = 0;
+      rig.server.onCheck = (body) => ++asked == 1
+          ? never(body)
+          : rig.server.refuse('already_used', ticket: _usedAt(other));
+      await rig.hold('good', 7);
+
+      expect(asked, greaterThan(1));
+      expect(rig.machine.history.entries.first.verdict, Verdict.alreadyIn);
+      await rig.close();
+    });
+
+    testWidgets('a ticket this phone let in is never a second yes', (
+      tester,
+    ) async {
+      final rig = Rig(tester);
+      await rig.open();
+      final first = rig.now();
+      rig.server.onCheck = (_) => rig.server.admit();
+      await rig.see('good');
+      expect(rig.verdict, Verdict.yes);
+      await tester.pump(const Duration(milliseconds: 3200));
+      await rig.see('good');
+      expect(rig.verdict, Verdict.alreadyIn);
+      expect(rig.outcome!.since, isNotNull);
+      await tester.pump(const Duration(milliseconds: 3200));
+
+      var asked = 0;
+      rig.server.onCheck = (body) => ++asked == 1
+          ? never(body)
+          : rig.server.refuse('already_used', ticket: _usedAt(first));
+      await rig.hold('good', 7);
+
+      expect(rig.machine.history.entries.first.verdict, Verdict.alreadyIn);
+      expect(rig.machine.inside, 138);
+      await rig.close();
+    });
+
+    testWidgets('an admission refused at sending stays blocked here', (
+      tester,
+    ) async {
+      final rig = Rig(tester);
+      await rig.open();
+      rig.server.network = false;
+      await rig.see('good');
+      expect(rig.verdict, Verdict.yes);
+      rig.server.network = true;
+      rig.server.onReconcile = (_) => rig.server.json({
+        'accepted_count': 0,
+        'conflicts': [
+          {'ticket_id': 't-good', 'reason': 'invalid_timestamp'},
+        ],
+        'duplicates': <Object>[],
+      });
+      await tester.pump(const Duration(seconds: 11));
+      await rig.flush();
+      expect(rig.machine.waiting, 0);
+      rig.machine.dismissDoubles();
+
+      rig.server.onCheck = (_) => rig.server.admit();
+      await rig.see('good');
+      expect(rig.verdict, Verdict.alreadyIn);
+      await rig.close();
+    });
+  });
+
+  group('the right to the door is taken away', () {
+    testWidgets('by a check: the list goes and nothing more is read', (
+      tester,
+    ) async {
+      final rig = Rig(tester);
+      await rig.open();
+      rig.server.onCheck = (_) => rig.server.json(<String, Object>{}, 403);
+      await rig.see('good');
+
+      expect(rig.machine.accessLost, isTrue);
+      expect(rig.list.isReady, isFalse);
+      expect(await rig.store.loadRawManifest('e1'), isNull);
+      await rig.see('other');
+      expect(rig.server.count('tickets/validate'), 1);
+      await rig.close();
+    });
+
+    testWidgets('while without a network: noticed when it is back', (
+      tester,
+    ) async {
+      final rig = Rig(tester);
+      await rig.open();
+      rig.server.network = false;
+      await rig.see('nobody');
+      rig.server.network = true;
+      rig.server.onEvents = (_) => rig.server.json(<String, Object>{}, 403);
+      await tester.pump(const Duration(seconds: 25));
+      await rig.flush();
+      await rig.see('good');
+
+      expect(rig.machine.accessLost, isTrue);
+      expect(rig.verdict, isNull);
+      expect(await rig.store.loadRawManifest('e1'), isNull);
+      await rig.close();
+    });
+  });
+
+  group('the clock', () {
+    testWidgets('set back before the list was made: the list admits nobody', (
+      tester,
+    ) async {
+      final rig = Rig(tester);
+      await rig.open();
+      final list = OfflineController(
+        api: rig.api,
+        eventId: 'e1',
+        deviceId: 'd',
+        store: rig.store,
+        clock: () => rig.now().subtract(const Duration(days: 3)),
+      );
+      await list.restore();
+
+      expect((await list.validateOffline('good')).ok, isFalse);
+      list.dispose();
+      await rig.close();
+    });
+
+    testWidgets('set back after the list ran out: it stays run out', (
+      tester,
+    ) async {
+      final rig = Rig(tester);
+      rig.server.listValidFor = const Duration(hours: 1);
+      await rig.open();
+      var back = Duration.zero;
+      final list = OfflineController(
+        api: rig.api,
+        eventId: 'e1',
+        deviceId: 'd',
+        store: rig.store,
+        clock: () => rig.now().subtract(back),
+      );
+      await list.restore();
+      await tester.pump(const Duration(hours: 2));
+      await list.noteTime();
+      back = const Duration(minutes: 90);
+
+      expect((await list.validateOffline('good')).status, 'manifest_stale');
+      list.dispose();
+      await rig.close();
+    });
+
+    testWidgets('a scan carries the time of the server', (tester) async {
+      final rig = Rig(tester);
+      await rig.open();
+      // The phone runs ten minutes ahead.
+      final store = OfflineStore(InMemoryKeyValueStore());
+      DateTime fast() => rig.now().add(const Duration(minutes: 10));
+      rig.api.clock = fast;
+      final list = OfflineController(
+        api: rig.api,
+        eventId: 'e1',
+        deviceId: 'd',
+        store: store,
+        clock: fast,
+      );
+      await list.prepareOffline();
+      await list.validateOffline('good');
+
+      final at = (await store.loadQueue('e1')).single.scannedAt;
+      expect(at.difference(rig.now()).inMinutes.abs(), lessThan(2));
+      expect((await store.serverOffset())!.inMinutes, closeTo(-10, 1));
+      list.dispose();
+      await rig.close();
+    });
+  });
+
+  testWidgets('a waiting scan goes out only under its own account', (
+    tester,
+  ) async {
+    final rig = Rig(tester);
+    String user(String id) => '{"id":"$id","email":"a@b.de","role":"einlass"}';
+    const storage = FlutterSecureStorage();
+    await storage.write(key: 'auth_user', value: user('u1'));
+    await rig.open();
+    rig.server.network = false;
+    await rig.see('good');
+    rig.server.network = true;
+
+    await storage.write(key: 'auth_user', value: user('u2'));
+    await rig.list.reconcile();
+    expect(rig.server.count('reconcile'), 0);
+    expect(await rig.store.loadQueue('e1'), hasLength(1));
+
+    await storage.write(key: 'auth_user', value: user('u1'));
+    await rig.list.reconcile();
+    expect(rig.server.count('reconcile'), 1);
+    expect(await rig.store.loadQueue('e1'), isEmpty);
+    await rig.close();
+  });
+
+  group('letting in by name, somebody was faster', () {
+    Map<String, Object?> faster(DateTime at) => {
+      'already_in': true,
+      'last_in_at': at.toUtc().toIso8601String(),
+      'ticket': {'id': 'd1', 'number': 1, 'admitted': true},
+    };
+
+    testWidgets('is said, and is not counted as let in here', (tester) async {
+      final rig = Rig(tester);
+      await rig.open();
+      final earlier = rig.now().subtract(const Duration(minutes: 7));
+      rig.server.onLetIn = (_) => rig.server.json(faster(earlier));
+      LetIn? result;
+      unawaited(rig.machine.letIn('d1').then((r) => result = r));
+      await rig.flush();
+
+      expect(result, LetIn.someoneFaster);
+      expect(rig.machine.inside, 137);
+      expect(rig.machine.history.entries.single.verdict, Verdict.alreadyIn);
+      final at = (await rig.list.admissionTimes())['d1']!;
+      expect(at.difference(earlier).inSeconds.abs(), 0);
+      await rig.close();
+    });
+
+    testWidgets('unless it was this phone, whose answer got lost', (
+      tester,
+    ) async {
+      final rig = Rig(tester);
+      await rig.open();
+      final first = rig.now();
+      rig.server.onLetIn = (_) => rig.server.json(<String, Object>{}, 503);
+      unawaited(rig.machine.letIn('d1'));
+      await rig.flush();
+      rig.server.onLetIn = (_) => rig.server.json(faster(first));
+      LetIn? result;
+      unawaited(rig.machine.letIn('d1').then((r) => result = r));
+      await rig.flush();
+
+      expect(result, LetIn.admitted);
+      await rig.close();
+    });
   });
 }
 

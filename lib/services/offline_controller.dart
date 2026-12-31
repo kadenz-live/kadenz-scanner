@@ -63,10 +63,46 @@ class OfflineController extends ChangeNotifier {
   /// Admitted on this phone and not yet known to the server.
   final Set<String> _pending = <String>{};
 
+  /// The latest server time seen: a clock set back does not go behind it.
+  DateTime? _latest;
+
+  bool _withdrawn = false;
+
   bool isPending(String ticketId) => _pending.contains(ticketId);
 
+  /// Whether this phone has let the ticket in, or knows that it is in.
+  bool hasAdmitted(String ticketId) =>
+      _admitted.contains(ticketId) || _pending.contains(ticketId);
+
+  /// How far the phone may seem to be before the list was made.
+  static const Duration clockSlack = Duration(minutes: 5);
+
+  DateTime _serverClock() => _clock().add(api.serverOffset);
+
+  /// The time as the server counts it, never earlier than already seen.
+  DateTime now() {
+    final time = _serverClock();
+    final latest = _latest;
+    return latest != null && latest.isAfter(time) ? latest : time;
+  }
+
+  /// Keeps the difference to the server and the time reached.
+  Future<void> noteTime() async {
+    final time = _latest = now();
+    if (api.hasServerTime) await _store.saveServerOffset(api.serverOffset);
+    await _store.saveLatestTime(time);
+  }
+
+  /// A list made later than "now" means the phone's clock cannot be trusted.
+  bool _isOutdated(OfflineManifest manifest) =>
+      _serverClock().isBefore(manifest.generatedAt.subtract(clockSlack)) ||
+      manifest.isStaleHard(now());
+
   /// Whether the list in hand is past the point where it may admit.
-  bool get isListStale => _manifest?.isStaleHard(_clock()) ?? false;
+  bool get isListStale {
+    final manifest = _manifest;
+    return manifest != null && _isOutdated(manifest);
+  }
 
   /// A random UUID (version 4).
   static String randomScanId() {
@@ -101,6 +137,10 @@ class OfflineController extends ChangeNotifier {
   Future<void> restore() async {
     // Loaded first: queued scans must stay visible and reconcilable even when
     // the stored manifest is missing or refused.
+    final offset = await _store.serverOffset();
+    if (offset != null) api.assumeServerOffset(offset);
+    _latest = await _store.latestTime();
+    await noteTime();
     await _loadQueueState();
     final raw = await _store.loadRawManifest(eventId);
     if (raw == null) {
@@ -126,10 +166,30 @@ class OfflineController extends ChangeNotifier {
 
   Future<void> _loadQueueState() async {
     final queue = await _store.loadQueue(eventId);
-    _queued = queue.length;
+    _queued = (await _own(queue)).length;
     _pending
       ..clear()
       ..addAll(queue.map((s) => s.ticketId));
+    _admitted.addAll(await _store.admittedTicketIds(eventId));
+  }
+
+  /// The scans of the signed-in account. Scans without an account were queued
+  /// before accounts were noted.
+  Future<List<QueuedScan>> _own(List<QueuedScan> queue) async {
+    final account = await api.accountId();
+    return [
+      for (final scan in queue)
+        if (scan.accountId == null || scan.accountId == account) scan,
+    ];
+  }
+
+  /// The right to this door is gone: the list goes. Waiting scans stay.
+  Future<void> withdraw() async {
+    _withdrawn = true;
+    _manifest = null;
+    _validator = null;
+    await _store.dropList(eventId);
+    notifyListeners();
   }
 
   Future<void> _install(OfflineManifest manifest) async {
@@ -138,7 +198,7 @@ class OfflineController extends ChangeNotifier {
     _validator = OfflineValidator(
       manifest,
       alreadyScanned: _admitted,
-      clock: _clock,
+      clock: now,
     );
   }
 
@@ -170,6 +230,7 @@ class OfflineController extends ChangeNotifier {
   Future<void> prepareOffline() async {
     _setBusy(true);
     try {
+      final account = await api.accountId();
       final raw = await api.manifestDocument(eventId);
       final verification = await _verify(raw);
 
@@ -184,7 +245,13 @@ class OfflineController extends ChangeNotifier {
       // device stricter rather than more permissive.
       if (verification.verified) await _store.markSignedManifestSeen();
 
+      // Signed out or withdrawn while the list was on its way.
+      if (_withdrawn || await api.accountId() != account) return;
+
       await _store.saveRawManifest(eventId, raw);
+      // A fresh answer of the server settles what time it is.
+      if (api.hasServerTime) _latest = _serverClock();
+      await noteTime();
       _lastRejection = null;
       await _install(verification.manifest!);
       await _loadQueueState();
@@ -207,7 +274,8 @@ class OfflineController extends ChangeNotifier {
   Future<Map<String, DateTime>> admissionTimes() => _store.admittedAt(eventId);
 
   /// Records an admission the server made, so that the list refuses it later.
-  Future<void> recordAdmission(String ticketId, DateTime at) async {
+  /// [at] is null where the time is not known.
+  Future<void> recordAdmission(String ticketId, DateTime? at) async {
     _admitted.add(ticketId);
     await _store.markAdmitted(eventId, ticketId, at);
   }
@@ -229,16 +297,26 @@ class OfflineController extends ChangeNotifier {
         message: 'no_manifest',
       );
     }
+    await noteTime();
+    if (_isOutdated(validator.manifest)) {
+      return ValidationResult(
+        ok: false,
+        status: 'manifest_stale',
+        message: 'manifest_stale',
+      );
+    }
     final outcome = validator.validate(qrToken);
     final ticketId = outcome.acceptedTicketId;
     if (ticketId != null) {
       _pending.add(ticketId);
       _queued += 1;
+      final account = await api.accountId();
       await _store.enqueue(
         eventId,
         QueuedScan(
+          accountId: account,
           ticketId: ticketId,
-          scannedAt: _clock(),
+          scannedAt: now(),
           deviceId: deviceId,
           scanId: _newScanId(),
           attemptedAt: attemptedAt,
@@ -261,15 +339,20 @@ class OfflineController extends ChangeNotifier {
     );
   }
 
-  /// Push the queue to the server. On success the scans that were sent leave
-  /// the queue and the conflict list is returned for review. Scans taken while
-  /// the request was in flight stay queued for the next run.
+  /// Push the queue of the signed-in account to the server. On success the
+  /// scans that were sent leave the queue and the conflict list is returned for
+  /// review. Scans taken while the request was in flight stay queued for the
+  /// next run.
   Future<ReconcileResult> reconcile() async {
     _setBusy(true);
     try {
-      final queue = await _store.loadQueue(eventId);
+      final queue = await _own(await _store.loadQueue(eventId));
+      if (queue.isEmpty) {
+        await _loadQueueState();
+        return const ReconcileResult(acceptedCount: 0, conflicts: []);
+      }
       final result = await api.reconcile(eventId, queue);
-      _queued = await _store.removeFromQueue(eventId, queue);
+      await _store.removeFromQueue(eventId, queue);
       await _loadQueueState();
       _offline = false;
       return _withoutOwnAttempts(queue, result);

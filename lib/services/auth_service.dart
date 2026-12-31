@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:http/http.dart' as http;
 
@@ -62,29 +63,18 @@ class PendingSession {
   final DateTime? endsAt;
 }
 
-/// Where the resolved API base URL came from.
-enum ApiUrlSource {
-  /// Injected at build time via `--dart-define=KADENZ_API=...`. Wins over any
-  /// stored value, so a release build cannot be redirected.
-  buildEnv,
-
-  /// Persisted to flutter_secure_storage.
-  storedOverride,
-
-  /// Compiled-in fallback (`https://kadenz.live`).
-  defaultProd,
-}
-
-class ResolvedApiUrl {
-  const ResolvedApiUrl(this.url, this.source);
-  final String url;
-  final ApiUrlSource source;
-}
-
 class AuthService {
   AuthService({FlutterSecureStorage? storage, http.Client? httpClient})
-    : _storage = storage ?? const FlutterSecureStorage(),
+    : _storage = storage ?? defaultStorage,
       _http = httpClient ?? http.Client();
+
+  /// On iOS what is stored stays on this phone and is readable only while it
+  /// is unlocked.
+  static const FlutterSecureStorage defaultStorage = FlutterSecureStorage(
+    iOptions: IOSOptions(
+      accessibility: KeychainAccessibility.unlocked_this_device,
+    ),
+  );
 
   static const _kToken = 'auth_token';
   static const _kUser = 'auth_user';
@@ -100,6 +90,22 @@ class AuthService {
 
   static const String defaultApiUrl = 'https://kadenz.live';
 
+  /// The server this build talks to. It is fixed when the app is built.
+  static const String serverAddress = _buildEnvApiUrl == ''
+      ? defaultApiUrl
+      : _buildEnvApiUrl;
+
+  /// A release build talks to nothing but https. Debug builds may use a local
+  /// server.
+  static bool isAllowedServerAddress(
+    String address, {
+    bool release = kReleaseMode,
+  }) {
+    if (!release) return true;
+    final uri = Uri.tryParse(address);
+    return uri != null && uri.scheme == 'https' && uri.host.isNotEmpty;
+  }
+
   final FlutterSecureStorage _storage;
   final http.Client _http;
 
@@ -109,22 +115,9 @@ class AuthService {
   /// The phone's clock, injectable for tests.
   DateTime Function() clock = DateTime.now;
 
-  Future<ResolvedApiUrl> resolveBaseUrl() async {
-    if (_buildEnvApiUrl.isNotEmpty) {
-      return const ResolvedApiUrl(_buildEnvApiUrl, ApiUrlSource.buildEnv);
-    }
-    final stored = await _storage.read(key: _kBaseUrl);
-    if (stored != null && stored.trim().isNotEmpty) {
-      return ResolvedApiUrl(stored.trim(), ApiUrlSource.storedOverride);
-    }
-    return const ResolvedApiUrl(defaultApiUrl, ApiUrlSource.defaultProd);
-  }
+  Future<String> baseUrl() async => serverAddress;
 
-  Future<String> baseUrl() async => (await resolveBaseUrl()).url;
-
-  Future<void> setBaseUrl(String url) =>
-      _storage.write(key: _kBaseUrl, value: url.trim());
-
+  /// Removes the server address an older version stored.
   Future<void> clearStoredBaseUrl() => _storage.delete(key: _kBaseUrl);
 
   Future<String?> token() => _storage.read(key: _kToken);
@@ -261,6 +254,7 @@ class AuthService {
   }
 
   Future<void> _store(PendingSession session) async {
+    final previous = await token();
     await _storage.write(key: _kToken, value: session.token);
     await _storage.write(key: _kUser, value: jsonEncode(session.user.toJson()));
     final endsAt = session.endsAt;
@@ -268,6 +262,10 @@ class AuthService {
       await _storage.write(key: _kSessionEnds, value: endsAt.toIso8601String());
     } else {
       await _storage.delete(key: _kSessionEnds);
+    }
+    // Signing in again ends the session before it, where it can be reached.
+    if (previous != null && previous != session.token) {
+      unawaited(_endSession(previous));
     }
   }
 

@@ -6,6 +6,7 @@ import 'package:kadenz_scanner/screens/name_or_code_screen.dart';
 import 'package:kadenz_scanner/services/offline_controller.dart';
 
 import 'support/door.dart';
+import 'support/script.dart';
 
 void main() {
   setUpAll(loadAppFonts);
@@ -72,6 +73,57 @@ void main() {
     expect(find.text('Einlassen'), findsNWidgets(2));
     expect(door.feedback.played, [Tone.yes]);
     expect(machine.inside, 138);
+  });
+
+  testWidgets('somebody faster is shown as "SCHON DRIN"', (tester) async {
+    late Script script;
+    usePhone(tester);
+    final door = Door.make(
+      tester,
+      client: (clock) {
+        script = Script(clock);
+        return script.client;
+      },
+    );
+    machine = DoorMachine(
+      api: door.services.api,
+      list: OfflineController(
+        api: door.services.api,
+        eventId: 'e1',
+        deviceId: 'dev-test',
+        store: door.store,
+        clock: door.services.clock,
+      ),
+      event: door.event,
+      clock: door.services.clock,
+    );
+    addTearDown(machine.dispose);
+    script.onSearch = (_) => script.json({
+      'bookings': [
+        {
+          'id': 'b1',
+          'name': 'Jule Brandt',
+          'tickets': [
+            {'id': 'd1', 'number': 1, 'admitted': false},
+          ],
+        },
+      ],
+    });
+    script.onLetIn = (_) => script.json({
+      'already_in': true,
+      'last_in_at': DateTime(2027, 1, 16, 20, 12).toIso8601String(),
+      'ticket': {'id': 'd1', 'number': 1, 'admitted': true},
+    });
+    await tester.pumpWidget(
+      inApp(NameOrCodeScreen(machine: machine, feedback: door.feedback)),
+    );
+    await type(tester, 'bran');
+    await tester.tap(find.text('Einlassen'));
+    await settle(tester, 20);
+
+    expect(find.text('SCHON DRIN\nSeit 20:12 Uhr'), findsOneWidget);
+    expect(find.text('Einlassen'), findsNothing);
+    expect(door.feedback.played, [Tone.already]);
   });
 
   testWidgets('somebody let in elsewhere is shown as in', (tester) async {

@@ -63,6 +63,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'This app cannot check yet whether the list is from Kadenz.';
 
   @override
+  String get buildRefused =>
+      'This version of the app is not safe and will not start. Get the new version.';
+
+  @override
   String get splashLabel => 'Kadenz door check';
 
   @override
@@ -706,5 +710,5 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get signOutWaitingBody =>
-      'Entries are still waiting on this phone. They stay here and are sent after the next sign-in.';
+      'Entries are still waiting on this phone. They are only sent once you sign in with this account again.';
 }

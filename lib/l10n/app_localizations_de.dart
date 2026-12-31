@@ -63,6 +63,10 @@ class AppLocalizationsDe extends AppLocalizations {
       'Ob die Liste von Kadenz ist, kann diese App noch nicht prüfen.';
 
   @override
+  String get buildRefused =>
+      'Diese Version der App ist nicht sicher und startet nicht. Lade die neue Version.';
+
+  @override
   String get splashLabel => 'Kadenz Einlasskontrolle';
 
   @override
@@ -714,5 +718,5 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get signOutWaitingBody =>
-      'Auf diesem Handy warten noch Einlässe. Sie bleiben hier und gehen nach dem nächsten Anmelden raus.';
+      'Auf diesem Handy warten noch Einlässe. Sie gehen erst raus, wenn Du Dich wieder mit diesem Account anmeldest.';
 }

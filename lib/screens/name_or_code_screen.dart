@@ -122,7 +122,7 @@ class _NameOrCodeScreenState extends State<NameOrCodeScreen> {
     _busy.remove(ticket.id);
     if (!mounted) return;
     if (outcome == LetIn.admitted) unawaited(widget.feedback.play(Tone.yes));
-    if (outcome == LetIn.alreadyIn) {
+    if (outcome == LetIn.alreadyIn || outcome == LetIn.someoneFaster) {
       unawaited(widget.feedback.play(Tone.already));
     }
     setState(() => _outcomes[ticket.id] = outcome);
@@ -260,9 +260,10 @@ class _NameOrCodeScreenState extends State<NameOrCodeScreen> {
     final outcome = _outcomes[ticket.id];
     final inside =
         ticket.admitted ||
-        widget.machine.list.isPending(ticket.id) ||
         outcome == LetIn.admitted ||
-        outcome == LetIn.alreadyIn;
+        outcome == LetIn.alreadyIn ||
+        outcome == LetIn.someoneFaster ||
+        widget.machine.list.hasAdmitted(ticket.id);
     // The server says only that somebody is in; the time is known if it was
     // this phone.
     final at = _times[ticket.id];
@@ -292,7 +293,23 @@ class _NameOrCodeScreenState extends State<NameOrCodeScreen> {
                   l.resultTicketNumber(ticket.number),
                   style: KadenzBrand.text(18, weight: FontWeight.w600),
                 ),
-                if (inside)
+                if (outcome == LetIn.someoneFaster)
+                  Semantics(
+                    liveRegion: true,
+                    child: Text(
+                      [
+                        Verdict.alreadyIn.label(l),
+                        if (at != null)
+                          l.resultSince(clockTime(at, l.localeName)),
+                      ].join('\n'),
+                      style: KadenzBrand.text(
+                        18,
+                        weight: FontWeight.w600,
+                        color: KadenzBrand.alreadyGround,
+                      ),
+                    ),
+                  )
+                else if (inside)
                   Semantics(
                     liveRegion: outcome != null,
                     child: Text(

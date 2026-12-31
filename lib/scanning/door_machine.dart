@@ -7,6 +7,9 @@
 /// * A check that got no answer is repeated while the code is still in view.
 ///   If the server then says "already used" for exactly that attempt, the
 ///   answer is yes: it was this phone that let the ticket in.
+/// * A ticket this phone has let in is never a second yes.
+/// * Once the server says this account may not work this door, the list goes
+///   and the door closes.
 /// * Scans waiting on this phone are sent before the server is asked again.
 /// * The list for no network loads by itself, renews itself and takes over by
 ///   itself. A code it does not have is "not in the list", never "no ticket".
@@ -62,7 +65,18 @@ final class Answered extends DoorState {
 }
 
 /// How "let in" by name ended.
-enum LetIn { admitted, alreadyIn, noNetwork, noAnswer, otherDay, gone, failed }
+enum LetIn {
+  admitted,
+  alreadyIn,
+
+  /// The server says that somebody was faster.
+  someoneFaster,
+  noNetwork,
+  noAnswer,
+  otherDay,
+  gone,
+  failed,
+}
 
 @immutable
 class DoorTiming {
@@ -144,6 +158,7 @@ class DoorMachine extends ChangeNotifier {
   DoorState _state = const Watching();
   bool _offline = false;
   bool _sessionEnded = false;
+  bool _accessLost = false;
   bool _paused = false;
   bool _inFlight = false;
   bool _gone = false;
@@ -158,7 +173,7 @@ class DoorMachine extends ChangeNotifier {
   DateTime? _listLoadedAt;
 
   final Map<String, DateTime> _seen = <String, DateTime>{};
-  final Map<String, _Attempt> _unanswered = <String, _Attempt>{};
+  final Map<String, List<_Attempt>> _unanswered = <String, List<_Attempt>>{};
 
   Timer? _clearTimer;
   Timer? _retryTimer;
@@ -173,6 +188,12 @@ class DoorMachine extends ChangeNotifier {
   /// True while the list on this phone answers instead of the server.
   bool get offline => _offline;
   bool get sessionEnded => _sessionEnded;
+
+  /// The account may not work this door any more. The screen leaves.
+  bool get accessLost => _accessLost;
+
+  /// Nothing more is checked or asked.
+  bool get _closed => _gone || _sessionEnded || _accessLost;
 
   /// Set while waiting scans go out after the network came back.
   int? get sending => _sending;
@@ -194,17 +215,17 @@ class DoorMachine extends ChangeNotifier {
       _admittedSince = list.queuedCount;
       await _sendWaiting();
     }
-    if (_gone || _sessionEnded) return;
+    if (_closed) return;
     await _loadList();
-    if (_gone || _sessionEnded) return;
+    if (_closed) return;
     await _refreshCounts();
-    if (!_gone && !_sessionEnded) _scheduleBeat();
+    if (!_closed) _scheduleBeat();
   }
 
   /// A scan source reports [payload]: the camera today, any [Stream] of codes.
   /// The same code reported again while it stays in view changes nothing.
   void see(String payload) {
-    if (_gone || _paused || _sessionEnded || payload.isEmpty) return;
+    if (_closed || _paused || payload.isEmpty) return;
     final now = _clock();
     final last = _seen[payload];
     if (last != null && now.difference(last) < timing.inView) {
@@ -221,7 +242,7 @@ class DoorMachine extends ChangeNotifier {
 
   /// A whole `TIX-…` code typed by hand.
   Future<void> typed(String code) async {
-    if (_gone || _sessionEnded || _inFlight) return;
+    if (_closed || _inFlight) return;
     await _check(_Request(code, typed: true), 1);
   }
 
@@ -231,21 +252,35 @@ class DoorMachine extends ChangeNotifier {
     } on SessionEndedException {
       _endSession();
       rethrow;
+    } on ForbiddenException {
+      _loseAccess();
+      rethrow;
     }
   }
 
   /// Lets one free place in by name. Repeating it after a lost answer is safe.
   Future<LetIn> letIn(String doorCodeId) async {
-    if (list.isPending(doorCodeId)) return LetIn.alreadyIn;
+    await _restored;
+    if (_closed) return LetIn.failed;
+    if (list.hasAdmitted(doorCodeId)) return LetIn.alreadyIn;
+    // Apart from scanned codes, which cannot start like this.
+    final key = 'let-in:$doorCodeId';
+    final startedAt = _clock();
+    final ({bool alreadyIn, DateTime? lastIn}) answer;
     try {
-      await api.letIn(event.id, doorCodeId);
+      answer = await api.letIn(event.id, doorCodeId);
     } on NoNetworkException {
+      _remember(key, startedAt);
       if (list.isReady) _goOffline();
       return LetIn.noNetwork;
-    } on ServerSilentException {
+    } on ServerSilentException catch (e) {
+      if (e.statusCode != 429) _remember(key, startedAt);
       return LetIn.noAnswer;
     } on SessionEndedException {
       _endSession();
+      return LetIn.failed;
+    } on ForbiddenException {
+      _loseAccess();
       return LetIn.failed;
     } on UnexpectedAnswerException catch (e) {
       if (e.code == 'door_closed') return LetIn.otherDay;
@@ -253,10 +288,17 @@ class DoorMachine extends ChangeNotifier {
     } on ApiException {
       return LetIn.failed;
     }
+    final attempts = _takeAttempts(key);
+    if (answer.alreadyIn && !_wasOurs(attempts, answer.lastIn)) {
+      history.push(Verdict.alreadyIn, _clock());
+      _notify();
+      await list.recordAdmission(doorCodeId, answer.lastIn);
+      return LetIn.someoneFaster;
+    }
     _admittedSince++;
     history.push(Verdict.yes, _clock());
     _notify();
-    await list.recordAdmission(doorCodeId, _clock());
+    await list.recordAdmission(doorCodeId, list.now());
     return LetIn.admitted;
   }
 
@@ -308,7 +350,7 @@ class DoorMachine extends ChangeNotifier {
           },
         );
       }
-      if (_gone || _sessionEnded) return;
+      if (_closed) return;
       if (_offline && list.isReady) {
         await _checkWithList(request);
       } else {
@@ -333,7 +375,7 @@ class DoorMachine extends ChangeNotifier {
           ? await api.validateByCode(eventId: event.id, code: request.value)
           : await api.validate(payload: request.value, eventId: event.id);
     } on NoNetworkException {
-      _remember(request, startedAt);
+      _remember(request.value, startedAt);
       _goOffline();
       if (list.isReady) {
         await _checkWithList(request);
@@ -341,8 +383,9 @@ class DoorMachine extends ChangeNotifier {
         _failed(request, attempt, Reason.noList);
       }
       return;
-    } on ServerSilentException {
-      _remember(request, startedAt);
+    } on ServerSilentException catch (e) {
+      // "Too many requests" is an answer: nothing was checked.
+      if (e.statusCode != 429) _remember(request.value, startedAt);
       if (attempt < timing.attemptsBeforeList ||
           !list.isReady ||
           request.typed) {
@@ -363,10 +406,7 @@ class DoorMachine extends ChangeNotifier {
       _endSession();
       return;
     } on ForbiddenException {
-      _answer(
-        request,
-        const Outcome(Verdict.notChecked, reason: Reason.notAllowed),
-      );
+      _loseAccess();
       return;
     } on UnexpectedAnswerException catch (e) {
       final reason = e.statusCode == 404
@@ -380,19 +420,21 @@ class DoorMachine extends ChangeNotifier {
 
   Future<void> _answerOnline(_Request request, ValidationResult result) async {
     if (list.queuedCount == 0) _offline = false;
-    final attempt = _takeAttempt(request.value);
+    final attempts = _takeAttempts(request.value);
     final status = result.scanStatus;
     final id = result.ticketId;
 
     if (result.ok && status == ScanStatus.ok) {
-      // Let in on this phone and not yet sent: the server cannot know.
-      if (id != null && list.isPending(id)) {
-        _answer(request, _withTicket(Verdict.alreadyIn, result));
+      // Let in on this phone before, whatever the server knows of it.
+      if (id != null && list.hasAdmitted(id)) {
+        final since = (await list.admissionTimes())[id];
+        _answer(request, _withTicket(Verdict.alreadyIn, result, since: since));
         return;
       }
       await _admit(request, result);
     } else if (status == ScanStatus.alreadyUsed &&
-        _wasOurs(attempt, result.checkedInAt)) {
+        !(id != null && list.hasAdmitted(id)) &&
+        _wasOurs(attempts, result.checkedInAt)) {
       await _admit(request, result);
     } else {
       _answer(request, _refusal(request, result));
@@ -403,16 +445,20 @@ class DoorMachine extends ChangeNotifier {
     _admittedSince++;
     _answer(request, _withTicket(Verdict.yes, result));
     final id = result.ticketId;
-    if (id != null) await list.recordAdmission(id, _clock());
+    if (id != null) await list.recordAdmission(id, list.now());
   }
 
-  Outcome _withTicket(Verdict verdict, ValidationResult result) => Outcome(
+  Outcome _withTicket(
+    Verdict verdict,
+    ValidationResult result, {
+    DateTime? since,
+  }) => Outcome(
     verdict,
     holderName: result.holderName.isEmpty ? null : result.holderName,
     number: result.number,
     ticketType: result.ticketTypeName.isEmpty ? null : result.ticketTypeName,
     guestOf: result.guestOf,
-    since: verdict == Verdict.alreadyIn ? result.checkedInAt : null,
+    since: verdict == Verdict.alreadyIn ? since ?? result.checkedInAt : null,
   );
 
   Outcome _refusal(_Request request, ValidationResult result) {
@@ -453,10 +499,12 @@ class DoorMachine extends ChangeNotifier {
       );
       return;
     }
+    _dropOldAttempts();
     final result = await list.validateOffline(
       request.value,
-      attemptedAt: _unanswered[request.value]?.from,
+      attemptedAt: _unanswered[request.value]?.first.from,
     );
+    if (_accessLost) return;
     final at = list.manifestGeneratedAt;
     final Outcome outcome;
     switch (result.status) {
@@ -519,29 +567,41 @@ class DoorMachine extends ChangeNotifier {
 
   DateTime _serverTime(DateTime phone) => phone.toUtc().add(api.serverOffset);
 
-  void _remember(_Request request, DateTime startedAt) {
-    final first = _unanswered[request.value]?.from ?? _serverTime(startedAt);
-    _unanswered[request.value] = _Attempt(first, _serverTime(_clock()));
+  /// Each attempt keeps its own times: a repeat does not stretch an earlier
+  /// one.
+  void _remember(String key, DateTime startedAt) {
+    _dropOldAttempts();
+    (_unanswered[key] ??= []).add(
+      _Attempt(_serverTime(startedAt), _serverTime(_clock())),
+    );
   }
 
-  /// The unanswered attempt for [key], once: one admission gives one yes.
-  _Attempt? _takeAttempt(String key) {
-    final attempt = _unanswered.remove(key);
-    if (attempt == null) return null;
-    final age = _serverTime(_clock()).difference(attempt.to);
-    return age > timing.keepAttempt ? null : attempt;
+  void _dropOldAttempts() {
+    final now = _serverTime(_clock());
+    _unanswered.removeWhere((_, attempts) {
+      attempts.removeWhere((a) => now.difference(a.to) > timing.keepAttempt);
+      return attempts.isEmpty;
+    });
   }
 
-  bool _wasOurs(_Attempt? attempt, DateTime? checkedInAt) =>
-      attempt != null &&
+  /// The unanswered attempts for [key], once: one admission gives one yes.
+  List<_Attempt> _takeAttempts(String key) {
+    _dropOldAttempts();
+    return _unanswered.remove(key) ?? const [];
+  }
+
+  bool _wasOurs(List<_Attempt> attempts, DateTime? checkedInAt) =>
       checkedInAt != null &&
-      checkedInAt.isAfter(
-        attempt.from.subtract(OfflineController.ownAttemptBefore),
-      ) &&
-      checkedInAt.isBefore(attempt.to.add(OfflineController.ownAttemptAfter));
+      attempts.any(
+        (a) =>
+            checkedInAt.isAfter(
+              a.from.subtract(OfflineController.ownAttemptBefore),
+            ) &&
+            checkedInAt.isBefore(a.to.add(OfflineController.ownAttemptAfter)),
+      );
 
   void _answer(_Request request, Outcome outcome, {bool retrying = false}) {
-    if (_gone) return;
+    if (_gone || _accessLost) return;
     final current = _state;
     final repeat =
         current is Answered &&
@@ -602,6 +662,17 @@ class DoorMachine extends ChangeNotifier {
     _show(const Watching());
   }
 
+  void _loseAccess() {
+    if (_closed) return;
+    _accessLost = true;
+    _clearTimer?.cancel();
+    _retryTimer?.cancel();
+    _beatTimer?.cancel();
+    _noticeTimer?.cancel();
+    unawaited(list.withdraw());
+    _show(const Watching());
+  }
+
   Future<bool> _sendWaiting() =>
       _sendingNow ??= _send().whenComplete(() => _sendingNow = null);
 
@@ -619,6 +690,8 @@ class DoorMachine extends ChangeNotifier {
       return true;
     } on SessionEndedException {
       _endSession();
+    } on ForbiddenException {
+      _loseAccess();
     } on NoNetworkException {
       _goOffline();
     } on ServerSilentException {
@@ -643,16 +716,17 @@ class DoorMachine extends ChangeNotifier {
   Future<void> _beat() async {
     try {
       if (_inFlight) return;
+      await list.noteTime();
       if (_offline) {
         await _tryToComeBack();
       } else {
         if (list.queuedCount > 0) await _sendWaiting();
-        if (_offline || _sessionEnded || _gone) return;
+        if (_offline || _closed) return;
         await _refreshCounts();
         if (_listDue) await _loadList();
       }
     } finally {
-      if (!_gone && !_sessionEnded) _scheduleBeat();
+      if (!_closed) _scheduleBeat();
     }
   }
 
@@ -697,6 +771,8 @@ class DoorMachine extends ChangeNotifier {
       if (list.isReady) _goOffline();
     } on SessionEndedException {
       _endSession();
+    } on ForbiddenException {
+      _loseAccess();
     } catch (_) {
       // Refused or unreadable: the list in hand stays; "more" says why.
     }
@@ -718,6 +794,8 @@ class DoorMachine extends ChangeNotifier {
       if (list.isReady) _goOffline();
     } on SessionEndedException {
       _endSession();
+    } on ForbiddenException {
+      _loseAccess();
     } catch (_) {
       // Counts stay as they are.
     }

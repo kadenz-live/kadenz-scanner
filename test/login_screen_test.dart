@@ -127,6 +127,18 @@ void main() {
     );
   });
 
+  testWidgets('the password is gone once the code is asked for', (
+    tester,
+  ) async {
+    await show(tester);
+    await signIn(tester, 'code@example.org');
+    await tester.tap(find.text('Zurück'));
+    await settle(tester);
+
+    final password = tester.widget<TextField>(find.byType(TextField).last);
+    expect(password.controller!.text, isEmpty);
+  });
+
   testWidgets('"Anders bestätigen" takes a recovery code', (tester) async {
     await show(tester);
     await signIn(tester, 'code@example.org');

@@ -75,6 +75,22 @@ void main() {
     );
   });
 
+  test('signing in again ends the session before it', () async {
+    await _storage.write(key: 'auth_token', value: 'old');
+    final service = auth(
+      (request) =>
+          request.url.path.endsWith('/sign_in') ? _json(_session()) : _json({}),
+    );
+
+    await service.signIn('senta@example.org', 'secret');
+    await pumpEventQueue();
+
+    final ended = requests.singleWhere((r) => r.method == 'DELETE');
+    expect(ended.url.path, '/api/v1/auth/sign_out');
+    expect(ended.headers['Authorization'], 'Bearer old');
+    expect(await service.token(), 'tok');
+  });
+
   const challenge = SecondFactorRequired(
     token: 'challenge',
     methods: ['totp', 'recovery_code'],

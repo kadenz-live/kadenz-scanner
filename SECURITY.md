@@ -38,12 +38,17 @@ Out of scope:
 
 - **No signing secret on the device.** Offline validation matches SHA-256
   digests of tokens the server has already signed.
-- **Manifest signatures** are verified with Ed25519 public keys. No production
-  key is pinned yet (#76), so release builds do not verify them today.
-- **Auth tokens** are stored with `flutter_secure_storage`.
-- **Transport.** The default endpoint is HTTPS. iOS permits plain HTTP only for
-  local networking, Android only in debug builds. The login screen warns about a
-  non-HTTPS or unhealthy endpoint.
+- **Manifest signatures** are verified with Ed25519 public keys. The release
+  workflow requires the key and builds an app that refuses an unsigned manifest.
+- **Session tokens** are stored with `flutter_secure_storage`; on iOS they stay
+  on the device and are readable only while it is unlocked. Signing in again
+  ends the previous session where the server can be reached.
+- **Local data.** Signing out deletes manifests, the event list and admission
+  times. Queued admissions are sent only under the account that made them.
+- **Transport.** The default endpoint is HTTPS, and a release build does not
+  start with any other scheme. Debug builds may use plain HTTP for local
+  development.
+- **App switcher.** The app covers its content while it is not in front.
 - **No device attestation yet.** The client code for it is not wired in (#77).
 - Release builds use `--obfuscate` and `--split-debug-info`. This is hardening,
   not a security boundary.

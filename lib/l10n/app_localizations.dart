@@ -194,6 +194,12 @@ abstract class AppLocalizations {
   /// **'Ob die Liste von Kadenz ist, kann diese App noch nicht prüfen.'**
   String get offlineManifestUnverified;
 
+  /// No description provided for @buildRefused.
+  ///
+  /// In de, this message translates to:
+  /// **'Diese Version der App ist nicht sicher und startet nicht. Lade die neue Version.'**
+  String get buildRefused;
+
   /// No description provided for @splashLabel.
   ///
   /// In de, this message translates to:
@@ -1211,7 +1217,7 @@ abstract class AppLocalizations {
   /// No description provided for @signOutWaitingBody.
   ///
   /// In de, this message translates to:
-  /// **'Auf diesem Handy warten noch Einlässe. Sie bleiben hier und gehen nach dem nächsten Anmelden raus.'**
+  /// **'Auf diesem Handy warten noch Einlässe. Sie gehen erst raus, wenn Du Dich wieder mit diesem Account anmeldest.'**
   String get signOutWaitingBody;
 }
 

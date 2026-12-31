@@ -74,10 +74,27 @@ class ApiService {
   final http.Client _client;
   final ApiTimeouts timeouts;
 
-  Duration _serverOffset = Duration.zero;
+  Duration? _serverOffset;
+  Duration? _storedOffset;
 
-  /// Server clock minus phone clock, from the last answer's `Date` header.
-  Duration get serverOffset => _serverOffset;
+  /// Server clock minus phone clock, from the last answer's `Date` header, or
+  /// the one stored before a restart.
+  Duration get serverOffset => _serverOffset ?? _storedOffset ?? Duration.zero;
+
+  /// Whether an answer has told the server's time since the start.
+  bool get hasServerTime => _serverOffset != null;
+
+  /// The offset known before a restart; a fresh answer replaces it.
+  void assumeServerOffset(Duration offset) => _storedOffset = offset;
+
+  /// The signed-in account, null if nobody is or storage cannot be read.
+  Future<String?> accountId() async {
+    try {
+      return (await _auth.currentUser())?.id;
+    } catch (_) {
+      return null;
+    }
+  }
 
   /// The phone's clock, injectable for tests.
   DateTime Function() clock = DateTime.now;
@@ -130,7 +147,13 @@ class ApiService {
 
   /// Lets the holder of one free place in without a scan. Safe to repeat: the
   /// first time of entry stays.
-  Future<void> letIn(String eventId, String doorCodeId) async {
+  ///
+  /// `alreadyIn` says that somebody was faster; `lastIn` is when the holder
+  /// last went in, where the server says it.
+  Future<({bool alreadyIn, DateTime? lastIn})> letIn(
+    String eventId,
+    String doorCodeId,
+  ) async {
     final url = await _url('events/$eventId/door_codes/$doorCodeId');
     final headers = await _headers();
     final res = await _send(
@@ -143,11 +166,19 @@ class ApiService {
     );
     _ensureOk(res);
     // Only an answer that says "admitted" lets anyone in.
-    final admitted = _decode(
-      res,
-      (body) => (body['ticket'] as Map)['admitted'] == true,
-    );
-    if (!admitted) throw UnexpectedAnswerException(res.statusCode);
+    final answer = _decode(res, (body) {
+      final ticket = body['ticket'] as Map;
+      final time = body['last_in_at'];
+      return (
+        admitted: ticket['admitted'] == true,
+        alreadyIn: body['already_in'] == true,
+        lastIn: time is String ? DateTime.tryParse(time) : null,
+      );
+    });
+    if (!answer.admitted && !answer.alreadyIn) {
+      throw UnexpectedAnswerException(res.statusCode);
+    }
+    return (alreadyIn: answer.alreadyIn, lastIn: answer.lastIn);
   }
 
   /// Parse a validate/validate_code response into a [ValidationResult] that is

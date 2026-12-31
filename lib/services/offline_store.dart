@@ -9,6 +9,7 @@ abstract class KeyValueStore {
   Future<String?> read(String key);
   Future<void> write(String key, String value);
   Future<void> delete(String key);
+  Future<Set<String>> keys();
 }
 
 /// SharedPreferences-backed implementation (follows the app's existing
@@ -25,6 +26,10 @@ class PrefsKeyValueStore implements KeyValueStore {
   @override
   Future<void> delete(String key) async =>
       (await SharedPreferences.getInstance()).remove(key);
+
+  @override
+  Future<Set<String>> keys() async =>
+      (await SharedPreferences.getInstance()).getKeys();
 }
 
 /// In-memory store for tests.
@@ -36,6 +41,8 @@ class InMemoryKeyValueStore implements KeyValueStore {
   Future<void> write(String key, String value) async => _data[key] = value;
   @override
   Future<void> delete(String key) async => _data.remove(key);
+  @override
+  Future<Set<String>> keys() async => _data.keys.toSet();
 }
 
 /// Persists the synced manifest and the offline scan queue per event.
@@ -46,16 +53,28 @@ class OfflineStore {
   OfflineStore(this._kv);
   final KeyValueStore _kv;
 
-  String _manifestKey(String eventId) => 'offline_manifest_$eventId';
+  static const String _manifestPrefix = 'offline_manifest_';
+  static const String _admittedAtPrefix = 'offline_admitted_at_';
+
+  String _manifestKey(String eventId) => '$_manifestPrefix$eventId';
   String _queueKey(String eventId) => 'offline_queue_$eventId';
   String _admittedKey(String eventId) => 'offline_admitted_$eventId';
-  String _admittedAtKey(String eventId) => 'offline_admitted_at_$eventId';
+  String _admittedAtKey(String eventId) => '$_admittedAtPrefix$eventId';
 
   /// Events that have scans waiting to be sent.
   static const String _waitingEventsKey = 'offline_waiting_events';
 
   /// The last event list, so that the picker opens without a network.
   static const String _eventsKey = 'scanner_events';
+
+  /// When each known event starts, so that its data can go once it is over.
+  static const String _startsKey = 'offline_event_starts';
+
+  /// Server clock minus phone clock, in milliseconds.
+  static const String _offsetKey = 'server_offset_ms';
+
+  /// The latest server time this phone has seen.
+  static const String _latestTimeKey = 'clock_latest';
 
   /// Tail of the queue-mutation chain. Every mutation is a read-modify-write
   /// across awaits, so they run one at a time.
@@ -145,17 +164,18 @@ class OfflineStore {
 
   /// Writes an admission made online, so that the list on this phone refuses
   /// the ticket later.
-  Future<void> markAdmitted(String eventId, String ticketId, DateTime at) =>
+  Future<void> markAdmitted(String eventId, String ticketId, DateTime? at) =>
       _serialised(() => _addToLedger(eventId, ticketId, at));
 
   Future<void> _addToLedger(
     String eventId,
     String ticketId,
-    DateTime at,
+    DateTime? at,
   ) async {
     final admitted = await admittedTicketIds(eventId)
       ..add(ticketId);
     await _kv.write(_admittedKey(eventId), jsonEncode(admitted.toList()));
+    if (at == null) return;
     final times = await _times(eventId)
       ..putIfAbsent(ticketId, () => at.toUtc().toIso8601String());
     await _kv.write(_admittedAtKey(eventId), jsonEncode(times));
@@ -220,6 +240,72 @@ class OfflineStore {
       return const [];
     }
   }
+
+  Future<void> dropList(String eventId) => _kv.delete(_manifestKey(eventId));
+
+  /// What goes with a sign-out: every list, the events and the times of
+  /// admission. Waiting scans stay for their account, and the ids of admitted
+  /// tickets stay so that this phone refuses them until the event is over.
+  Future<void> forgetSession() => _serialised(() async {
+    for (final key in await _kv.keys()) {
+      if (key.startsWith(_manifestPrefix) ||
+          key.startsWith(_admittedAtPrefix)) {
+        await _kv.delete(key);
+      }
+    }
+    await _kv.delete(_eventsKey);
+  });
+
+  Future<Map<String, String>> _starts() async {
+    final raw = await _kv.read(_startsKey);
+    return raw == null ? {} : (jsonDecode(raw) as Map).cast<String, String>();
+  }
+
+  Future<void> noteEventStarts(Map<String, DateTime> starts) =>
+      _serialised(() async {
+        final known = await _starts();
+        for (final entry in starts.entries) {
+          known[entry.key] = entry.value.toUtc().toIso8601String();
+        }
+        await _kv.write(_startsKey, jsonEncode(known));
+      });
+
+  /// Deletes what belongs to events that are over: not [listed] by the server
+  /// any more, and [isOver] for their start. Scans that still wait to be sent
+  /// are not touched.
+  Future<void> purgeEnded({
+    required Set<String> listed,
+    required bool Function(DateTime start) isOver,
+  }) => _serialised(() async {
+    final known = await _starts();
+    final ended = [
+      for (final entry in known.entries)
+        if (!listed.contains(entry.key) && isOver(DateTime.parse(entry.value)))
+          entry.key,
+    ];
+    if (ended.isEmpty) return;
+    for (final eventId in ended) {
+      await _kv.delete(_manifestKey(eventId));
+      await _kv.delete(_admittedKey(eventId));
+      await _kv.delete(_admittedAtKey(eventId));
+      known.remove(eventId);
+    }
+    await _kv.write(_startsKey, jsonEncode(known));
+  });
+
+  Future<Duration?> serverOffset() async {
+    final ms = int.tryParse(await _kv.read(_offsetKey) ?? '');
+    return ms == null ? null : Duration(milliseconds: ms);
+  }
+
+  Future<void> saveServerOffset(Duration offset) =>
+      _kv.write(_offsetKey, '${offset.inMilliseconds}');
+
+  Future<DateTime?> latestTime() async =>
+      DateTime.tryParse(await _kv.read(_latestTimeKey) ?? '');
+
+  Future<void> saveLatestTime(DateTime time) =>
+      _kv.write(_latestTimeKey, time.toUtc().toIso8601String());
 
   /// Ticket ids this device has admitted for the event. Seeds the validator's
   /// dedupe set and, unlike the queue, survives reconcile: the stored manifest

@@ -16,6 +16,7 @@
   "manifestRejectionMalformed": "The list cannot be read.",
   "manifestRejectionWrongEvent": "The list belongs to another event.",
   "offlineManifestUnverified": "This app cannot check yet whether the list is from Kadenz.",
+  "buildRefused": "This version of the app is not safe and will not start. Get the new version.",
   "splashLabel": "Kadenz door check",
   "back": "Back",
   "cancel": "Cancel",
@@ -185,5 +186,5 @@
   "moreNotReadyDetail": "The list isn’t loaded. Tap to load it.",
   "moreListRejected": "New list refused: {reason}",
   "moreWaiting": "{count, plural, =1{1 entry is still waiting on the phone.} other{{count} entries are still waiting on the phone.}}",
-  "signOutWaitingBody": "Entries are still waiting on this phone. They stay here and are sent after the next sign-in."
+  "signOutWaitingBody": "Entries are still waiting on this phone. They are only sent once you sign in with this account again."
 }

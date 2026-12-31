@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
+import 'package:kadenz_scanner/models/queued_scan.dart';
 import 'package:kadenz_scanner/screens/event_picker_screen.dart';
 import 'package:kadenz_scanner/screens/login_screen.dart';
 import 'package:kadenz_scanner/screens/no_door_view.dart';
@@ -150,6 +151,63 @@ void main() {
     await settle(tester);
     expect(find.byType(SessionWarningScreen), findsNothing);
     await leave(tester);
+  });
+
+  testWidgets('a door that was closed to this account is left', (tester) async {
+    final door = await show(
+      tester,
+      client: scripted((s) {
+        s.onCheck = (_) => s.json(<String, Object>{}, 403);
+        s.onManifest = (_) => s.json(<String, Object>{}, 403);
+      }),
+    );
+    await settle(tester, 20);
+
+    expect(find.byType(ScannerScreen), findsNothing);
+    expect(
+      find.text('Du bist für dieses Event nicht für den Einlass eingetragen.'),
+      findsOneWidget,
+    );
+    expect(await door.store.loadRawManifest('e1'), isNull);
+    await leave(tester);
+  });
+
+  testWidgets('signing out deletes list, events and times, not what waits', (
+    tester,
+  ) async {
+    final door = await show(tester);
+    await door.store.saveRawManifest('e1', '{}');
+    await door.store.markAdmitted('e1', 't1', DateTime(2027, 1, 16));
+    await door.store.enqueue(
+      'e2',
+      QueuedScan(
+        ticketId: 't2',
+        scannedAt: DateTime(2027, 1, 16),
+        deviceId: 'd',
+        accountId: 'somebody-else',
+      ),
+    );
+    await tester.tap(find.text('Abmelden'));
+    await settle(tester);
+
+    expect(await door.store.loadRawManifest('e1'), isNull);
+    expect(await door.store.loadEvents(), isEmpty);
+    expect(await door.store.admittedAt('e1'), isEmpty);
+    expect(await door.store.admittedTicketIds('e1'), {'t1'});
+    expect(await door.store.loadQueue('e2'), hasLength(1));
+  });
+
+  testWidgets('what belongs to an event that is over goes', (tester) async {
+    usePhone(tester);
+    final door = Door.make(tester);
+    await door.store.noteEventStarts({'old': DateTime(2027, 1, 15, 20)});
+    await door.store.saveRawManifest('old', '{}');
+    await door.store.markAdmitted('old', 't1', DateTime(2027, 1, 15));
+    await tester.pumpWidget(inApp(EventPickerScreen(services: door.services)));
+    await settle(tester);
+
+    expect(await door.store.loadRawManifest('old'), isNull);
+    expect(await door.store.admittedTicketIds('old'), isEmpty);
   });
 
   testWidgets('"Abmelden" goes back to the sign-in', (tester) async {

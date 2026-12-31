@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 
 import '../app_services.dart';
 import '../l10n/app_localizations.dart';
+import '../models/reconcile_result.dart';
 import '../models/scanner_event.dart';
 import '../services/api_service.dart';
 import '../services/offline_controller.dart';
@@ -52,6 +53,9 @@ class _EventPickerScreenState extends State<EventPickerScreen> {
   bool _noAccess = false;
   bool _busy = true;
   bool _first = true;
+
+  /// The last door was closed to this account.
+  bool _closedToUs = false;
   String _email = '';
 
   AppServices get _services => widget.services;
@@ -79,6 +83,7 @@ class _EventPickerScreenState extends State<EventPickerScreen> {
       });
       await _remember(events);
       await _sendWaiting();
+      await _purgeEnded(events);
       _skipIfOnlyOne(events);
     } on SessionEndedException {
       if (mounted) await _signInAgain(then: _load);
@@ -88,6 +93,7 @@ class _EventPickerScreenState extends State<EventPickerScreen> {
         _noAccess = true;
         _busy = false;
       });
+      await _sendWaiting();
     } catch (e) {
       final stored = await _stored();
       if (!mounted) return;
@@ -103,6 +109,9 @@ class _EventPickerScreenState extends State<EventPickerScreen> {
 
   Future<void> _remember(List<ScannerEvent> events) async {
     try {
+      await _services.store.noteEventStarts({
+        for (final e in events) e.id: e.startsAt,
+      });
       await _services.store.saveEvents([
         for (final e in events)
           {
@@ -116,6 +125,20 @@ class _EventPickerScreenState extends State<EventPickerScreen> {
       ]);
     } catch (_) {
       // Only a convenience for the next start without a network.
+    }
+  }
+
+  /// An event is over once its day has passed and the server no longer names
+  /// it.
+  Future<void> _purgeEnded(List<ScannerEvent> events) async {
+    final today = _Groups.day(_services.clock());
+    try {
+      await _services.store.purgeEnded(
+        listed: {for (final e in events) e.id},
+        isOver: (start) => _Groups.day(start.toLocal()).isBefore(today),
+      );
+    } catch (_) {
+      // Next time.
     }
   }
 
@@ -142,7 +165,14 @@ class _EventPickerScreenState extends State<EventPickerScreen> {
           deviceId: deviceId,
           store: _services.store,
         );
-        final result = await list.reconcile();
+        final ReconcileResult result;
+        try {
+          result = await list.reconcile();
+        } on ForbiddenException {
+          // This door is closed to the account; the others still send.
+          await _services.store.dropList(eventId);
+          continue;
+        }
         if (result.hasConflicts && mounted) {
           await Navigator.of(context).push(
             MaterialPageRoute<void>(
@@ -167,6 +197,7 @@ class _EventPickerScreenState extends State<EventPickerScreen> {
 
   Future<void> _open(ScannerEvent event) async {
     _first = false;
+    if (_closedToUs) setState(() => _closedToUs = false);
     final now = _services.clock();
     final start = event.startsAt.toLocal();
     final ends = await _services.auth.sessionEndsAt();
@@ -193,6 +224,7 @@ class _EventPickerScreenState extends State<EventPickerScreen> {
     if (left == ScannerExit.signOut) {
       await _signOut();
     } else {
+      if (left == ScannerExit.noAccess) setState(() => _closedToUs = true);
       await _load();
     }
   }
@@ -211,7 +243,7 @@ class _EventPickerScreenState extends State<EventPickerScreen> {
   }
 
   Future<void> _signOut() async {
-    await _services.auth.signOut();
+    await _services.signOut();
     if (!mounted) return;
     unawaited(
       Navigator.of(context).pushAndRemoveUntil(
@@ -254,6 +286,16 @@ class _EventPickerScreenState extends State<EventPickerScreen> {
         top: [
           const SizedBox(height: 6),
           Headline(l.eventsHeadline),
+          if (_closedToUs) ...[
+            const SizedBox(height: 16),
+            Semantics(
+              liveRegion: true,
+              child: Text(
+                l.detailNotAllowed,
+                style: KadenzBrand.text(17, weight: FontWeight.w600),
+              ),
+            ),
+          ],
           if (trouble != null) ...[
             const SizedBox(height: 16),
             Semantics(

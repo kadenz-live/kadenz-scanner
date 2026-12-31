@@ -37,7 +37,6 @@ enum Reason {
   serverSilent,
   noList,
   listTooOld,
-  notAllowed,
   unknownAnswer,
   eventGone,
   codeNeedsNetwork,

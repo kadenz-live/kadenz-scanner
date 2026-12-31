@@ -9,8 +9,7 @@ QR code, online against the [Kadenz](https://kadenz.live) API or offline from a
 pre-downloaded manifest. The backend that issues and signs tickets is a separate,
 proprietary service.
 
-**Status:** under development. Ticket sales on Kadenz are paused, so there is
-no door to use this app at today.
+**Status:** under development.
 
 ## Screenshots
 
@@ -56,12 +55,19 @@ because a test has no camera.
   "no ticket": it may have been booked after the list was loaded.
 - The manifest carries an Ed25519 signature. The app verifies it against the
   public keys compiled into the build, and accepts a manifest only for the event
-  it names. No production key is pinned yet, so release builds currently treat
-  the manifest as unsigned
-  ([#76](https://github.com/kadenz-live/kadenz-scanner/issues/76)).
+  it names. The release workflow stops without a public key and builds an app
+  that refuses an unsigned manifest.
 - Offline scans are queued, each with an id of its own, and sent when the
   network is back, before anything new is checked. Two devices that are both
   offline can each admit the same ticket; the app lists those afterwards.
+  A queued scan is only sent under the account that made it.
+- A ticket this device has let in is answered with "already in" from then on.
+- Expiry and scan times follow the server's clock. Setting the phone's clock
+  back does not bring a manifest back that has run out.
+- Signing out deletes the manifests, the event list and the admission times.
+  Ids of admitted tickets stay until the event is over, and queued scans until
+  they are sent. If the server says the account may no longer work a door, its
+  manifest is deleted.
 
 Code: [`door_machine.dart`](lib/scanning/door_machine.dart),
 [`manifest_verifier.dart`](lib/services/manifest_verifier.dart),
@@ -104,7 +110,7 @@ flutter run --dart-define=KADENZ_FAKE_SERVER=true
 starts the app against a fake server inside the app, with one button per possible
 answer where the camera would be. Sign in with any e-mail address and password;
 an address containing `code`, `passkey` or `none` shows those sign-in paths. The
-flag does nothing in a release build.
+flag works in debug builds only, and nothing it does is stored.
 
 ### API base URL
 
@@ -124,9 +130,9 @@ flutter run --dart-define=KADENZ_API=http://<MAC-IP>:3000
 
 iOS allows `http://` to localhost / `*.local` / RFC1918 via the
 `NSAllowsLocalNetworking` ATS exception in
-`_native_overrides/ios/Info.plist.patch.plist`. Production traffic still must be
-HTTPS; that ATS key does not widen to public hosts. On Android, only debug
-builds permit plain HTTP.
+`_native_overrides/ios/Info.plist.patch.plist`; that key does not widen to
+public hosts. On Android, only debug builds permit plain HTTP. A release build
+does not start with an address that is not `https`.
 
 To sign in you need an account that may scan on the Kadenz backend you point the
 app at. A local development backend seeds its own demo accounts.
@@ -139,7 +145,11 @@ flutter build ios --release   --dart-define=KADENZ_API=https://kadenz.live
 ```
 
 CI (`.github/workflows/release.yml`) pins `--dart-define=KADENZ_API=https://kadenz.live`
-explicitly so the production endpoint is part of the release record.
+explicitly so the production endpoint is part of the release record. It also
+passes the manifest public key from the repository variable
+`KADENZ_MANIFEST_SIGNING_KEYS` and
+`--dart-define=KADENZ_REQUIRE_MANIFEST_SIGNATURE=true`, and fails if the
+variable is not set.
 
 ## Fonts and sounds
 

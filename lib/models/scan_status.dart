@@ -1,4 +1,4 @@
-/// Every `status` the scanner API answers with on a check (kadenz ADR-0110).
+/// Every `status` the scanner API answers with on a check.
 ///
 /// A status this build does not know becomes [unrecognised], which the app
 /// reports as "not checked": it neither lets anyone in nor calls them out.

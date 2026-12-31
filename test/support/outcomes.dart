@@ -128,12 +128,6 @@ final List<(String, Outcome, List<String>, List<String>)> outcomes = [
     ['No network, and there’s no list on this phone yet.', 'Scan it again.'],
   ),
   (
-    'not allowed',
-    const Outcome(Verdict.notChecked, reason: Reason.notAllowed),
-    ['Du bist für dieses Event nicht für den Einlass eingetragen.'],
-    ['You aren’t down for the door at this event.'],
-  ),
-  (
     'an unknown answer',
     const Outcome(
       Verdict.notChecked,

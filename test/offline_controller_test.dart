@@ -74,6 +74,8 @@ OfflineController buildController(
   deviceId: 'door-a',
   store: store,
   verifier: verifier ?? ManifestVerifier(publicKeys: const {}),
+  // An evening after the fixture list was made.
+  clock: () => DateTime.utc(2030, 1, 1, 20),
 );
 
 void main() {
@@ -604,6 +606,7 @@ void main() {
           deviceId: 'door-a',
           store: legacyStore,
           verifier: ManifestVerifier(publicKeys: fixtures.pinnedKeys),
+          clock: () => DateTime.utc(2030, 1, 1, 20),
         );
         await controller.restore();
 

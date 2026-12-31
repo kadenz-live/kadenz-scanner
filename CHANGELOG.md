@@ -49,6 +49,22 @@ project aims to follow [Semantic Versioning](https://semver.org/).
   persisted credentials, job timeouts.
 - Release builds accept manifest public keys from the
   `KADENZ_MANIFEST_SIGNING_KEYS` repository variable.
+- Releases require that variable and refuse an unsigned list for no network.
+- A release build does not start with a server address that is not `https`. A
+  server address stored by an older version is no longer read.
+- "Already used" counts as this phone's own admission only for a check that got
+  no answer. A ticket this phone has let in is never a second yes.
+- Signing out deletes lists, events and admission times. Waiting admissions are
+  sent only under the account that made them. Data of an event is deleted once
+  it is over.
+- A door that the account may no longer work is closed and its list deleted.
+- The list and the time of a scan follow the server's clock.
+- Signing in again ends the previous session; the password field is emptied
+  when the code is asked for.
+- The app is covered while it is not in front. On iOS the session stays on the
+  device and is readable only while it is unlocked.
+- The fake server exists in debug builds only and stores nothing.
+- Letting in by name says when somebody was faster.
 
 ### Build
 

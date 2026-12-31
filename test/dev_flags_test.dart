@@ -8,14 +8,14 @@ void main() {
     expect(kUseFakeServer, isFalse);
   });
 
-  test('the flag cannot be true in a release build', () {
-    // The constant must stay tied to the build mode; a release build compiles
-    // `!kReleaseMode` to false and drops the fake.
+  test('the flag can only be true in a debug build', () {
+    // The constant must stay tied to the build mode; every other build
+    // compiles `kDebugMode` to false and drops the fake.
     final source = File('lib/dev/dev_flags.dart').readAsStringSync();
     expect(
       source.replaceAll(RegExp(r'\s+'), ' '),
       contains(
-        "const bool kUseFakeServer = !kReleaseMode && bool.fromEnvironment('KADENZ_FAKE_SERVER');",
+        "const bool kUseFakeServer = kDebugMode && bool.fromEnvironment('KADENZ_FAKE_SERVER');",
       ),
     );
   });

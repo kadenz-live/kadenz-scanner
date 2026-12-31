@@ -1,5 +1,5 @@
 /// A server that exists only in memory, for pictures and tests. Reachable
-/// solely through [kUseFakeServer] in a debug or profile build, and from tests.
+/// solely through [kUseFakeServer] in a debug build, and from tests.
 ///
 /// Scanned payloads of the form `fake:<name>` pick the answer. Signing in:
 /// any address and any password but `wrong`; an address containing `code` asks

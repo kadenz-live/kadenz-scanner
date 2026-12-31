@@ -31,4 +31,14 @@ class AppServices {
   final List<ScanSource> extraSources;
 
   final DateTime Function() clock;
+
+  /// Forgets what belongs to the session, then ends it.
+  Future<void> signOut() async {
+    try {
+      await store.forgetSession();
+    } catch (_) {
+      // The session ends all the same.
+    }
+    await auth.signOut();
+  }
 }

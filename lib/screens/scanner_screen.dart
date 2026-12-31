@@ -21,7 +21,13 @@ import 'result_view.dart';
 import 'settings_screen.dart';
 
 /// Why the scanner was left, other than "back".
-enum ScannerExit { otherEvent, signOut }
+enum ScannerExit {
+  otherEvent,
+  signOut,
+
+  /// The account may not work this door any more.
+  noAccess,
+}
 
 /// The door of one event. It draws what [DoorMachine] says and owns the camera.
 class ScannerScreen extends StatefulWidget {
@@ -51,6 +57,8 @@ class _ScannerScreenState extends State<ScannerScreen>
 
   /// Another screen lies over the scanner.
   bool _covered = false;
+
+  bool _leaving = false;
 
   AppServices get _services => widget.services;
 
@@ -91,8 +99,12 @@ class _ScannerScreenState extends State<ScannerScreen>
   }
 
   void _onDoor() {
-    if (!mounted) return;
+    if (!mounted || _leaving) return;
     final machine = _machine!;
+    if (machine.accessLost) {
+      _leaveDoor();
+      return;
+    }
     final state = machine.state;
     if (state is Answered && state.serial != _spoken) {
       _spoken = state.serial;
@@ -105,6 +117,15 @@ class _ScannerScreenState extends State<ScannerScreen>
     } else if (machine.doubles != null && state is Watching) {
       unawaited(_showDoubles());
     }
+  }
+
+  /// Back to the choice of events, from under whatever lies on the scanner.
+  void _leaveDoor() {
+    _leaving = true;
+    final own = ModalRoute.of(context);
+    Navigator.of(context)
+      ..popUntil((route) => route == own)
+      ..pop(ScannerExit.noAccess);
   }
 
   /// Mirror of the plugin's own lifecycle policy for an app-owned controller:
@@ -153,7 +174,7 @@ class _ScannerScreenState extends State<ScannerScreen>
     final result = await Navigator.of(
       context,
     ).push<T>(MaterialPageRoute<T>(builder: (_) => screen));
-    if (!mounted) return null;
+    if (!mounted || _leaving) return null;
     _covered = false;
     _machine?.resume();
     await _camera.start();
@@ -186,7 +207,7 @@ class _ScannerScreenState extends State<ScannerScreen>
     final code = await _cover<String>(
       NameOrCodeScreen(machine: machine, feedback: _services.feedback),
     );
-    if (!mounted) return;
+    if (!mounted || _leaving) return;
     if (code != null) {
       await machine.typed(code);
     } else {
@@ -199,7 +220,7 @@ class _ScannerScreenState extends State<ScannerScreen>
     final exit = await _cover<ScannerExit>(
       SettingsScreen(machine: machine, camera: _camera, services: _services),
     );
-    if (!mounted) return;
+    if (!mounted || _leaving) return;
     if (exit != null) {
       Navigator.of(context).pop(exit);
     } else {
