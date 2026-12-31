@@ -31,11 +31,25 @@ because a test has no camera.
   says so.
 - **Event picker** for today's and later events. A single event today opens on
   its own.
-- **One answer per scan**, readable from a step away, each with its own colour,
-  symbol, words, sound and vibration: yes, already in, another event, another
-  day, not valid, no ticket, not checked, not in the list. A code that stays in
-  view counts once. An answer the app does not know is never a yes.
-- **Name or code search** to let somebody in without a readable ticket.
+- **One answer per scan**, readable from a step away, in words, with a symbol, a
+  colour, a sound and a vibration: among others yes, already in, out, another
+  event, another day, not valid, no ticket, not checked, not in the list. A code
+  that stays in view counts once. An answer the app does not know is never a
+  yes, and neither is one that does not say back which way was scanned.
+- **Out and in again**, for events with a way out: two ways, "Rein" and "Raus".
+  The way that is on stands large in the camera picture, in words, with an arrow
+  and a fill of its own. It is kept per event and starts on "Rein". "Already in"
+  offers to let somebody coming from inside go out; somebody who went out less
+  than two minutes ago is asked about before coming back. The counter counts
+  first entries, and who is inside right now once somebody was scanned out. That
+  number is no count for fire safety.
+- **Passes** for crew, acts and press: the phone asks once where it stands
+  (door, backstage or photo pit), shows it in the header and lets you change it.
+  A yes to a pass shows its kind, the name where the account may read names, and
+  all three places, good or not.
+- **Name or code search** to let somebody in without a readable ticket: tickets,
+  invited guests with the name of who invited them, and names with a pass.
+  Guests and passes are let in after one look at the name.
 - **Without a network** the app keeps scanning from the list it loaded for the
   chosen event and sends the admissions later (see below).
 - **German and English**, screen reader announcements, text size up to 200 %.
@@ -44,7 +58,8 @@ because a test has no camera.
 ## Offline validation
 
 - The server signs each QR token (HMAC). The signing secret never reaches the
-  device, and the app never parses the token.
+  device. The app reads one thing from a token, whether it is a pass, so that a
+  pass is looked up only among passes and a ticket only among tickets.
 - The list for no network (the offline manifest) is loaded when an event is
   chosen, renewed while there is a network, and used on its own when the server
   cannot be reached. It holds no names.
@@ -53,18 +68,33 @@ because a test has no camera.
   `active`, the manifest has not expired and this device has not admitted it
   before. A code that is missing is answered with "not in the list", never with
   "no ticket": it may have been booked after the list was loaded.
+- Out and in again works without a network for whom this device scanned out or
+  the list shows as out. A new day at the door starts with everybody outside.
+- Passes are in the list with their digests, the digest of their typed code, the
+  places and the times, without names. The only thing kept and sent about a
+  pass is the first arrival of each name per day.
+- Typed codes work without a network too, `TIX-` or `PASS-` and twelve
+  characters, or the twelve alone: the list holds a digest of each code, and a
+  typed ticket is judged like a scanned one and queued by its id, as a way in.
+  Without a network, going out takes a scan. A list without ticket codes leaves
+  typed ticket codes to the server.
 - The manifest carries an Ed25519 signature. The app verifies it against the
   public keys compiled into the build, and accepts a manifest only for the event
   it names. The release workflow stops without a public key and builds an app
   that refuses an unsigned manifest.
-- Offline scans are queued, each with an id of its own, and sent when the
-  network is back, before anything new is checked. Two devices that are both
-  offline can each admit the same ticket; the app lists those afterwards.
-  A queued scan is only sent under the account that made it.
-- A ticket this device has let in is answered with "already in" from then on.
-- Expiry and scan times follow the server's clock. Setting the phone's clock
-  back does not bring a manifest back that has run out.
-- Signing out deletes the manifests, the event list and the admission times.
+- Offline scans are queued with their way and an id of their own, and sent in
+  order when the network is back, before anything new is checked. Two devices
+  that are both offline can each admit the same ticket; the app lists those
+  afterwards. A queued scan is only sent under the account that made it. The
+  scanned code it needs for that is kept in the secure storage of the device
+  until then.
+- A ticket this device has let in is not let in a second time: it is answered
+  with "already in" until it is scanned out.
+- Expiry and scan times follow the server's clock. A queued scan carries the
+  phone's time and the last known difference to the server's. Setting the
+  phone's clock back does not bring a manifest back that has run out.
+- Signing out deletes the manifests, the event list, the admission times and
+  who was scanned in or out.
   Ids of admitted tickets stay until the event is over, and queued scans until
   they are sent. If the server says the account may no longer work a door, its
   manifest is deleted.
@@ -72,6 +102,7 @@ because a test has no camera.
 Code: [`door_machine.dart`](lib/scanning/door_machine.dart),
 [`manifest_verifier.dart`](lib/services/manifest_verifier.dart),
 [`offline_validator.dart`](lib/services/offline_validator.dart),
+[`presence.dart`](lib/scanning/presence.dart),
 [`manifest_signing_keys.dart`](lib/security/manifest_signing_keys.dart).
 
 ## Why are `ios/` and `android/` not in the repo?
@@ -110,7 +141,10 @@ flutter run --dart-define=KADENZ_FAKE_SERVER=true
 starts the app against a fake server inside the app, with one button per possible
 answer where the camera would be. Sign in with any e-mail address and password;
 an address containing `code`, `passkey` or `none` shows those sign-in paths. The
-flag works in debug builds only, and nothing it does is stored.
+event has a way out and passes: the `ok` ticket can go out and come back, and in
+the search `bran` finds bookings, `mara` guests and `kim` passes. Codes to type
+are `TIX-FAKE-TICK-0001` and `PASS-FAKE-PASS-0001`. The flag works in debug builds only, and nothing
+it does is stored.
 
 ### API base URL
 

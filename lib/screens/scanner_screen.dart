@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import '../app_services.dart';
 import '../camera/scan_camera.dart';
 import '../l10n/app_localizations.dart';
+import '../models/door_way.dart';
 import '../models/scanner_event.dart';
 import '../scanning/door_machine.dart';
 import '../scanning/verdict.dart';
@@ -18,7 +19,9 @@ import '../widgets/symbols.dart';
 import 'conflict_list_screen.dart';
 import 'login_screen.dart';
 import 'name_or_code_screen.dart';
+import 'place_choice.dart';
 import 'result_view.dart';
+import 'scanner_status_labels.dart';
 import 'settings_screen.dart';
 
 /// Why the scanner was left, other than "back".
@@ -69,6 +72,9 @@ class _ScannerScreenState extends State<ScannerScreen>
   bool _covered = false;
 
   bool _leaving = false;
+
+  /// "Change" was tapped: the question for the place is open.
+  bool _changingPlace = false;
 
   AppServices get _services => widget.services;
 
@@ -126,7 +132,10 @@ class _ScannerScreenState extends State<ScannerScreen>
     final state = machine.state;
     if (state is Answered && state.serial != _spoken) {
       _spoken = state.serial;
-      unawaited(_services.feedback.play(state.outcome.verdict.tone));
+      // A repeat shows the first answer again, without a second sound.
+      if (!state.silent) {
+        unawaited(_services.feedback.play(state.outcome.verdict.tone));
+      }
     }
     final network = _Network.of(machine);
     if (network == null) {
@@ -229,6 +238,20 @@ class _ScannerScreenState extends State<ScannerScreen>
     await _cover<void>(ConflictListScreen(result: doubles));
   }
 
+  void _changePlace() {
+    _machine!
+      ..dismiss()
+      ..pause();
+    setState(() => _changingPlace = true);
+  }
+
+  void _closePlace([Place? chosen]) {
+    final machine = _machine!;
+    if (chosen != null) machine.setPlace(chosen);
+    machine.resume();
+    setState(() => _changingPlace = false);
+  }
+
   Future<void> _search() async {
     final machine = _machine!;
     machine.dismiss();
@@ -262,8 +285,12 @@ class _ScannerScreenState extends State<ScannerScreen>
     final state = machine?.state ?? const Watching();
     final answered = state is Answered ? state : null;
     final strip = ScannerScreen.stripHeight(context);
+    final choosing =
+        machine != null &&
+        answered == null &&
+        (machine.askPlace || _changingPlace);
 
-    return Scaffold(
+    final door = Scaffold(
       body: AnnotatedRegion<SystemUiOverlayStyle>(
         value: SystemUiOverlayStyle.light,
         child: LayoutBuilder(
@@ -298,6 +325,7 @@ class _ScannerScreenState extends State<ScannerScreen>
                     retrying: answered.retrying,
                     serial: answered.serial,
                     onTap: machine.tapAnswer,
+                    onAction: () => unawaited(machine.act(answered.serial)),
                   ),
                 ),
                 Positioned(
@@ -311,7 +339,15 @@ class _ScannerScreenState extends State<ScannerScreen>
                     onSearch: () => unawaited(_search()),
                   ),
                 ),
-              ] else
+              ] else if (choosing)
+                PlaceChoice(
+                  current: machine.askPlace ? null : machine.place,
+                  onBack: _changingPlace
+                      ? _closePlace
+                      : () => Navigator.maybePop(context),
+                  onChosen: _closePlace,
+                )
+              else
                 _Viewfinder(
                   announceNetwork:
                       machine != null && _Network.of(machine) != _heardNetwork,
@@ -320,11 +356,20 @@ class _ScannerScreenState extends State<ScannerScreen>
                   camera: _camera,
                   onSearch: () => unawaited(_search()),
                   onMore: () => unawaited(_more()),
+                  onChangePlace: _changePlace,
                 ),
             ],
           ),
         ),
       ),
+    );
+    // "Back" closes the question before it leaves the door.
+    return PopScope(
+      canPop: !_changingPlace,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop && _changingPlace) _closePlace();
+      },
+      child: door,
     );
   }
 }
@@ -338,6 +383,7 @@ class _Viewfinder extends StatelessWidget {
     required this.camera,
     required this.onSearch,
     required this.onMore,
+    required this.onChangePlace,
   });
 
   final bool announceNetwork;
@@ -346,11 +392,15 @@ class _Viewfinder extends StatelessWidget {
   final ScanCamera camera;
   final VoidCallback onSearch;
   final VoidCallback onMore;
+  final VoidCallback onChangePlace;
 
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context)!;
     final machine = this.machine;
+    final place = machine?.place ?? Place.door;
+    final showWays = machine?.showWays ?? false;
+    final insideNow = machine?.insideNow;
     final checking = machine?.state is Checking;
     final inside = machine?.inside ?? event.ticketsUsed;
     final total = machine?.total ?? event.ticketsTotal;
@@ -368,34 +418,51 @@ class _Viewfinder extends StatelessWidget {
                 event.title,
                 style: KadenzBrand.text(18, weight: FontWeight.w600),
               ),
-              Semantics(
-                label: l.scannerCountLabel(inside, total),
-                excludeSemantics: true,
-                child: Wrap(
-                  spacing: 10,
-                  crossAxisAlignment: WrapCrossAlignment.end,
-                  children: [
-                    MediaQuery.withClampedTextScaling(
-                      maxScaleFactor: 1.3,
-                      child: Text(
-                        '$inside',
-                        style: KadenzBrand.display(
-                          64,
-                          color: KadenzBrand.paper,
-                          height: 1.15,
+              if (machine != null && machine.hasPasses)
+                _PlaceRow(place, onChange: onChangePlace),
+              // Nobody is counted backstage or at the pit.
+              if (place == Place.door) ...[
+                Semantics(
+                  label: insideNow == null
+                      ? l.scannerCountLabel(inside, total)
+                      : l.scannerCountLabelLetIn(inside, total),
+                  excludeSemantics: true,
+                  child: Wrap(
+                    spacing: 10,
+                    crossAxisAlignment: WrapCrossAlignment.end,
+                    children: [
+                      MediaQuery.withClampedTextScaling(
+                        maxScaleFactor: 1.3,
+                        child: Text(
+                          '$inside',
+                          style: KadenzBrand.display(
+                            64,
+                            color: KadenzBrand.paper,
+                            height: 1.15,
+                          ),
                         ),
                       ),
-                    ),
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 12),
-                      child: Text(
-                        l.scannerOfTotal(total),
-                        style: KadenzBrand.text(18, weight: FontWeight.w600),
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 12),
+                        child: Text(
+                          insideNow == null
+                              ? l.scannerOfTotal(total)
+                              : l.scannerOfTotalLetIn(total),
+                          style: KadenzBrand.text(18, weight: FontWeight.w600),
+                        ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
-              ),
+                if (insideNow != null)
+                  Semantics(
+                    container: true,
+                    child: Text(
+                      '${l.countInsideNow(insideNow)}. ${l.noteNotForFire}',
+                      style: KadenzBrand.text(15, color: KadenzBrand.soft),
+                    ),
+                  ),
+              ],
             ],
           ),
         ),
@@ -411,7 +478,9 @@ class _Viewfinder extends StatelessWidget {
             // With large text or little height these scroll, and the buttons
             // below stay in reach.
             ConstrainedBox(
-              constraints: BoxConstraints(maxHeight: box.maxHeight * 0.45),
+              constraints: BoxConstraints(
+                maxHeight: box.maxHeight * (showWays ? 0.36 : 0.45),
+              ),
               child: SingleChildScrollView(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -429,11 +498,19 @@ class _Viewfinder extends StatelessWidget {
                       status.fault!,
                       onRetry: () => unawaited(camera.start()),
                     )
-                  : _Aim(checking: checking),
+                  : _Aim(
+                      checking: checking,
+                      place: place,
+                      way: showWays ? machine!.way : null,
+                    ),
             ),
+            // By the thumb, above the other buttons.
+            if (showWays) _WaySwitch(machine!.way, onChanged: machine.setWay),
             _BottomBar(
               torch: status.torch,
               online: machine != null && !machine.offline,
+              // A typed code is looked up in the list on the phone.
+              typedCodes: machine?.list.typesCodes ?? false,
               onTorch: () => unawaited(camera.toggleTorch()),
               onSearch: onSearch,
               onMore: machine == null ? null : onMore,
@@ -446,12 +523,38 @@ class _Viewfinder extends StatelessWidget {
 }
 
 class _Aim extends StatelessWidget {
-  const _Aim({required this.checking});
+  const _Aim({required this.checking, required this.place, this.way});
 
   final bool checking;
+  final Place place;
+
+  /// Set only where there are two ways: then it stands large in the picture.
+  final Direction? way;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, box) {
+      final way = this.way;
+      // With little height, as sideways, the word takes the whole picture:
+      // inside the corners it would be too small to read.
+      if (way != null && !checking && box.maxHeight < 200) {
+        final l = AppLocalizations.of(context)!;
+        return Semantics(
+          container: true,
+          label: place == Place.door ? l.scannerHint : l.scannerHintPass,
+          child: Center(
+            child: Padding(
+              padding: const EdgeInsets.all(8),
+              child: FittedBox(child: _WayPlate(way)),
+            ),
+          ),
+        );
+      }
+      return _square(context);
+    },
+  );
+
+  Widget _square(BuildContext context) {
     final l = AppLocalizations.of(context)!;
     return Center(
       child: Padding(
@@ -465,9 +568,26 @@ class _Aim extends StatelessWidget {
               children: [
                 Semantics(
                   container: true,
-                  label: l.scannerHint,
+                  label: place == Place.door
+                      ? l.scannerHint
+                      : l.scannerHintPass,
                   child: const CustomPaint(painter: CornersPainter()),
                 ),
+                if (way case final way? when !checking)
+                  Align(
+                    alignment: Alignment.bottomCenter,
+                    child: Padding(
+                      padding: const EdgeInsets.all(12),
+                      child: FractionallySizedBox(
+                        widthFactor: 0.8,
+                        heightFactor: 0.34,
+                        child: FittedBox(
+                          alignment: Alignment.bottomCenter,
+                          child: _WayPlate(way),
+                        ),
+                      ),
+                    ),
+                  ),
                 if (checking)
                   Center(
                     child: Semantics(
@@ -499,6 +619,187 @@ class _Aim extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// "In" or "out" as large as the camera picture allows: word, arrow and fill
+/// differ. The switch below says the same to a screen reader.
+class _WayPlate extends StatelessWidget {
+  const _WayPlate(this.way);
+
+  final Direction way;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context)!;
+    final leaving = way == Direction.leave;
+    final ink = leaving ? KadenzBrand.onPaper : KadenzBrand.paper;
+    final word = leaving ? l.wayOut : l.wayIn;
+    return ExcludeSemantics(
+      child: Container(
+        key: ValueKey('way_plate_${way.wire}'),
+        padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 2),
+        decoration: BoxDecoration(
+          color: leaving ? KadenzBrand.paper : KadenzBrand.cameraBar,
+          border: Border.all(color: KadenzBrand.paper, width: 4),
+          borderRadius: BorderRadius.circular(16),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            SymbolIcon(
+              leaving ? Symbol.leave : Symbol.enter,
+              size: 56,
+              color: ink,
+            ),
+            const SizedBox(width: 14),
+            Text(
+              word.toUpperCase(),
+              textScaler: TextScaler.noScaling,
+              style: KadenzBrand.display(64, color: ink),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// The two ways. The one that is on is filled and ticked.
+class _WaySwitch extends StatelessWidget {
+  const _WaySwitch(this.way, {required this.onChanged});
+
+  final Direction way;
+  final ValueChanged<Direction> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context)!;
+    Widget side(Direction value) {
+      final on = value == way;
+      final ink = on ? KadenzBrand.onPaper : KadenzBrand.paper;
+      final word = value == Direction.leave ? l.wayOut : l.wayIn;
+      return Expanded(
+        child: Semantics(
+          button: true,
+          selected: on,
+          inMutuallyExclusiveGroup: true,
+          label: l.wayNow(word),
+          child: FocusRing(
+            child: Material(
+              color: on ? KadenzBrand.paper : KadenzBrand.cameraBar,
+              shape: StadiumBorder(
+                side: BorderSide(
+                  color: on ? KadenzBrand.paper : KadenzBrand.muted,
+                  width: 2,
+                ),
+              ),
+              child: InkWell(
+                key: ValueKey('way_${value.wire}'),
+                customBorder: const StadiumBorder(),
+                onTap: () => onChanged(value),
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(minHeight: 56),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 4,
+                    ),
+                    child: ExcludeSemantics(
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Row(
+                          children: [
+                            SymbolIcon(
+                              on
+                                  ? Symbol.smallCheck
+                                  : value == Direction.leave
+                                  ? Symbol.leave
+                                  : Symbol.enter,
+                              size: 26,
+                              color: ink,
+                            ),
+                            const SizedBox(width: 10),
+                            Text(
+                              word,
+                              textScaler: MediaQuery.textScalerOf(
+                                context,
+                              ).clamp(maxScaleFactor: 1.5),
+                              style: KadenzBrand.display(26, color: ink),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    return ColoredBox(
+      color: KadenzBrand.cameraScrim,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(20, 8, 20, 8),
+        child: Row(
+          children: [
+            side(Direction.enter),
+            const SizedBox(width: 12),
+            side(Direction.leave),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Where this phone stands, and the way to change it.
+class _PlaceRow extends StatelessWidget {
+  const _PlaceRow(this.place, {required this.onChange});
+
+  final Place place;
+  final VoidCallback onChange;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context)!;
+    final name = place.label(l);
+    return Wrap(
+      alignment: WrapAlignment.spaceBetween,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      spacing: 12,
+      children: [
+        Semantics(
+          label: l.placeNow(name),
+          excludeSemantics: true,
+          child: Text(
+            name,
+            key: ValueKey('place_now_${place.name}'),
+            textScaler: MediaQuery.textScalerOf(
+              context,
+            ).clamp(maxScaleFactor: 1.5),
+            style: KadenzBrand.display(34, color: KadenzBrand.paper),
+          ),
+        ),
+        FocusRing(
+          child: OutlinedButton(
+            key: const ValueKey('place_change'),
+            onPressed: onChange,
+            style: OutlinedButton.styleFrom(
+              foregroundColor: KadenzBrand.paper,
+              side: const BorderSide(color: KadenzBrand.muted, width: 1.5),
+              minimumSize: const Size(64, 48),
+              textStyle: KadenzBrand.text(16, weight: FontWeight.w600),
+              shape: const StadiumBorder(),
+            ),
+            child: Text(l.placeChange),
+          ),
+        ),
+      ],
     );
   }
 }
@@ -631,6 +932,7 @@ class _BottomBar extends StatelessWidget {
   const _BottomBar({
     required this.torch,
     required this.online,
+    required this.typedCodes,
     required this.onTorch,
     required this.onSearch,
     required this.onMore,
@@ -638,6 +940,7 @@ class _BottomBar extends StatelessWidget {
 
   final ScanTorch torch;
   final bool online;
+  final bool typedCodes;
   final VoidCallback onTorch;
   final VoidCallback onSearch;
   final VoidCallback? onMore;
@@ -652,7 +955,11 @@ class _BottomBar extends StatelessWidget {
       toggle: true,
       onPressed: torch == ScanTorch.unavailable ? null : onTorch,
     );
-    final search = SearchPill(online: online, onPressed: onSearch);
+    final search = SearchPill(
+      online: online,
+      typedCodes: typedCodes,
+      onPressed: onSearch,
+    );
     final more = _RoundButton(
       symbol: Symbol.menu,
       label: l.scannerMore,
@@ -694,17 +1001,24 @@ class _BottomBar extends StatelessWidget {
   }
 }
 
-/// The way to a guest without a code. Without a network it says so instead.
+/// The way to a guest without a code. Without a network it says so instead;
+/// where the list knows codes, they can still be typed.
 class SearchPill extends StatelessWidget {
-  const SearchPill({super.key, required this.online, required this.onPressed});
+  const SearchPill({
+    super.key,
+    required this.online,
+    required this.onPressed,
+    this.typedCodes = false,
+  });
 
   final bool online;
+  final bool typedCodes;
   final VoidCallback onPressed;
 
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context)!;
-    if (!online) {
+    if (!online && !typedCodes) {
       return Semantics(
         button: true,
         enabled: false,
@@ -744,7 +1058,10 @@ class SearchPill extends StatelessWidget {
           const SymbolIcon(Symbol.search, size: 22, color: KadenzBrand.onPaper),
           const SizedBox(width: 8),
           Flexible(
-            child: Text(l.scannerNameOrCode, textAlign: TextAlign.center),
+            child: Text(
+              online ? l.scannerNameOrCode : l.scannerTypeCode,
+              textAlign: TextAlign.center,
+            ),
           ),
         ],
       ),
@@ -868,8 +1185,18 @@ class _Strip extends StatelessWidget {
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context)!;
     final verdict = state.outcome.verdict;
-    // After a no, the next step is often the name.
-    final offerSearch = verdict.tone == Tone.no || verdict.tone == Tone.already;
+    final place = machine.place;
+    final passOnly = place != Place.door;
+    // After a no, the next step is often the name. Backstage and at the pit
+    // the strip says where one stands instead.
+    final offerSearch = passOnly
+        ? state.outcome.reason == Reason.passEnded
+        : verdict.tone == Tone.no || verdict.tone == Tone.already;
+    final insideNow = machine.insideNow;
+    final counted = insideNow == null
+        ? l.countInside(machine.inside)
+        : l.countLetIn(machine.inside);
+    final way = machine.showWays ? machine.way : null;
 
     return ColoredBox(
       // Dense enough for the caption over a bright camera image.
@@ -889,6 +1216,8 @@ class _Strip extends StatelessWidget {
                         ? l.stripHeld
                         : state.retrying
                         ? l.stripKeep
+                        : passOnly
+                        ? l.stripNextPass
                         : l.stripNext,
                     textAlign: TextAlign.center,
                     style: KadenzBrand.text(
@@ -897,6 +1226,36 @@ class _Strip extends StatelessWidget {
                       color: KadenzBrand.paper,
                     ),
                   ),
+                  if (way != null)
+                    Center(
+                      child: Semantics(
+                        label: l.wayNow(
+                          way == Direction.leave ? l.wayOut : l.wayIn,
+                        ),
+                        excludeSemantics: true,
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            SymbolIcon(
+                              way == Direction.leave
+                                  ? Symbol.leave
+                                  : Symbol.enter,
+                              size: 24,
+                              color: KadenzBrand.paper,
+                            ),
+                            const SizedBox(width: 8),
+                            Text(
+                              (way == Direction.leave ? l.wayOut : l.wayIn)
+                                  .toUpperCase(),
+                              style: KadenzBrand.display(
+                                24,
+                                color: KadenzBrand.paper,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
                   SizedBox(height: offerSearch ? 20 : 8),
                   if (offerSearch)
                     Center(
@@ -904,13 +1263,38 @@ class _Strip extends StatelessWidget {
                         constraints: const BoxConstraints(minWidth: 220),
                         child: SearchPill(
                           online: !machine.offline,
+                          typedCodes: machine.list.typesCodes,
                           onPressed: onSearch,
                         ),
                       ),
                     )
-                  else
+                  else if (passOnly)
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        SymbolIcon(
+                          place.symbol,
+                          size: 34,
+                          color: KadenzBrand.paper,
+                        ),
+                        const SizedBox(width: 10),
+                        Flexible(
+                          child: Text(
+                            place.label(l),
+                            textScaler: MediaQuery.textScalerOf(
+                              context,
+                            ).clamp(maxScaleFactor: 1.3),
+                            style: KadenzBrand.display(
+                              34,
+                              color: KadenzBrand.paper,
+                            ),
+                          ),
+                        ),
+                      ],
+                    )
+                  else ...[
                     Semantics(
-                      label: l.countInside(machine.inside),
+                      label: counted,
                       excludeSemantics: true,
                       child: Text.rich(
                         // Already large; the caption above scales in full.
@@ -927,9 +1311,10 @@ class _Strip extends StatelessWidget {
                               ),
                             ),
                             TextSpan(
-                              text: l
-                                  .countInside(machine.inside)
-                                  .replaceFirst('${machine.inside}', ''),
+                              text: counted.replaceFirst(
+                                '${machine.inside}',
+                                '',
+                              ),
                             ),
                           ],
                           style: KadenzBrand.text(
@@ -941,6 +1326,13 @@ class _Strip extends StatelessWidget {
                         textAlign: TextAlign.center,
                       ),
                     ),
+                    if (insideNow != null)
+                      Text(
+                        '${l.countInsideNow(insideNow)}. ${l.noteNotForFire}',
+                        textAlign: TextAlign.center,
+                        style: KadenzBrand.text(15, color: KadenzBrand.paper),
+                      ),
+                  ],
                 ],
               ),
             ),

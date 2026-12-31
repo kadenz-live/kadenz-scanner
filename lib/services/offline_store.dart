@@ -2,6 +2,8 @@ import 'dart:convert';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/queued_scan.dart';
+import '../scanning/presence.dart';
+import 'auth_service.dart';
 
 /// Minimal key-value abstraction so the offline store is unit-testable
 /// without the SharedPreferences plugin (which needs a platform channel).
@@ -32,6 +34,24 @@ class PrefsKeyValueStore implements KeyValueStore {
       (await SharedPreferences.getInstance()).getKeys();
 }
 
+/// For what would let somebody in: kept like the session, not like app data.
+class SecureKeyValueStore implements KeyValueStore {
+  static const _storage = AuthService.defaultStorage;
+
+  @override
+  Future<String?> read(String key) => _storage.read(key: key);
+
+  @override
+  Future<void> write(String key, String value) =>
+      _storage.write(key: key, value: value);
+
+  @override
+  Future<void> delete(String key) => _storage.delete(key: key);
+
+  @override
+  Future<Set<String>> keys() async => (await _storage.readAll()).keys.toSet();
+}
+
 /// In-memory store for tests.
 class InMemoryKeyValueStore implements KeyValueStore {
   final Map<String, String> _data = {};
@@ -50,8 +70,14 @@ class InMemoryKeyValueStore implements KeyValueStore {
 /// Storage is namespaced by event id so multiple events can be prepared and
 /// reconciled independently.
 class OfflineStore {
-  OfflineStore(this._kv);
+  OfflineStore(this._kv, {KeyValueStore? secrets})
+    : _secrets =
+          secrets ?? (_kv is PrefsKeyValueStore ? SecureKeyValueStore() : _kv);
+
   final KeyValueStore _kv;
+
+  /// The scanned codes of waiting scans.
+  final KeyValueStore _secrets;
 
   static const String _manifestPrefix = 'offline_manifest_';
   static const String _admittedAtPrefix = 'offline_admitted_at_';
@@ -60,6 +86,19 @@ class OfflineStore {
   String _queueKey(String eventId) => 'offline_queue_$eventId';
   String _admittedKey(String eventId) => 'offline_admitted_$eventId';
   String _admittedAtKey(String eventId) => '$_admittedAtPrefix$eventId';
+
+  static const String _presencePrefix = 'offline_presence_';
+  static const String _notedPrefix = 'offline_arrived_';
+  String _presenceKey(String eventId) => '$_presencePrefix$eventId';
+  String _arrivalsKey(String eventId) => 'offline_arrivals_$eventId';
+  String _notedKey(String eventId) => '$_notedPrefix$eventId';
+  String _tokenKey(String scanId) => 'offline_token_$scanId';
+
+  /// The way, kept for the event last worked only.
+  static const String _wayKey = 'door_way';
+
+  /// Where this phone stands, per event.
+  static const String _placePrefix = 'door_place_';
 
   /// Events that have scans waiting to be sent.
   static const String _waitingEventsKey = 'offline_waiting_events';
@@ -142,7 +181,15 @@ class OfflineStore {
 
   Future<void> markSignedManifestSeen() => _kv.write(_signedSeenKey, 'true');
 
-  Future<List<QueuedScan>> loadQueue(String eventId) async {
+  /// The waiting scans with their codes, ready to be sent.
+  Future<List<QueuedScan>> loadQueue(String eventId) async => [
+    for (final scan in await _queue(eventId))
+      scan.scanId == null
+          ? scan
+          : scan.withToken(await _secrets.read(_tokenKey(scan.scanId!))),
+  ];
+
+  Future<List<QueuedScan>> _queue(String eventId) async {
     final raw = await _kv.read(_queueKey(eventId));
     if (raw == null) return [];
     return (jsonDecode(raw) as List)
@@ -151,12 +198,24 @@ class OfflineStore {
         .toList();
   }
 
-  Future<void> enqueue(String eventId, QueuedScan scan) =>
+  /// [admits] is false for a scan that lets nobody in, such as a way out.
+  Future<void> enqueue(String eventId, QueuedScan scan, {bool admits = true}) =>
       _serialised(() async {
         // Ledger first: a crash in between refuses a second entry rather than
         // forgetting that the first one happened.
-        await _addToLedger(eventId, scan.ticketId, scan.scannedAt);
-        final queue = await loadQueue(eventId)
+        if (admits) {
+          await _addToLedger(
+            eventId,
+            scan.ticketId,
+            scan.scannedAt.add(scan.clockOffset),
+          );
+        }
+        final token = scan.token;
+        final scanId = scan.scanId;
+        if (token != null && scanId != null) {
+          await _secrets.write(_tokenKey(scanId), token);
+        }
+        final queue = await _queue(eventId)
           ..add(scan);
         await _saveQueue(eventId, queue);
         await _setWaiting(eventId, true);
@@ -197,17 +256,120 @@ class OfflineStore {
       _serialised(() async {
         String keyOf(QueuedScan s) => jsonEncode(s.toJson());
         final sentKeys = sent.map(keyOf).toSet();
-        final remaining = (await loadQueue(
+        final remaining = (await _queue(
           eventId,
         )).where((s) => !sentKeys.contains(keyOf(s))).toList();
         if (remaining.isEmpty) {
           await _kv.delete(_queueKey(eventId));
-          await _setWaiting(eventId, false);
+          await _settleWaiting(eventId);
         } else {
           await _saveQueue(eventId, remaining);
         }
+        for (final scan in sent) {
+          final scanId = scan.scanId;
+          if (scanId != null) await _secrets.delete(_tokenKey(scanId));
+        }
         return remaining.length;
       });
+
+  /// An event waits as long as scans or arrivals do.
+  Future<void> _settleWaiting(String eventId) async {
+    if (await _kv.read(_queueKey(eventId)) != null) return;
+    if (await _kv.read(_arrivalsKey(eventId)) != null) return;
+    await _setWaiting(eventId, false);
+  }
+
+  Future<List<PassArrival>> loadArrivals(String eventId) async {
+    final raw = await _kv.read(_arrivalsKey(eventId));
+    if (raw == null) return [];
+    return (jsonDecode(raw) as List)
+        .cast<Map<String, dynamic>>()
+        .map(PassArrival.fromJson)
+        .toList();
+  }
+
+  /// Keeps an arrival, once per name and [day].
+  Future<void> addArrival(String eventId, PassArrival arrival, String day) =>
+      _serialised(() async {
+        final raw = await _kv.read(_notedKey(eventId));
+        final noted = raw == null
+            ? <String>{}
+            : (jsonDecode(raw) as List).cast<String>().toSet();
+        if (!noted.add('${arrival.eventNameId}|$day')) return;
+        final waiting = await loadArrivals(eventId)
+          ..add(arrival);
+        await _saveArrivals(eventId, waiting);
+        await _setWaiting(eventId, true);
+        await _kv.write(_notedKey(eventId), jsonEncode(noted.toList()));
+      });
+
+  Future<void> removeArrivals(String eventId, List<PassArrival> sent) =>
+      _serialised(() async {
+        String keyOf(PassArrival a) => jsonEncode(a.toJson());
+        final sentKeys = sent.map(keyOf).toSet();
+        final remaining = (await loadArrivals(
+          eventId,
+        )).where((a) => !sentKeys.contains(keyOf(a))).toList();
+        if (remaining.isEmpty) {
+          await _kv.delete(_arrivalsKey(eventId));
+          await _settleWaiting(eventId);
+        } else {
+          await _saveArrivals(eventId, remaining);
+        }
+      });
+
+  Future<void> _saveArrivals(String eventId, List<PassArrival> arrivals) =>
+      _kv.write(
+        _arrivalsKey(eventId),
+        jsonEncode(arrivals.map((a) => a.toJson()).toList()),
+      );
+
+  /// What this phone last saw happen to each ticket.
+  Future<Map<String, LocalPresence>> presence(String eventId) async {
+    final raw = await _kv.read(_presenceKey(eventId));
+    if (raw == null) return {};
+    return {
+      for (final e in (jsonDecode(raw) as Map<String, dynamic>).entries)
+        e.key: LocalPresence.fromJson(e.value as Map<String, dynamic>),
+    };
+  }
+
+  Future<void> savePresence(
+    String eventId,
+    String ticketId,
+    LocalPresence value,
+  ) => _serialised(() async {
+    final all = await presence(eventId)
+      ..[ticketId] = value;
+    await _kv.write(
+      _presenceKey(eventId),
+      jsonEncode({for (final e in all.entries) e.key: e.value.toJson()}),
+    );
+  });
+
+  /// The way chosen on this phone. Coming from another event it is "in" again.
+  Future<String> takeWay(String eventId) async {
+    try {
+      final raw = await _kv.read(_wayKey);
+      if (raw != null) {
+        final j = jsonDecode(raw) as Map<String, dynamic>;
+        if (j['event_id'] == eventId) return j['way'] as String;
+      }
+    } catch (_) {
+      // Unreadable: the way in.
+    }
+    await saveWay(eventId, 'in');
+    return 'in';
+  }
+
+  Future<void> saveWay(String eventId, String way) =>
+      _kv.write(_wayKey, jsonEncode({'event_id': eventId, 'way': way}));
+
+  /// Null until the question was answered for this event.
+  Future<String?> place(String eventId) => _kv.read('$_placePrefix$eventId');
+
+  Future<void> savePlace(String eventId, String place) =>
+      _kv.write('$_placePrefix$eventId', place);
 
   Future<void> _saveQueue(String eventId, List<QueuedScan> queue) => _kv.write(
     _queueKey(eventId),
@@ -243,13 +405,16 @@ class OfflineStore {
 
   Future<void> dropList(String eventId) => _kv.delete(_manifestKey(eventId));
 
-  /// What goes with a sign-out: every list, the events and the times of
-  /// admission. Waiting scans stay for their account, and the ids of admitted
+  /// What goes with a sign-out: every list, the events, the times of admission
+  /// and who was seen going in or out. Waiting scans stay for their account,
+  /// and the ids of admitted
   /// tickets stay so that this phone refuses them until the event is over.
   Future<void> forgetSession() => _serialised(() async {
     for (final key in await _kv.keys()) {
       if (key.startsWith(_manifestPrefix) ||
-          key.startsWith(_admittedAtPrefix)) {
+          key.startsWith(_admittedAtPrefix) ||
+          key.startsWith(_presencePrefix) ||
+          key.startsWith(_notedPrefix)) {
         await _kv.delete(key);
       }
     }
@@ -288,6 +453,9 @@ class OfflineStore {
       await _kv.delete(_manifestKey(eventId));
       await _kv.delete(_admittedKey(eventId));
       await _kv.delete(_admittedAtKey(eventId));
+      await _kv.delete(_presenceKey(eventId));
+      await _kv.delete(_notedKey(eventId));
+      await _kv.delete('$_placePrefix$eventId');
       known.remove(eventId);
     }
     await _kv.write(_startsKey, jsonEncode(known));
@@ -315,7 +483,8 @@ class OfflineStore {
     return {
       if (raw != null) ...(jsonDecode(raw) as List).cast<String>(),
       // Queued by a build that predates the ledger.
-      ...(await loadQueue(eventId)).map((s) => s.ticketId),
+      for (final s in await _queue(eventId))
+        if (s.direction != 'out') s.ticketId,
     };
   }
 }

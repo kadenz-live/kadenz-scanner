@@ -16,7 +16,17 @@ void main() {
       [for (final v in Verdict.values) v.label(de)],
       [
         'JA',
+        'RAUS',
         'SCHON DRIN',
+        'GERADE ERST RAUS',
+        'SCHON DRAUSSEN',
+        'WAR NOCH NICHT DRIN',
+        'NICHT WIEDER REIN',
+        'KEIN RAUS-SCAN',
+        'NUR VORN',
+        'NOCH NICHT',
+        'VORBEI',
+        'NUR MIT PASS',
         'FALSCHES EVENT',
         'FALSCHER TAG',
         'UNGÜLTIG',
@@ -29,7 +39,17 @@ void main() {
       [for (final v in Verdict.values) v.label(en)],
       [
         'YES',
+        'OUT',
         'ALREADY IN',
+        'ONLY JUST OUT',
+        'ALREADY OUT',
+        'NOT IN YET',
+        'NO WAY BACK IN',
+        'NO SCAN OUT',
+        'FRONT ONLY',
+        'NOT YET',
+        'OVER',
+        'PASSES ONLY',
         'WRONG EVENT',
         'WRONG DAY',
         'NOT VALID',
@@ -40,10 +60,16 @@ void main() {
     );
   });
 
-  test('only a yes is green, and no answer without a verdict is red', () {
+  test('only what went through is green, and no answer without a verdict is '
+      'red', () {
     for (final verdict in Verdict.values) {
-      expect(verdict.ground == KadenzBrand.yesGround, verdict == Verdict.yes);
+      expect(
+        verdict.ground == KadenzBrand.yesGround,
+        verdict == Verdict.yes || verdict == Verdict.wentOut,
+      );
     }
+    // Out must not pass for in: its symbol is another one.
+    expect(Verdict.wentOut.symbol, isNot(Verdict.yes.symbol));
     expect(Verdict.notChecked.ground, KadenzBrand.paper);
     expect(Verdict.notInList.ground, KadenzBrand.paper);
   });

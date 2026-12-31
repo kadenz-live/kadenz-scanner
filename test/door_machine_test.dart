@@ -310,17 +310,17 @@ void main() {
     ) async {
       final rig = Rig(tester);
       await rig.open();
-      final admittedAt = rig.now().toUtc().add(const Duration(seconds: 1));
+      final sent = <Object?>[];
       var asked = 0;
-      rig.server.onCheck = (body) => ++asked == 1
-          ? never(body)
-          : rig.server.refuse(
-              'already_used',
-              ticket: {
-                'id': 't-good',
-                'checked_in_at': admittedAt.toIso8601String(),
-              },
-            );
+      // The server had let the ticket in: asked again under the same scan id it
+      // gives that answer once more.
+      rig.server.onCheck = (body) {
+        sent.add(body['scan_id']);
+        if (++asked == 1) return never(body);
+        return asked == 2
+            ? rig.server.admit()
+            : rig.server.refuse('already_used', ticket: {'id': 't-good'});
+      };
 
       await rig.see('good');
       await rig.hold('good', 4);
@@ -331,10 +331,13 @@ void main() {
       expect(rig.verdict, Verdict.yes);
       expect(rig.machine.inside, 138);
 
+      expect(sent[1], sent[0]);
+
       // The next showing of the same code is somebody else.
       await tester.pump(const Duration(seconds: 4));
       await rig.see('good');
       expect(rig.verdict, Verdict.alreadyIn);
+      expect(sent[2], isNot(sent[0]));
       await rig.close();
     });
 
@@ -372,9 +375,8 @@ void main() {
       expect(rig.server.count('tickets/validate'), 2);
       expect(rig.machine.history.entries.first.verdict, Verdict.yes);
       final queued = await rig.store.loadQueue('e1');
-      expect(queued.single.scanId, 'scan-1');
-      expect(queued.single.attemptedAt, isNotNull);
-      expect(queued.single.toWire().containsKey('attempted_at'), isFalse);
+      // Under the id the server was asked with: it knows if it let them in.
+      expect(queued.single.scanId, rig.server.bodies.last['scan_id']);
       await rig.close();
     });
 
@@ -605,36 +607,38 @@ void main() {
       await rig.close();
     });
 
-    testWidgets('report real doubles, not the app\'s own unanswered check', (
-      tester,
-    ) async {
+    testWidgets('report the doubles the server names, under the id it was '
+        'asked with', (tester) async {
       final rig = Rig(tester);
       await rig.open();
       final serverTime = rig.now().toUtc().add(const Duration(seconds: 1));
       rig.server.onCheck = never;
       await rig.see('good');
       await rig.hold('good', 10);
-      rig.server.onReconcile = (_) => rig.server.json({
-        'accepted_count': 0,
-        'conflicts': [
-          {
-            'ticket_id': 't-good',
-            'reason': 'already_used',
-            'already_checked_in_at': serverTime.toIso8601String(),
-          },
-          {
-            'ticket_id': 't-else',
-            'reason': 'already_used',
-            'already_checked_in_at': serverTime.toIso8601String(),
-          },
-        ],
-        'duplicates': <Object>[],
-      });
+      final asked = rig.server.bodies
+          .where((b) => b['payload'] == 'good')
+          .last['scan_id'];
+      Object? sent;
+      rig.server.onReconcile = (body) {
+        sent = ((body['scans'] as List).single as Map)['scan_id'];
+        return rig.server.json({
+          'accepted_count': 0,
+          'conflicts': [
+            {
+              'ticket_id': 't-else',
+              'reason': 'already_used',
+              'already_checked_in_at': serverTime.toIso8601String(),
+            },
+          ],
+          'duplicates': <Object>[],
+        });
+      };
       await tester.pump(const Duration(seconds: 11));
       await rig.flush();
 
+      // By that id the server knows its own answer from a double.
+      expect(sent, asked);
       expect(rig.machine.doubles!.conflicts.map((c) => c.ticketId), ['t-else']);
-      expect(rig.machine.doubles!.acceptedCount, 1);
       rig.machine.dismissDoubles();
       expect(rig.machine.doubles, isNull);
       await rig.close();
@@ -914,8 +918,11 @@ void _securityRules() {
       await list.prepareOffline();
       await list.validateOffline('good');
 
-      final at = (await store.loadQueue('e1')).single.scannedAt;
+      // The phone's own reading, and beside it what the server adds.
+      final scan = (await store.loadQueue('e1')).single;
+      final at = scan.scannedAt.add(scan.clockOffset);
       expect(at.difference(rig.now()).inMinutes.abs(), lessThan(2));
+      expect(scan.toWire()['clock_offset'], closeTo(-600, 60));
       expect((await store.serverOffset())!.inMinutes, closeTo(-10, 1));
       list.dispose();
       await rig.close();
@@ -970,20 +977,31 @@ void _securityRules() {
       await rig.close();
     });
 
-    testWidgets('unless it was this phone, whose answer got lost', (
+    testWidgets('a repeat after a lost answer carries the same scan id', (
       tester,
     ) async {
       final rig = Rig(tester);
       await rig.open();
-      final first = rig.now();
-      rig.server.onLetIn = (_) => rig.server.json(<String, Object>{}, 503);
+      final sent = <Object?>[];
+      rig.server.onLetIn = (body) {
+        sent.add(body['scan_id']);
+        return rig.server.json(<String, Object>{}, 503);
+      };
       unawaited(rig.machine.letIn('d1'));
       await rig.flush();
-      rig.server.onLetIn = (_) => rig.server.json(faster(first));
+      // The server gives its first answer again.
+      rig.server.onLetIn = (body) {
+        sent.add(body['scan_id']);
+        return rig.server.json({
+          'already_in': false,
+          'ticket': {'id': 'd1', 'number': 1, 'admitted': true},
+        });
+      };
       LetIn? result;
       unawaited(rig.machine.letIn('d1').then((r) => result = r));
       await rig.flush();
 
+      expect(sent[1], sent[0]);
       expect(result, LetIn.admitted);
       await rig.close();
     });

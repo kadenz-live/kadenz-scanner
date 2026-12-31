@@ -273,7 +273,6 @@ void main() {
           scannedAt: DateTime.utc(2027, 1, 16, 19),
           deviceId: 'dev-1',
           scanId: 'uuid-1',
-          attemptedAt: DateTime.utc(2027, 1, 16, 18, 59),
         );
 
         await api.reconcile('e1', [scan]);
@@ -284,10 +283,6 @@ void main() {
           'scanned_at': '2027-01-16T19:00:00.000Z',
           'device_id': 'dev-1',
         });
-        expect(
-          QueuedScan.fromJson(scan.toJson()).attemptedAt,
-          scan.attemptedAt,
-        );
       },
     );
 

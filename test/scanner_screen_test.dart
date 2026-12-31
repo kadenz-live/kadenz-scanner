@@ -353,7 +353,8 @@ void main() {
 
       expect(find.text('Kein Netz. Scann einfach weiter.'), findsOneWidget);
       expect(find.text('Die App trägt 1 Person später nach.'), findsOneWidget);
-      expect(find.text('Suche nur mit Netz'), findsOneWidget);
+      // The list knows the codes: one can still be typed.
+      expect(find.text('Code tippen'), findsOneWidget);
       expect(find.text('Name oder Code'), findsNothing);
 
       door.server.offline = false;
@@ -369,6 +370,33 @@ void main() {
       await settle(tester);
       expect(find.text('Netz ist wieder da.'), findsNothing);
       expect(find.text('Name oder Code'), findsOneWidget);
+      await leave(tester);
+    });
+
+    testWidgets('with a list without codes the search needs the network', (
+      tester,
+    ) async {
+      usePhone(tester);
+      late Script script;
+      final door = Door.make(
+        tester,
+        client: (clock) => (script = Script(clock)).client,
+      );
+      // As an older server sends it: no digests of ticket codes.
+      script.listExtra = {'event_id': door.event.id};
+      await tester.pumpWidget(
+        inApp(ScannerScreen(services: door.services, event: door.event)),
+      );
+      await settle(tester);
+      script.network = false;
+      door.camera.emit('nobody');
+      await settle(tester);
+      // The answer clears.
+      await tester.pump(const Duration(seconds: 15));
+      await settle(tester);
+
+      expect(find.text('Suche nur mit Netz'), findsOneWidget);
+      expect(find.text('Code tippen'), findsNothing);
       await leave(tester);
     });
 

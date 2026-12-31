@@ -44,6 +44,8 @@ class Door {
     bool signedIn = true,
     DateTime? start,
     http.Client Function(DateTime Function() clock)? client,
+    bool exits = false,
+    bool passes = false,
   }) {
     FlutterSecureStorage.setMockInitialValues({
       'device_id': 'dev-test',
@@ -57,7 +59,7 @@ class Door {
     final began = binding.clock.now();
     DateTime clock() => origin.add(binding.clock.now().difference(began));
 
-    final server = FakeServer(clock: clock);
+    final server = FakeServer(clock: clock, exits: exits, passes: passes);
     final http.Client transport = client?.call(clock) ?? server.client;
     final camera = FakeScanCamera();
     final feedback = RecordingFeedback();

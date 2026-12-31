@@ -36,8 +36,9 @@ class FakeApi extends ApiService {
   @override
   Future<ReconcileResult> reconcile(
     String eventId,
-    List<QueuedScan> scans,
-  ) async {
+    List<QueuedScan> scans, {
+    List<PassArrival> arrivals = const [],
+  }) async {
     if (shouldThrowOnReconcile) throw Exception('simulated network failure');
     reconciledWith = scans;
     await duringReconcile?.call();

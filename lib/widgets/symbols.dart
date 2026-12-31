@@ -13,7 +13,12 @@ enum Symbol {
   wifiOff(2),
   question(3.6),
   speaker(2),
-  backspace(2);
+  backspace(2),
+  enter(2.4),
+  leave(2.4),
+  door(2),
+  curtain(2),
+  camera(2);
 
   const Symbol(this.stroke);
   final double stroke;
@@ -115,6 +120,63 @@ enum Symbol {
           ..lineTo(8, 19)
           ..lineTo(2, 12)
           ..close();
+      // An arrow into the frame, and one out of it.
+      case Symbol.enter:
+        p
+          ..moveTo(13, 4)
+          ..lineTo(20, 4)
+          ..lineTo(20, 20)
+          ..lineTo(13, 20)
+          ..moveTo(3, 12)
+          ..lineTo(14, 12)
+          ..moveTo(10, 8)
+          ..lineTo(14, 12)
+          ..lineTo(10, 16);
+      case Symbol.leave:
+        p
+          ..moveTo(11, 4)
+          ..lineTo(4, 4)
+          ..lineTo(4, 20)
+          ..lineTo(11, 20)
+          ..moveTo(9, 12)
+          ..lineTo(21, 12)
+          ..moveTo(17, 8)
+          ..lineTo(21, 12)
+          ..lineTo(17, 16);
+      case Symbol.door:
+        p
+          ..moveTo(3, 21)
+          ..lineTo(21, 21)
+          ..moveTo(6, 21)
+          ..lineTo(6, 3)
+          ..lineTo(18, 3)
+          ..lineTo(18, 21)
+          ..moveTo(14.5, 12)
+          ..lineTo(14.5, 12.4);
+      case Symbol.curtain:
+        p
+          ..moveTo(3, 4)
+          ..lineTo(21, 4)
+          ..moveTo(5, 4)
+          ..cubicTo(5, 10, 8, 12, 11, 4)
+          ..moveTo(19, 4)
+          ..cubicTo(19, 10, 16, 12, 13, 4)
+          ..moveTo(5, 8)
+          ..lineTo(5, 21)
+          ..moveTo(19, 8)
+          ..lineTo(19, 21);
+      case Symbol.camera:
+        p
+          ..moveTo(3, 7)
+          ..lineTo(8, 7)
+          ..lineTo(10, 4.5)
+          ..lineTo(14, 4.5)
+          ..lineTo(16, 7)
+          ..lineTo(21, 7)
+          ..lineTo(21, 19)
+          ..lineTo(3, 19)
+          ..close()
+          ..addOval(Rect.fromCircle(center: const Offset(12, 13), radius: 3.5));
     }
     return p;
   }

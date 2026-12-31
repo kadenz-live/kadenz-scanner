@@ -6,6 +6,13 @@
 /// for the second
 /// step (any six digits but 000000), `passkey` offers only a passkey, `none`
 /// has no door, `short` gets a session that ends in an hour.
+///
+/// With [FakeServer.exits] the `ok` ticket can go out and come back in. With
+/// [FakeServer.passes] the event has passes; the `pass_…` payloads are a crew
+/// pass for backstage, so at the pit it is for the front only. Typed by hand:
+/// `TIX-FAKE-TICK-0001` and `PASS-FAKE-PASS-0001`.
+///
+/// Search: `bran` finds bookings, `mara` guests, `kim` passes.
 library;
 
 import 'dart:convert';
@@ -17,9 +24,27 @@ import 'package:http/testing.dart';
 import '../models/offline_manifest.dart';
 
 class FakeServer {
-  FakeServer({DateTime Function()? clock}) : _clock = clock ?? DateTime.now;
+  FakeServer({
+    DateTime Function()? clock,
+    this.exits = true,
+    this.passes = true,
+  }) : _clock = clock ?? DateTime.now;
 
   final DateTime Function() _clock;
+
+  final bool exits;
+  final bool passes;
+
+  static const String passCode = 'PASS-FAKEPASS0001';
+  static const String ticketCode = 'TIX-FAKETICK0001';
+
+  /// Where the holder of the `ok` ticket is: null before the first time in.
+  bool? _inside;
+  DateTime? _lastIn;
+  DateTime? _lastOut;
+
+  /// First answers by scan id, for a repeat.
+  final Map<String, http.Response> _answered = {};
 
   /// While true every request fails as without a network.
   bool offline = false;
@@ -35,6 +60,13 @@ class FakeServer {
   static const List<String> payloads = [
     'ok',
     'already_used',
+    'no_reentry',
+    'no_exit',
+    'scan_id_used',
+    'pass_ok',
+    'pass_not_yet',
+    'pass_over',
+    'pass_ended',
     'not_for_this_event',
     'door_closed',
     'revoked',
@@ -64,9 +96,21 @@ class FakeServer {
     if (path.endsWith('/scanner/events')) return _events();
     if (path.endsWith('/manifest')) return _manifest();
     if (path.endsWith('/tickets/validate')) {
-      return _validate(body['payload'] as String);
+      return _scan(body['payload'] as String, body);
     }
-    if (path.endsWith('/validate_code')) return _validate('fake:ok');
+    if (path.endsWith('/validate_code')) {
+      final code = body['code'] as String;
+      // With its kind, or the twelve characters of the pass alone.
+      final pass = code.startsWith('PASS-') || passCode.endsWith('-$code');
+      return _scan(pass ? 'fake:pass_ok' : 'fake:ok', body);
+    }
+    if (path.endsWith('/passes/admit')) return _scan('fake:pass_ok', body);
+    if (path.contains('/guest_invitations/')) {
+      return _admitGuest(
+        request.url.pathSegments[request.url.pathSegments.length - 2],
+        body['number'] as int,
+      );
+    }
     if (path.endsWith('/door_codes/search')) {
       return _search(body['q'] as String);
     }
@@ -144,6 +188,8 @@ class FakeServer {
       'venue': venue,
       'tickets_total': total,
       'tickets_used': used,
+      'exits': exits,
+      if (exits) 'reentry': 'scan',
     };
     final today = DateTime(now.year, now.month, now.day, 20);
     return _json({
@@ -171,10 +217,42 @@ class FakeServer {
 
   http.Response _manifest() {
     final now = _clock().toUtc();
-    Map<String, String> entry(String id, String payload, String status) => {
+    Map<String, Object> entry(String id, String payload, String status) => {
       'id': id,
       'digest': OfflineManifest.digestOf(payload),
+      'code_digest': OfflineManifest.codeDigestOf(
+        id == 't-ok' ? ticketCode : 'TIX-$id',
+      ),
       'status': status,
+      if (exits)
+        'state': status == 'used'
+            ? 'inside'
+            : _inside == null || id != 't-ok'
+            ? 'before'
+            : _inside!
+            ? 'inside'
+            : 'out',
+    };
+    Map<String, Object> pass(
+      String name, {
+      DateTime? from,
+      DateTime? until,
+      String status = 'active',
+    }) => {
+      'id': 'p-$name',
+      'digest': OfflineManifest.digestOf('fake:$name'),
+      'code_digest': OfflineManifest.codeDigestOf(
+        name == 'pass_ok' ? passCode : 'PASS-$name',
+      ),
+      'version': 1,
+      'kind': 'crew',
+      'areas': ['backstage'],
+      'valid_from': (from ?? now.subtract(const Duration(hours: 6)))
+          .toIso8601String(),
+      'valid_until': (until ?? now.add(const Duration(hours: 12)))
+          .toIso8601String(),
+      'status': status,
+      'event_name_id': 'n-$name',
     };
     return _json({
       'event_id': eventId,
@@ -183,11 +261,150 @@ class FakeServer {
       'generated_at': now.toIso8601String(),
       'valid_until': now.add(const Duration(days: 7)).toIso8601String(),
       'event_state': 'open',
+      'exits': exits,
+      if (exits) 'reentry': 'scan',
       'tickets': [
         entry('t-ok', 'fake:ok', 'active'),
         entry('t-used', 'fake:already_used', 'used'),
         entry('t-void', 'fake:revoked', 'void'),
       ],
+      if (passes)
+        'passes': [
+          pass('pass_ok'),
+          pass('pass_not_yet', from: now.add(const Duration(hours: 9))),
+          pass('pass_over', until: now.subtract(const Duration(hours: 1))),
+          pass('pass_ended', status: 'void'),
+        ],
+    });
+  }
+
+  /// One check: the answer says the way back, and the first answer of a scan id
+  /// is given again.
+  http.Response _scan(String payload, Map<String, dynamic> body) {
+    final name = payload.startsWith('fake:') ? payload.substring(5) : 'unknown';
+    final scanId = body['scan_id'] as String?;
+    final first = scanId == null ? null : _answered[scanId];
+    // "Let in anyway" asks again with the id of the question.
+    if (first != null && body['confirm'] != true) return first;
+
+    final place = body['place'] as String? ?? 'door';
+    final direction = body['direction'] as String?;
+    final http.Response answer;
+    if (name.startsWith('pass_') || name == 'front_only') {
+      answer = _pass(name, place);
+    } else if (place != 'door') {
+      answer = _json({
+        'ok': false,
+        'status': 'pass_only',
+        'message': 'pass_only',
+      }, 422);
+    } else if (name == 'ok' && exits && direction != null) {
+      answer = _comeAndGo(direction == 'out', body['confirm'] == true);
+    } else {
+      answer = _validate(payload);
+    }
+    final said = jsonDecode(answer.body) as Map<String, dynamic>;
+    final echoed = direction != null && said.containsKey('status')
+        ? _json({...said, 'direction': direction}, answer.statusCode)
+        : answer;
+    if (scanId != null && answer.statusCode < 500) _answered[scanId] = echoed;
+    return echoed;
+  }
+
+  Map<String, Object?> _ticket(String id, {int number = 2}) => {
+    'id': id,
+    'code': 'TIX-AAAABBBB7NE4',
+    'status': 'active',
+    'holder_name': 'Jule Brandt',
+    'number': number,
+    'source': 'free_place',
+    'ticket_type': {'id': null, 'name': 'Frei'},
+    'event': {
+      'id': eventId,
+      'title': 'Lautes Wochenende',
+      'starts_at': _clock()
+          .toUtc()
+          .add(const Duration(days: 20))
+          .toIso8601String(),
+    },
+  };
+
+  http.Response _comeAndGo(bool out, bool confirm) {
+    final now = _clock().toUtc();
+    final String status;
+    if (out) {
+      status = switch (_inside) {
+        true => 'went_out',
+        false => 'already_out',
+        null => 'not_in_yet',
+      };
+    } else if (_inside == null) {
+      status = 'ok';
+    } else if (_inside!) {
+      status = 'already_used';
+    } else if (!confirm &&
+        now.difference(_lastOut!) < const Duration(minutes: 2)) {
+      status = 'just_left';
+    } else {
+      status = 'returned';
+    }
+    switch (status) {
+      case 'ok' || 'returned':
+        if (status == 'ok') _used++;
+        _inside = true;
+        _lastIn = now;
+      case 'went_out':
+        _inside = false;
+        _lastOut = now;
+    }
+    final ok = const {'ok', 'returned', 'went_out'}.contains(status);
+    return _json({
+      'ok': ok,
+      'status': status,
+      'message': status,
+      'ticket': _ticket('t-ok'),
+      'last_in_at': ?_lastIn?.toIso8601String(),
+      'last_out_at': ?_lastOut?.toIso8601String(),
+    }, ok ? 200 : 422);
+  }
+
+  http.Response _pass(String name, String place) {
+    final now = _clock().toUtc();
+    final status = name == 'pass_ok' && place == 'pit' ? 'front_only' : name;
+    final ok = status == 'pass_ok';
+    return _json({
+      'ok': ok,
+      'status': status,
+      'message': status,
+      'ticket': null,
+      // A pass that no longer works tells nothing.
+      if (status != 'pass_ended')
+        'pass': {
+          'id': 'p-$name',
+          'event_name_id': 'n-$name',
+          'kind': 'crew',
+          'number': 0,
+          'companion': false,
+          'areas': ['backstage'],
+          'valid_from': now
+              .add(Duration(hours: status == 'pass_not_yet' ? 9 : -6))
+              .toIso8601String(),
+          'valid_until': now
+              .add(Duration(hours: status == 'pass_over' ? -1 : 12))
+              .toIso8601String(),
+          'name': 'Kim Sander',
+          'act': 'Pflasterkrawall',
+        },
+    }, ok ? 200 : 422);
+  }
+
+  http.Response _admitGuest(String invitation, int number) {
+    final id = 'g-$invitation-$number';
+    final already = !_admitted.add(id);
+    if (!already) _used++;
+    return _json({
+      'ticket': {'id': id, 'number': 1, 'admitted': true},
+      'already_in': already,
     });
   }
 
@@ -218,6 +435,8 @@ class FakeServer {
         }, code);
 
     switch (name) {
+      case 'no_reentry' || 'no_exit':
+        return refusal(name, ticket: ticket());
       case 'ok':
         _used++;
         return _json({
@@ -256,7 +475,27 @@ class FakeServer {
   }
 
   http.Response _search(String query) {
-    if (!query.toLowerCase().contains('bran')) {
+    final term = query.toLowerCase();
+    if (term.contains('mara')) return _guests();
+    if (passes && term.contains('kim')) {
+      return _json({
+        'bookings': <Object>[],
+        'passes': [
+          {
+            'event_name_id': 'n-pass_ok',
+            'name': 'Kim Sander',
+            'kind': 'crew',
+            'act': 'Pflasterkrawall',
+            'passes': [
+              {'id': 'p-pass_ok', 'number': 0},
+              {'id': 'p-pass_ok-1', 'number': 1},
+            ],
+          },
+        ],
+        'more': false,
+      });
+    }
+    if (!term.contains('bran')) {
       return _json({'bookings': <Object>[], 'more': false});
     }
     Map<String, Object> ticket(String id, int number) => {
@@ -280,6 +519,32 @@ class FakeServer {
       'more': false,
     });
   }
+
+  http.Response _guests() => _json({
+    'bookings': [
+      {
+        'id': 'gb1',
+        'name': 'Mara Stein',
+        'guest_of': 'Zeche Nord',
+        'companion': false,
+        'tickets': [
+          {'id': 'gt1', 'number': 1, 'admitted': _admitted.contains('gt1')},
+        ],
+      },
+    ],
+    'guests': [
+      {
+        'id': 'i1',
+        'name': 'Mara Holt',
+        'guest_of': 'Pflasterkrawall',
+        'open_numbers': [
+          for (final number in const [0, 1])
+            if (!_admitted.contains('g-i1-$number')) number,
+        ],
+      },
+    ],
+    'more': false,
+  });
 
   http.Response _letIn(String id) {
     if (_admitted.add(id)) _used++;

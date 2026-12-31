@@ -113,17 +113,7 @@ class _EventPickerScreenState extends State<EventPickerScreen> {
       await _services.store.noteEventStarts({
         for (final e in events) e.id: e.startsAt,
       });
-      await _services.store.saveEvents([
-        for (final e in events)
-          {
-            'id': e.id,
-            'title': e.title,
-            'starts_at': e.startsAt.toIso8601String(),
-            'venue': e.venue,
-            'tickets_total': e.ticketsTotal,
-            'tickets_used': e.ticketsUsed,
-          },
-      ]);
+      await _services.store.saveEvents([for (final e in events) e.toJson()]);
     } catch (_) {
       // Only a convenience for the next start without a network.
     }

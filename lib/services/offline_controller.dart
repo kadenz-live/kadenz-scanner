@@ -2,10 +2,12 @@ import 'dart:math';
 
 import 'package:flutter/foundation.dart';
 
+import '../models/door_way.dart';
 import '../models/offline_manifest.dart';
 import '../models/queued_scan.dart';
 import '../models/reconcile_result.dart';
 import '../models/validation_result.dart';
+import '../scanning/presence.dart';
 import 'api_service.dart';
 import 'manifest_verifier.dart';
 import 'offline_store.dart';
@@ -60,19 +62,31 @@ class OfflineController extends ChangeNotifier {
   /// with each validator, so that a new list loaded mid-scan forgets nothing.
   final Set<String> _admitted = <String>{};
 
-  /// Admitted on this phone and not yet known to the server.
+  /// Scanned on this phone and not yet known to the server.
   final Set<String> _pending = <String>{};
+
+  /// Of those, the ways in.
+  final Set<String> _pendingIn = <String>{};
+
+  /// What this phone last saw happen to each ticket. Shared like [_admitted].
+  final Map<String, LocalPresence> _presence = <String, LocalPresence>{};
+
+  int _firstQueued = 0;
+  ({int out, bool any})? _outside;
 
   /// The latest server time seen: a clock set back does not go behind it.
   DateTime? _latest;
 
   bool _withdrawn = false;
 
-  bool isPending(String ticketId) => _pending.contains(ticketId);
+  bool isPending(String ticketId) => _pendingIn.contains(ticketId);
 
   /// Whether this phone has let the ticket in, or knows that it is in.
   bool hasAdmitted(String ticketId) =>
-      _admitted.contains(ticketId) || _pending.contains(ticketId);
+      _admitted.contains(ticketId) || _pendingIn.contains(ticketId);
+
+  /// A random id for one scan.
+  String newScanId() => _newScanId();
 
   /// How far the phone may seem to be before the list was made.
   static const Duration clockSlack = Duration(minutes: 5);
@@ -86,9 +100,24 @@ class OfflineController extends ChangeNotifier {
     return latest != null && latest.isAfter(time) ? latest : time;
   }
 
+  Future<Direction> takeWay() async =>
+      Direction.fromWire(await _store.takeWay(eventId));
+
+  Future<void> saveWay(Direction way) => _store.saveWay(eventId, way.wire);
+
+  /// Null until somebody said where this phone stands.
+  Future<Place?> storedPlace() async {
+    final value = await _store.place(eventId);
+    return value == null ? null : Place.fromWire(value);
+  }
+
+  Future<void> savePlace(Place place) => _store.savePlace(eventId, place.name);
+
   /// Keeps the difference to the server and the time reached.
   Future<void> noteTime() async {
     final time = _latest = now();
+    // The morning may have passed.
+    _outside = null;
     if (api.hasServerTime) await _store.saveServerOffset(api.serverOffset);
     await _store.saveLatestTime(time);
   }
@@ -119,6 +148,52 @@ class OfflineController extends ChangeNotifier {
   bool get isReady => _manifest != null;
   bool get isBusy => _busy;
   int get queuedCount => _queued;
+
+  /// Waiting scans that let somebody in for the first time.
+  int get queuedFirstEntries => _firstQueued;
+
+  /// How the list says the way back works.
+  Reentry? get reentry => _manifest?.reentry;
+  Reentry? get reentryBefore => _manifest?.reentryBefore;
+  DateTime? get reentryChangedAt => _manifest?.reentryChangedAt;
+  bool get listSaysExits => _manifest?.exits ?? false;
+  bool get hasPasses => _manifest?.passes.isNotEmpty ?? false;
+
+  /// Whether some typed codes can be checked without a network.
+  bool get typesCodes =>
+      hasPasses || (_manifest?.listsTicketCodes ?? false);
+
+  /// How many are outside now, as far as this phone knows, and whether anybody
+  /// was ever scanned out. No count for fire safety.
+  ({int out, bool any}) get outside => _outside ??= _countOutside();
+
+  ({int out, bool any}) _countOutside() {
+    final manifest = _manifest;
+    final listed = <String>{};
+    var out = 0;
+    var any = _presence.values.any((p) => p.everOut);
+    if (manifest != null) {
+      final at = now();
+      for (final entry in manifest.entries) {
+        listed.add(entry.id);
+        if (entry.state == null) continue;
+        any = any || entry.state == 'out' || entry.lastOutAt != null;
+        final standing = standingOf(
+          entry,
+          manifest,
+          now: at,
+          local: _presence[entry.id],
+          pending: _pending.contains(entry.id),
+          admittedHere: _admitted.contains(entry.id),
+        );
+        if (standing.state == Inside.out) out++;
+      }
+    }
+    for (final entry in _presence.entries) {
+      if (entry.value.out && !listed.contains(entry.key)) out++;
+    }
+    return (out: out, any: any);
+  }
   DateTime? get manifestGeneratedAt => _manifest?.generatedAt;
   int get manifestTicketCount => _manifest?.ticketCount ?? 0;
 
@@ -166,11 +241,37 @@ class OfflineController extends ChangeNotifier {
 
   Future<void> _loadQueueState() async {
     final queue = await _store.loadQueue(eventId);
-    _queued = (await _own(queue)).length;
+    final own = await _own(queue);
+    final arrivals = await _ownArrivals();
+    _queued = own.length + arrivals.length;
+    _firstQueued = own
+        .where((s) => s.firstEntry && s.direction != Direction.leave.wire)
+        .length;
     _pending
       ..clear()
       ..addAll(queue.map((s) => s.ticketId));
+    _pendingIn
+      ..clear()
+      ..addAll([
+        for (final s in queue)
+          if (s.direction != Direction.leave.wire) s.ticketId,
+      ]);
     _admitted.addAll(await _store.admittedTicketIds(eventId));
+    for (final e in (await _store.presence(eventId)).entries) {
+      final held = _presence[e.key];
+      if (held == null || held.at.isBefore(e.value.at)) {
+        _presence[e.key] = e.value;
+      }
+    }
+    _outside = null;
+  }
+
+  Future<List<PassArrival>> _ownArrivals() async {
+    final account = await api.accountId();
+    return [
+      for (final a in await _store.loadArrivals(eventId))
+        if (a.accountId == null || a.accountId == account) a,
+    ];
   }
 
   /// The scans of the signed-in account. Scans without an account were queued
@@ -198,8 +299,11 @@ class OfflineController extends ChangeNotifier {
     _validator = OfflineValidator(
       manifest,
       alreadyScanned: _admitted,
+      presence: _presence,
+      pending: _pending,
       clock: now,
     );
+    _outside = null;
   }
 
   /// Signature policy plus the event binding: a signature proves the server
@@ -278,16 +382,59 @@ class OfflineController extends ChangeNotifier {
   Future<void> recordAdmission(String ticketId, DateTime? at) async {
     _admitted.add(ticketId);
     await _store.markAdmitted(eventId, ticketId, at);
+    final justNow =
+        at == null || !at.isBefore(now().subtract(const Duration(seconds: 1)));
+    await _keepPresence(ticketId, out: false, at: justNow ? _sinceList() : at);
   }
 
-  /// Validate a scan offline and queue it on acceptance.
+  /// The server says the holder is inside: the list does not let anybody in on
+  /// this ticket until it knows better.
+  Future<void> recordInside(String ticketId) =>
+      _keepPresence(ticketId, out: false, at: _sinceList());
+
+  /// This phone scanned the holder out.
+  Future<void> recordExit(String ticketId) =>
+      _keepPresence(ticketId, out: true, at: _sinceList());
+
+  /// Now, and never before the list was made: what happens here happens after
+  /// it, also where the clocks differ by a moment.
+  DateTime _sinceList() {
+    final time = now();
+    final made = _manifest?.generatedAt;
+    return made == null || time.isAfter(made)
+        ? time
+        : made.add(const Duration(milliseconds: 1));
+  }
+
+  Future<void> _keepPresence(
+    String ticketId, {
+    required bool out,
+    required DateTime at,
+  }) async {
+    final value = LocalPresence(
+      out: out,
+      at: at,
+      everOut: out || (_presence[ticketId]?.everOut ?? false),
+    );
+    _presence[ticketId] = value;
+    _outside = null;
+    await _store.savePresence(eventId, ticketId, value);
+    notifyListeners();
+  }
+
+  /// Validate a scan offline and queue it where the server has to learn of it.
   ///
-  /// [attemptedAt] is the server time of an earlier online check of this code
-  /// that got no answer. The result's ticket carries `checked_in_at` when this
-  /// phone knows when the ticket went in.
+  /// [scanId] is that of an earlier online check of this code that got no
+  /// answer: the server then knows the two as one. [typed] is a `PASS-…` code.
+  /// The result's ticket carries `checked_in_at` when this phone knows when the
+  /// ticket went in.
   Future<ValidationResult> validateOffline(
     String qrToken, {
-    DateTime? attemptedAt,
+    String? scanId,
+    Direction way = Direction.enter,
+    Place place = Place.door,
+    bool confirm = false,
+    bool typed = false,
   }) async {
     final validator = _validator;
     if (validator == null) {
@@ -305,39 +452,99 @@ class OfflineController extends ChangeNotifier {
         message: 'manifest_stale',
       );
     }
-    final outcome = validator.validate(qrToken);
-    final ticketId = outcome.acceptedTicketId;
+    final outcome = typed
+        ? validator.validateCode(
+            qrToken,
+            way: way,
+            place: place,
+            confirm: confirm,
+          )
+        : validator.validate(
+            qrToken,
+            way: way,
+            place: place,
+            confirm: confirm,
+          );
+    final arrived = outcome.arrivedNameId;
+    if (arrived != null) await _noteArrival(arrived);
+
+    final ticketId = outcome.queuedTicketId;
     if (ticketId != null) {
+      final first = outcome.result.status == 'ok';
       _pending.add(ticketId);
+      if (way == Direction.enter) _pendingIn.add(ticketId);
       _queued += 1;
+      if (first) _firstQueued += 1;
+      _outside = null;
       final account = await api.accountId();
+      final phone = _clock();
+      var offset = now().difference(phone);
+      var scannedAt = phone;
+      // The server takes a way only together with the code from the QR, which a
+      // typed code is not: such an entry names the ticket by its id alone and
+      // carries the corrected time. The server counts it as a way in.
+      // It does not take a difference of more than a day either.
+      if (typed || offset.abs() > const Duration(days: 1)) {
+        scannedAt = now();
+        offset = Duration.zero;
+      }
       await _store.enqueue(
         eventId,
         QueuedScan(
           accountId: account,
           ticketId: ticketId,
-          scannedAt: now(),
+          scannedAt: scannedAt,
+          clockOffset: offset,
           deviceId: deviceId,
-          scanId: _newScanId(),
-          attemptedAt: attemptedAt,
+          scanId: scanId ?? _newScanId(),
+          direction: typed ? null : way.wire,
+          confirm: confirm && !typed,
+          listLoadedAt: validator.manifest.generatedAt,
+          token: typed ? null : qrToken,
+          firstEntry: first,
         ),
+        admits: outcome.accepted,
       );
+      final seen = _presence[ticketId];
+      if (seen != null && outcome.result.ok) {
+        await _store.savePresence(eventId, ticketId, seen);
+      }
       notifyListeners();
-      return outcome.result;
     }
 
-    final known = outcome.result.ticketId;
-    if (outcome.result.status != 'already_used' || known == null) {
-      return outcome.result;
-    }
+    final result = outcome.result;
+    final known = result.ticketId;
+    if (result.status != 'already_used' || known == null) return result;
     final at = (await _store.admittedAt(eventId))[known];
     return ValidationResult(
       ok: false,
-      status: outcome.result.status,
-      message: outcome.result.message,
-      ticket: {'id': known, 'checked_in_at': ?at?.toIso8601String()},
+      status: result.status,
+      message: result.message,
+      ticket: {...?result.ticket, 'checked_in_at': ?at?.toIso8601String()},
+      lastInAt: result.lastInAt,
     );
   }
+
+  /// Once per name and day of the event: all that is kept about a pass.
+  Future<void> _noteArrival(String eventNameId) async {
+    final at = now();
+    // A night counts to the evening before until six.
+    final day = at.toLocal().subtract(const Duration(hours: 6));
+    await _store.addArrival(
+      eventId,
+      PassArrival(
+        eventNameId: eventNameId,
+        scannedAt: at,
+        accountId: await api.accountId(),
+      ),
+      '${day.year}-${day.month}-${day.day}',
+    );
+    await _loadQueueState();
+    notifyListeners();
+  }
+
+  /// How many arrivals the server reads in one go.
+  static const int _arrivalsAtOnce = 2000;
 
   /// Push the queue of the signed-in account to the server. On success the
   /// scans that were sent leave the queue and the conflict list is returned for
@@ -347,50 +554,21 @@ class OfflineController extends ChangeNotifier {
     _setBusy(true);
     try {
       final queue = await _own(await _store.loadQueue(eventId));
-      if (queue.isEmpty) {
+      final arrivals = (await _ownArrivals()).take(_arrivalsAtOnce).toList();
+      if (queue.isEmpty && arrivals.isEmpty) {
         await _loadQueueState();
         return const ReconcileResult(acceptedCount: 0, conflicts: []);
       }
-      final result = await api.reconcile(eventId, queue);
+      final result = await api.reconcile(eventId, queue, arrivals: arrivals);
       await _store.removeFromQueue(eventId, queue);
+      await _store.removeArrivals(eventId, arrivals);
       await _loadQueueState();
       _offline = false;
-      return _withoutOwnAttempts(queue, result);
+      return result;
     } finally {
       _setBusy(false);
     }
   }
-
-  /// A check that got no answer may still have admitted the ticket on the
-  /// server. The list then admitted the same guest, and reconcile reports a
-  /// conflict that is no second person. Those count as accepted.
-  ReconcileResult _withoutOwnAttempts(
-    List<QueuedScan> sent,
-    ReconcileResult result,
-  ) {
-    final attempts = {
-      for (final scan in sent) scan.ticketId: ?scan.attemptedAt,
-    };
-    final others = result.conflicts.where((c) {
-      final attempt = attempts[c.ticketId];
-      final at = c.alreadyCheckedInAt;
-      return !(c.reason == 'already_used' &&
-          attempt != null &&
-          at != null &&
-          at.isAfter(attempt.subtract(ownAttemptBefore)) &&
-          at.isBefore(attempt.add(ownAttemptAfter)));
-    }).toList();
-    return ReconcileResult(
-      acceptedCount:
-          result.acceptedCount + result.conflicts.length - others.length,
-      conflicts: others,
-    );
-  }
-
-  /// How far the server's check-in time may lie around an unanswered attempt
-  /// for the admission to count as that attempt's.
-  static const Duration ownAttemptBefore = Duration(seconds: 5);
-  static const Duration ownAttemptAfter = Duration(seconds: 40);
 
   bool _disposed = false;
 

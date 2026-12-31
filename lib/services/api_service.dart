@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
 import '../models/door_search.dart';
+import '../models/door_way.dart';
 import '../models/queued_scan.dart';
 import '../models/reconcile_result.dart';
 import '../models/scanner_event.dart';
@@ -114,25 +115,51 @@ class ApiService {
   Future<ValidationResult> validate({
     required String payload,
     String? eventId,
+    Direction direction = Direction.enter,
+    Place place = Place.door,
+    String? scanId,
+    String? deviceId,
+    bool confirm = false,
   }) async {
     final res = await _post('tickets/validate', timeouts.check, {
       'payload': payload,
       'event_id': ?eventId,
+      ..._way(direction, place, scanId, deviceId, confirm),
     });
     return _verdict(res);
   }
 
-  /// A typed `TIX-…` code; the server resolves it and runs the same check as
-  /// for a camera scan.
+  /// A typed `TIX-…` or `PASS-…` code; the server resolves it and runs the same
+  /// check as for a camera scan.
   Future<ValidationResult> validateByCode({
     required String eventId,
     required String code,
+    Direction direction = Direction.enter,
+    Place place = Place.door,
+    String? scanId,
+    String? deviceId,
+    bool confirm = false,
   }) async {
     final res = await _post('events/$eventId/validate_code', timeouts.check, {
       'code': code,
+      ..._way(direction, place, scanId, deviceId, confirm),
     });
     return _verdict(res);
   }
+
+  static Map<String, Object?> _way(
+    Direction direction,
+    Place place,
+    String? scanId,
+    String? deviceId,
+    bool confirm,
+  ) => {
+    'direction': direction.wire,
+    'place': place.name,
+    'scan_id': ?scanId,
+    'device_id': ?deviceId,
+    if (confirm) 'confirm': true,
+  };
 
   /// A part of a name (three letters or more) or a whole code.
   Future<DoorSearchResult> searchDoor(String eventId, String query) async {
@@ -152,15 +179,21 @@ class ApiService {
   /// last went in, where the server says it.
   Future<({bool alreadyIn, DateTime? lastIn})> letIn(
     String eventId,
-    String doorCodeId,
-  ) async {
+    String doorCodeId, {
+    String? scanId,
+    String? deviceId,
+  }) async {
     final url = await _url('events/$eventId/door_codes/$doorCodeId');
     final headers = await _headers();
     final res = await _send(
       () => _client.put(
         url,
         headers: headers,
-        body: jsonEncode({'admitted': true}),
+        body: jsonEncode({
+          'admitted': true,
+          'scan_id': ?scanId,
+          'device_id': ?deviceId,
+        }),
       ),
       timeouts.check,
     );
@@ -179,6 +212,53 @@ class ApiService {
       throw UnexpectedAnswerException(res.statusCode);
     }
     return (alreadyIn: answer.alreadyIn, lastIn: answer.lastIn);
+  }
+
+  /// Issues the ticket of an invited guest and lets them in.
+  Future<({String ticketId, bool alreadyIn, DateTime? lastIn})> admitGuest(
+    String eventId,
+    String invitationId,
+    int number, {
+    String? scanId,
+  }) async {
+    final res = await _post(
+      'events/$eventId/guest_invitations/$invitationId/admit',
+      timeouts.check,
+      {'number': number, 'scan_id': ?scanId},
+    );
+    _ensureOk(res);
+    final answer = _decode(res, (body) {
+      final ticket = body['ticket'] as Map;
+      final time = body['last_in_at'];
+      return (
+        ticketId: ticket['id'] as String,
+        admitted: ticket['admitted'] == true,
+        alreadyIn: body['already_in'] == true,
+        lastIn: time is String ? DateTime.tryParse(time) : null,
+      );
+    });
+    if (!answer.admitted && !answer.alreadyIn) {
+      throw UnexpectedAnswerException(res.statusCode);
+    }
+    return (
+      ticketId: answer.ticketId,
+      alreadyIn: answer.alreadyIn,
+      lastIn: answer.lastIn,
+    );
+  }
+
+  /// A pass found by name, answered like a scanned one.
+  Future<ValidationResult> admitPass(
+    String eventId,
+    String passId,
+    Place place,
+  ) async {
+    final res = await _post('passes/admit', timeouts.check, {
+      'event_id': eventId,
+      'pass_id': passId,
+      'place': place.name,
+    });
+    return _verdict(res);
   }
 
   /// Parse a validate/validate_code response into a [ValidationResult] that is
@@ -211,6 +291,13 @@ class ApiService {
       status: result.status,
       message: result.message,
       ticket: result.ticket,
+      pass: result.pass,
+      direction: result.direction,
+      repeat: result.repeat,
+      lastInAt: result.lastInAt,
+      lastOutAt: result.lastOutAt,
+      reentryBefore: result.reentryBefore,
+      reentryChangedAt: result.reentryChangedAt,
     );
   }
 
@@ -230,10 +317,13 @@ class ApiService {
   /// Push the offline scan queue back to the server for reconciliation.
   Future<ReconcileResult> reconcile(
     String eventId,
-    List<QueuedScan> scans,
-  ) async {
+    List<QueuedScan> scans, {
+    List<PassArrival> arrivals = const [],
+  }) async {
     final res = await _post('events/$eventId/reconcile', timeouts.reconcile, {
       'scans': scans.map((s) => s.toWire()).toList(),
+      if (arrivals.isNotEmpty)
+        'passes_arrived': arrivals.map((a) => a.toWire()).toList(),
     });
     _ensureOk(res);
     return _decode(res, ReconcileResult.fromJson);

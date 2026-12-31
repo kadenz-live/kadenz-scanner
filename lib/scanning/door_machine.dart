@@ -4,10 +4,12 @@
 /// The rules it keeps:
 ///
 /// * A code that stays in view counts once.
-/// * A check that got no answer is repeated while the code is still in view.
-///   If the server then says "already used" for exactly that attempt, the
-///   answer is yes: it was this phone that let the ticket in.
-/// * A ticket this phone has let in is never a second yes.
+/// * A check that got no answer is repeated while the code is still in view,
+///   with the same scan id: the server then gives its first answer again.
+/// * A ticket this phone has let in is never a second first entry. Coming back
+///   after a way out is another answer, and only the server or the list know it.
+/// * The way is always said. An answer that does not repeat it is never a yes,
+///   and the way never changes by itself.
 /// * Once the server says this account may not work this door, the list goes
 ///   and the door closes.
 /// * Scans waiting on this phone are sent before the server is asked again.
@@ -21,6 +23,8 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 
 import '../models/door_search.dart';
+import '../models/door_way.dart';
+import '../models/offline_manifest.dart';
 import '../models/reconcile_result.dart';
 import '../models/scan_status.dart';
 import '../models/scanner_event.dart';
@@ -48,9 +52,10 @@ final class Answered extends DoorState {
   const Answered(
     this.outcome, {
     required this.serial,
-    required this.key,
+    required this.asked,
     this.retrying = false,
     this.held = false,
+    this.silent = false,
   });
 
   final Outcome outcome;
@@ -58,8 +63,14 @@ final class Answered extends DoorState {
   /// Changes with every new answer: the cue to play sound and vibration.
   final int serial;
 
+  /// What was checked, and how.
+  final ScanRequest asked;
+
   /// The code or typed text that was checked.
-  final String key;
+  String get key => asked.value;
+
+  /// The first answer shown again: no second sound.
+  final bool silent;
 
   /// The app is still asking by itself.
   final bool retrying;
@@ -80,6 +91,15 @@ enum LetIn {
   otherDay,
   gone,
   failed,
+
+  /// The guest's voucher was used meanwhile.
+  used,
+
+  /// The invitation was taken back or is over.
+  ended,
+
+  /// No guests are let in at the moment.
+  paused,
 }
 
 @immutable
@@ -130,17 +150,41 @@ class DoorTiming {
   final Duration readFor;
 }
 
-class _Request {
-  const _Request(this.value, {this.typed = false});
+/// One check, with the way and place it was asked for.
+class ScanRequest {
+  ScanRequest(
+    this.value, {
+    this.typed = false,
+    this.way,
+    this.place,
+    this.confirm = false,
+    this.byButton = false,
+    this.scanId,
+  });
+
   final String value;
   final bool typed;
+
+  /// Set when the check starts, from what the phone says then.
+  Direction? way;
+  Place? place;
+  final bool confirm;
+
+  /// Asked by the button of an answer: nothing repeats by itself.
+  final bool byButton;
+  String? scanId;
+
+  /// Changes whenever the way or the place is switched.
+  int? epoch;
+
+  String get attempt => '${way?.wire}|${place?.name}|$value';
 }
 
-/// An online check that got no answer, in server time.
+/// A scan id that still waits for its answer.
 class _Attempt {
-  const _Attempt(this.from, this.to);
-  final DateTime from;
-  final DateTime to;
+  _Attempt(this.scanId, this.at);
+  final String scanId;
+  DateTime at;
 }
 
 class DoorMachine extends ChangeNotifier {
@@ -152,7 +196,11 @@ class DoorMachine extends ChangeNotifier {
     this.timing = const DoorTiming(),
   }) : _clock = clock ?? DateTime.now,
        _serverUsed = event.ticketsUsed,
-       _total = event.ticketsTotal {
+       _total = event.ticketsTotal,
+       _exits = event.exits,
+       _reentry = event.reentry,
+       _reentryBefore = event.reentryBefore,
+       _reentryChangedAt = event.reentryChangedAt {
     list.addListener(_notify);
   }
 
@@ -186,7 +234,20 @@ class DoorMachine extends ChangeNotifier {
   DateTime? _listLoadedAt;
 
   final Map<String, DateTime> _seen = <String, DateTime>{};
-  final Map<String, List<_Attempt>> _unanswered = <String, List<_Attempt>>{};
+  final Map<String, _Attempt> _unanswered = <String, _Attempt>{};
+
+  /// The last answer of the server for each check, for a repeat.
+  final Map<String, ({Outcome outcome, ScanStatus status})> _shown = {};
+
+  Direction _way = Direction.enter;
+  Place? _place;
+  bool _askPlaceAgain = false;
+  int _epoch = 0;
+
+  bool _exits;
+  Reentry _reentry;
+  Reentry? _reentryBefore;
+  DateTime? _reentryChangedAt;
 
   Timer? _clearTimer;
   Timer? _retryTimer;
@@ -215,17 +276,66 @@ class DoorMachine extends ChangeNotifier {
   ReconcileResult? get doubles => _doubles;
 
   int get waiting => list.queuedCount;
+
+  /// Everybody let in for the first time.
   int get inside => _serverUsed + _admittedSince;
   int get total => _total;
+
+  bool get exits => _exits || list.listSaysExits;
+  Reentry get reentry => (_offline ? list.reentry : null) ?? _reentry;
+
+  /// Whether people are scanned out tonight, or have been.
+  bool get countsExits =>
+      (exits && reentry == Reentry.scan) || list.outside.any;
+
+  /// Null until somebody was scanned out. No count for fire safety.
+  int? get insideNow {
+    final outside = list.outside;
+    if (!outside.any) return null;
+    final now = inside - outside.out;
+    return now < 0 ? 0 : now;
+  }
+
+  /// The place is asked for only where the event has passes.
+  bool get hasPasses => list.hasPasses;
+  bool get askPlace => hasPasses && (_place == null || _askPlaceAgain);
+
+  Place get place =>
+      list.isReady && !list.hasPasses ? Place.door : _place ?? Place.door;
+
+  /// Backstage and at the pit there is no way in or out.
+  Direction get way => place == Place.door ? _way : Direction.enter;
+
+  /// A phone that stands on "out" keeps its switch: nothing turns it back by
+  /// itself.
+  bool get showWays =>
+      place == Place.door &&
+      ((exits && reentry == Reentry.scan) || _way == Direction.leave);
+
+  void setWay(Direction value) {
+    if (value == _way) return;
+    _way = value;
+    _epoch++;
+    dismiss();
+    unawaited(list.saveWay(value));
+  }
+
+  void setPlace(Place value) {
+    _place = value;
+    _askPlaceAgain = false;
+    _epoch++;
+    dismiss();
+    unawaited(list.savePlace(value));
+  }
 
   /// Restores the stored list, sends what waits, loads a fresh list and starts
   /// the heartbeat.
   Future<void> open() async {
-    _restored = list.restore();
+    _restored = _restore();
     await _restored;
     if (_gone) return;
     if (list.queuedCount > 0) {
-      _admittedSince = list.queuedCount;
+      _admittedSince = list.queuedFirstEntries;
       await _sendWaiting();
     }
     if (_closed) return;
@@ -235,10 +345,18 @@ class DoorMachine extends ChangeNotifier {
     if (!_closed) _scheduleBeat();
   }
 
+  Future<void> _restore() async {
+    await list.restore();
+    _way = await list.takeWay();
+    _place = await list.storedPlace();
+    _notify();
+  }
+
   /// A scan source reports [payload]: the camera today, any [Stream] of codes.
   /// The same code reported again while it stays in view changes nothing.
   void see(String payload) {
-    if (_closed || _paused || payload.isEmpty) return;
+    // Nothing is checked before the phone knows where it stands.
+    if (_closed || _paused || payload.isEmpty || askPlace) return;
     final now = _clock();
     final last = _seen[payload];
     if (last != null && now.difference(last) < timing.inView) {
@@ -257,13 +375,44 @@ class DoorMachine extends ChangeNotifier {
     _seen
       ..removeWhere((_, at) => now.difference(at) >= timing.inView)
       ..[payload] = now;
-    unawaited(_check(_Request(payload), 1));
+    unawaited(_check(ScanRequest(payload), 1));
   }
 
-  /// A whole `TIX-…` code typed by hand.
+  /// A whole code typed by hand: `TIX-…`, `PASS-…` or the twelve characters
+  /// alone.
   Future<void> typed(String code) async {
     if (_closed || _inFlight) return;
-    await _check(_Request(code, typed: true), 1);
+    await _check(ScanRequest(code, typed: true), 1);
+  }
+
+  /// The button on the answer with this [serial].
+  Future<void> act(int serial) async {
+    final current = _state;
+    if (current is! Answered || current.serial != serial) return;
+    if (_closed || _inFlight) return;
+    final action = current.outcome.action;
+    if (action == null) return;
+    final asked = current.asked;
+    final next = switch (action) {
+      AnswerAction.goesOut => ScanRequest(
+        asked.value,
+        typed: asked.typed,
+        way: Direction.leave,
+        place: asked.place,
+        byButton: true,
+      ),
+      // The same scan id: it is the answer to the server's own question.
+      AnswerAction.comeInAnyway => ScanRequest(
+        asked.value,
+        typed: asked.typed,
+        way: Direction.enter,
+        place: asked.place,
+        confirm: true,
+        byButton: true,
+        scanId: asked.scanId,
+      ),
+    };
+    await _check(next, 1);
   }
 
   Future<DoorSearchResult> search(String query) async {
@@ -278,47 +427,131 @@ class DoorMachine extends ChangeNotifier {
     }
   }
 
-  /// Lets one free place in by name. Repeating it after a lost answer is safe.
+  /// Lets one free place in by name. Repeating it after a lost answer is safe:
+  /// it carries the same scan id.
   Future<LetIn> letIn(String doorCodeId) async {
     await _restored;
     if (_closed) return LetIn.failed;
     if (list.hasAdmitted(doorCodeId)) return LetIn.alreadyIn;
     // Apart from scanned codes, which cannot start like this.
     final key = 'let-in:$doorCodeId';
-    final startedAt = _clock();
-    final ({bool alreadyIn, DateTime? lastIn}) answer;
+    final scanId = _scanIdFor(key);
+    final answer = await _byName(
+      key,
+      () => api.letIn(
+        event.id,
+        doorCodeId,
+        scanId: scanId,
+        deviceId: list.deviceId,
+      ),
+    );
+    final value = answer.value;
+    if (value == null) return answer.failure;
+    return _admittedByName(doorCodeId, value.alreadyIn, value.lastIn);
+  }
+
+  /// Issues the ticket of an invited guest and lets them in. [number] is 0 for
+  /// the guest, above that for who comes along.
+  Future<({LetIn outcome, String? ticketId})> admitGuest(
+    String invitationId,
+    int number,
+  ) async {
+    await _restored;
+    if (_closed) return (outcome: LetIn.failed, ticketId: null);
+    final key = 'guest:$invitationId:$number';
+    final scanId = _scanIdFor(key);
+    final answer = await _byName(
+      key,
+      () => api.admitGuest(event.id, invitationId, number, scanId: scanId),
+    );
+    final value = answer.value;
+    if (value == null) return (outcome: answer.failure, ticketId: null);
+    return (
+      outcome: await _admittedByName(
+        value.ticketId,
+        value.alreadyIn,
+        value.lastIn,
+      ),
+      ticketId: value.ticketId,
+    );
+  }
+
+  /// Lets the holder of a pass through by name. The answer is shown like that
+  /// of a scan; only where there is none does this say why.
+  Future<LetIn> admitPass(String passId) async {
+    await _restored;
+    if (_closed || _inFlight) return LetIn.failed;
+    final asked = ScanRequest(
+      'pass:$passId',
+      typed: true,
+      way: way,
+      place: place,
+    )..epoch = _epoch;
+    final answer = await _byName(
+      asked.value,
+      () => api.admitPass(event.id, passId, asked.place!),
+    );
+    final result = answer.value;
+    if (result == null) return answer.failure;
+    final outcome = _passAnswer(asked, result);
+    if (outcome == null) return LetIn.failed;
+    _answer(asked, outcome);
+    return LetIn.admitted;
+  }
+
+  /// One call for somebody found by name. What goes wrong is never a verdict.
+  Future<({T? value, LetIn failure})> _byName<T>(
+    String key,
+    Future<T> Function() call,
+  ) async {
+    ({T? value, LetIn failure}) failed(LetIn why) =>
+        (value: null, failure: why);
     try {
-      answer = await api.letIn(event.id, doorCodeId);
+      final value = await call();
+      _unanswered.remove(key);
+      return (value: value, failure: LetIn.failed);
     } on NoNetworkException {
-      _remember(key, startedAt);
+      _touch(key);
       if (list.isReady) _goOffline();
-      return LetIn.noNetwork;
-    } on ServerSilentException catch (e) {
-      if (e.statusCode != 429) _remember(key, startedAt);
-      return LetIn.noAnswer;
+      return failed(LetIn.noNetwork);
+    } on ServerSilentException {
+      _touch(key);
+      return failed(LetIn.noAnswer);
     } on SessionEndedException {
       _endSession();
-      return LetIn.failed;
+      return failed(LetIn.failed);
     } on ForbiddenException {
       _loseAccess();
-      return LetIn.failed;
+      return failed(LetIn.failed);
     } on UnexpectedAnswerException catch (e) {
-      if (e.code == 'door_closed') return LetIn.otherDay;
-      return e.statusCode == 404 ? LetIn.gone : LetIn.failed;
+      _unanswered.remove(key);
+      return failed(switch (e.code) {
+        'door_closed' => LetIn.otherDay,
+        'invitation_used' => LetIn.used,
+        'invitation_ended' => LetIn.ended,
+        'invitation_paused' => LetIn.paused,
+        _ => e.statusCode == 404 ? LetIn.gone : LetIn.failed,
+      });
     } on ApiException {
-      return LetIn.failed;
+      return failed(LetIn.failed);
     }
-    final attempts = _takeAttempts(key);
-    if (answer.alreadyIn && !_wasOurs(attempts, answer.lastIn)) {
+  }
+
+  Future<LetIn> _admittedByName(
+    String ticketId,
+    bool alreadyIn,
+    DateTime? lastIn,
+  ) async {
+    if (alreadyIn) {
       history.push(Verdict.alreadyIn, _clock());
       _notify();
-      await list.recordAdmission(doorCodeId, answer.lastIn);
+      await list.recordAdmission(ticketId, lastIn);
       return LetIn.someoneFaster;
     }
     _admittedSince++;
     history.push(Verdict.yes, _clock());
     _notify();
-    await list.recordAdmission(doorCodeId, list.now());
+    await list.recordAdmission(ticketId, list.now());
     return LetIn.admitted;
   }
 
@@ -338,8 +571,9 @@ class DoorMachine extends ChangeNotifier {
       Answered(
         current.outcome,
         serial: current.serial,
-        key: current.key,
+        asked: current.asked,
         retrying: current.retrying,
+        silent: current.silent,
         held: true,
       ),
     );
@@ -373,13 +607,17 @@ class DoorMachine extends ChangeNotifier {
 
   // --- checking ------------------------------------------------------------
 
-  Future<void> _check(_Request request, int attempt) async {
+  Future<void> _check(ScanRequest request, int attempt) async {
     _inFlight = true;
     _clearTimer?.cancel();
     _retryTimer?.cancel();
     if (attempt == 1) _show(const Checking());
     try {
       await _restored;
+      request
+        ..way ??= way
+        ..place ??= place
+        ..epoch ??= _epoch;
       // The server has to know what this phone already let in.
       if (!_offline && list.queuedCount > 0) {
         await _sendWaiting().timeout(
@@ -407,15 +645,34 @@ class DoorMachine extends ChangeNotifier {
     }
   }
 
-  Future<void> _checkOnline(_Request request, int attempt) async {
-    final startedAt = _clock();
+  Future<void> _checkOnline(ScanRequest request, int attempt) async {
+    final key = request.attempt;
+    final given = request.scanId;
+    if (given != null) _unanswered[key] = _Attempt(given, _clock());
+    final scanId = request.scanId = _scanIdFor(key);
     final ValidationResult result;
     try {
       result = request.typed
-          ? await api.validateByCode(eventId: event.id, code: request.value)
-          : await api.validate(payload: request.value, eventId: event.id);
+          ? await api.validateByCode(
+              eventId: event.id,
+              code: request.value,
+              direction: request.way!,
+              place: request.place!,
+              scanId: scanId,
+              deviceId: list.deviceId,
+              confirm: request.confirm,
+            )
+          : await api.validate(
+              payload: request.value,
+              eventId: event.id,
+              direction: request.way!,
+              place: request.place!,
+              scanId: scanId,
+              deviceId: list.deviceId,
+              confirm: request.confirm,
+            );
     } on NoNetworkException {
-      _remember(request.value, startedAt);
+      _touch(key);
       _goOffline();
       if (list.isReady) {
         await _checkWithList(request);
@@ -424,16 +681,17 @@ class DoorMachine extends ChangeNotifier {
       }
       return;
     } on ServerSilentException catch (e) {
+      _touch(key);
       // "Too many requests" is an answer: nothing was checked.
-      if (e.statusCode != 429) _remember(request.value, startedAt);
-      if (attempt < timing.attemptsBeforeList ||
+      if (e.statusCode == 429 ||
+          attempt < timing.attemptsBeforeList ||
           !list.isReady ||
           request.typed) {
         _failed(request, attempt, Reason.serverSilent);
         return;
       }
       _goOffline();
-      if (_stillThere(request)) {
+      if (request.byButton || _stillThere(request)) {
         await _checkWithList(request);
       } else {
         _answer(
@@ -455,61 +713,210 @@ class DoorMachine extends ChangeNotifier {
       _answer(request, Outcome(Verdict.notChecked, reason: reason));
       return;
     }
+    _unanswered.remove(key);
     if (!_gone) await _answerOnline(request, result);
   }
 
-  Future<void> _answerOnline(_Request request, ValidationResult result) async {
-    if (list.queuedCount == 0) _offline = false;
-    final attempts = _takeAttempts(request.value);
-    final status = result.scanStatus;
-    final id = result.ticketId;
+  static const Outcome _unreadable = Outcome(
+    Verdict.notChecked,
+    reason: Reason.unknownAnswer,
+  );
 
-    if (result.ok && status == ScanStatus.ok) {
-      // Let in on this phone before, whatever the server knows of it.
-      if (id != null && list.hasAdmitted(id)) {
-        final since = (await list.admissionTimes())[id];
-        _answer(request, _withTicket(Verdict.alreadyIn, result, since: since));
-        return;
-      }
-      await _admit(request, result);
-    } else if (status == ScanStatus.alreadyUsed &&
-        !(id != null && list.hasAdmitted(id)) &&
-        _wasOurs(attempts, result.checkedInAt)) {
-      await _admit(request, result);
-    } else {
-      _answer(request, _refusal(request, result));
+  Future<void> _answerOnline(
+    ScanRequest request,
+    ValidationResult result,
+  ) async {
+    if (list.queuedCount == 0) _offline = false;
+    final status = result.scanStatus;
+    final out = request.way == Direction.leave;
+    final echoed = result.direction == request.way!.wire;
+
+    // A server that does not say the way back has not understood it: it would
+    // take a way out for a way in.
+    final saysWhere =
+        status == ScanStatus.alreadyUsed ||
+        status == ScanStatus.alreadyOut ||
+        status == ScanStatus.notInYet ||
+        status == ScanStatus.justLeft ||
+        status == ScanStatus.noReentry ||
+        status == ScanStatus.noExit;
+    final yes =
+        status == ScanStatus.ok ||
+        status == ScanStatus.returned ||
+        status == ScanStatus.wentOut ||
+        status == ScanStatus.passOk;
+    final wrongWay =
+        (status == ScanStatus.wentOut && !out) ||
+        (out &&
+            (status == ScanStatus.ok || status == ScanStatus.returned));
+    if ((yes && (!result.ok || !echoed)) ||
+        (out && saysWhere && !echoed) ||
+        wrongWay) {
+      _answer(request, _unreadable);
+      return;
     }
+
+    final passAnswer = _passAnswer(request, result);
+    if (passAnswer != null) {
+      _answer(request, passAnswer);
+      return;
+    }
+
+    final key = request.attempt;
+    final shown = _shown[key];
+    if (result.repeat && shown != null && shown.status == status) {
+      _answer(request, shown.outcome, silent: true);
+      return;
+    }
+
+    final id = result.ticketId;
+    Outcome outcome;
+    Future<void> Function()? then;
+    switch (status) {
+      case ScanStatus.ok
+          when !result.repeat && id != null && list.hasAdmitted(id):
+        // Let in on this phone before, whatever the server knows of it.
+        final since = (await list.admissionTimes())[id];
+        outcome = _withTicket(
+          Verdict.alreadyIn,
+          request,
+          result,
+          since: since,
+        );
+      case ScanStatus.ok || ScanStatus.returned:
+        if (status == ScanStatus.ok && !result.repeat) _admittedSince++;
+        outcome = _withTicket(
+          Verdict.yes,
+          request,
+          result,
+          reason: status == ScanStatus.returned ? Reason.back : Reason.none,
+        );
+        if (id != null) then = () => list.recordAdmission(id, list.now());
+      case ScanStatus.wentOut:
+        outcome = _withTicket(Verdict.wentOut, request, result);
+        if (id != null) then = () => list.recordExit(id);
+      case ScanStatus.alreadyUsed:
+        final free =
+            result.source == 'free_place' || result.source == 'guest';
+        outcome = _withTicket(
+          Verdict.alreadyIn,
+          request,
+          result,
+          since: result.lastInAt ?? result.checkedInAt,
+          action: echoed && !out && free && _canGoOut(request.place!)
+              ? AnswerAction.goesOut
+              : null,
+        );
+        if (id != null && echoed && !out) then = () => list.recordInside(id);
+      default:
+        outcome = _refusal(request, result);
+    }
+    _shown[key] = (outcome: outcome, status: status);
+    _answer(request, outcome);
+    await then?.call();
   }
 
-  Future<void> _admit(_Request request, ValidationResult result) async {
-    _admittedSince++;
-    _answer(request, _withTicket(Verdict.yes, result));
-    final id = result.ticketId;
-    if (id != null) await list.recordAdmission(id, list.now());
+  bool _canGoOut(Place at) =>
+      at == Place.door && exits && reentry == Reentry.scan;
+
+  /// Every answer about a pass, or null for one about a ticket.
+  Outcome? _passAnswer(ScanRequest request, ValidationResult result) {
+    final at = request.place!;
+    final named = OfflineManifest.namesPass(request.value) == true ||
+        request.value.startsWith('PASS-') ||
+        request.value.startsWith('pass:');
+    final info = PassInfo(
+      kind: result.passKind ?? '',
+      name: result.passName,
+      act: result.passAct,
+      outlet: result.passOutlet,
+      companion: result.passNumber > 0,
+      areas: result.passAreas,
+      validFrom: result.passValidFrom,
+      validUntil: result.passValidUntil,
+    );
+    Outcome of(Verdict verdict, [Reason reason = Reason.none]) =>
+        Outcome(verdict, reason: reason, pass: info, place: at);
+    return switch (result.scanStatus) {
+      ScanStatus.passOk => result.ok ? of(Verdict.yes) : _unreadable,
+      ScanStatus.frontOnly => of(Verdict.frontOnly),
+      ScanStatus.passNotYet => of(Verdict.passNotYet),
+      ScanStatus.passOver => of(Verdict.passOver),
+      ScanStatus.passEnded => of(Verdict.notValid, Reason.passEnded),
+      ScanStatus.passOnly => of(Verdict.passOnly),
+      ScanStatus.notForThisEvent when named => of(Verdict.otherEvent),
+      ScanStatus.invalidPlace => _wrongPlace(),
+      _ => null,
+    };
+  }
+
+  /// The server does not know this place: ask again.
+  Outcome _wrongPlace() {
+    _askPlaceAgain = true;
+    return const Outcome(Verdict.notChecked, reason: Reason.appTooOld);
   }
 
   Outcome _withTicket(
     Verdict verdict,
+    ScanRequest request,
     ValidationResult result, {
+    Reason reason = Reason.none,
     DateTime? since,
+    AnswerAction? action,
   }) => Outcome(
     verdict,
+    reason: reason,
     holderName: result.holderName.isEmpty ? null : result.holderName,
     number: result.number,
     ticketType: result.ticketTypeName.isEmpty ? null : result.ticketTypeName,
     guestOf: result.guestOf,
-    since: verdict == Verdict.alreadyIn ? since ?? result.checkedInAt : null,
+    since: since,
+    action: action,
+    place: request.place!,
+    reentry: exits ? reentry : null,
+    stampBefore: _stampBefore(
+      result.reentryBefore == null
+          ? _reentryBefore
+          : Reentry.fromWire(result.reentryBefore),
+      result.reentryChangedAt ?? _reentryChangedAt,
+    ),
   );
 
-  Outcome _refusal(_Request request, ValidationResult result) {
+  /// Once the host switched away from stamps, one from before is still good.
+  DateTime? _stampBefore(Reentry? before, DateTime? changedAt) =>
+      before == Reentry.stamp && reentry != Reentry.stamp ? changedAt : null;
+
+  Outcome _refusal(ScanRequest request, ValidationResult result) {
     final noTicket = Outcome(
       Verdict.noTicket,
       reason: request.typed ? Reason.typedUnknown : Reason.none,
     );
     Outcome notValid(Reason reason) =>
         Outcome(Verdict.notValid, reason: reason);
+    Outcome since(Verdict verdict, AnswerAction? action) => _withTicket(
+      verdict,
+      request,
+      result,
+      since: result.lastOutAt,
+      action: action,
+    );
     return switch (result.scanStatus) {
-      ScanStatus.alreadyUsed => _withTicket(Verdict.alreadyIn, result),
+      ScanStatus.justLeft => since(
+        Verdict.justLeft,
+        AnswerAction.comeInAnyway,
+      ),
+      ScanStatus.alreadyOut => since(Verdict.alreadyOut, null),
+      ScanStatus.notInYet => _withTicket(Verdict.notInYet, request, result),
+      ScanStatus.noReentry => _withTicket(Verdict.noReentry, request, result),
+      ScanStatus.noExit => _withTicket(Verdict.noExit, request, result),
+      ScanStatus.scanIdUsed => const Outcome(
+        Verdict.notChecked,
+        reason: Reason.scanAgain,
+      ),
+      ScanStatus.invalidDirection || ScanStatus.invalidScanId => const Outcome(
+        Verdict.notChecked,
+        reason: Reason.appTooOld,
+      ),
       ScanStatus.notForThisEvent => const Outcome(Verdict.otherEvent),
       ScanStatus.doorClosed => Outcome(
         Verdict.otherDay,
@@ -522,65 +929,137 @@ class DoorMachine extends ChangeNotifier {
       ScanStatus.eventNotScannable => notValid(Reason.held),
       ScanStatus.eventCutoffReached => notValid(Reason.over),
       ScanStatus.unknown || ScanStatus.invalidSignature => noTicket,
-      // `ok` without `ok: true` is as unreadable as a status from the future.
-      ScanStatus.ok || ScanStatus.unrecognised => const Outcome(
-        Verdict.notChecked,
-        reason: Reason.unknownAnswer,
-      ),
+      // A yes without `ok: true` is as unreadable as a status from the future.
+      ScanStatus.ok ||
+      ScanStatus.returned ||
+      ScanStatus.wentOut ||
+      ScanStatus.alreadyUsed ||
+      ScanStatus.passOk ||
+      ScanStatus.frontOnly ||
+      ScanStatus.passNotYet ||
+      ScanStatus.passOver ||
+      ScanStatus.passEnded ||
+      ScanStatus.passOnly ||
+      ScanStatus.invalidPlace ||
+      ScanStatus.unrecognised => _unreadable,
     };
   }
 
-  Future<void> _checkWithList(_Request request) async {
-    if (request.typed) {
+  Future<void> _checkWithList(ScanRequest request) async {
+    _dropOldAttempts();
+    final at = request.place!;
+    final result = await list.validateOffline(
+      request.value,
+      scanId: _unanswered[request.attempt]?.scanId ?? request.scanId,
+      way: request.way!,
+      place: at,
+      confirm: request.confirm,
+      typed: request.typed,
+    );
+    if (_accessLost) return;
+    if (result.status == 'needs_network') {
       _answer(
         request,
         const Outcome(Verdict.notChecked, reason: Reason.codeNeedsNetwork),
       );
       return;
     }
-    _dropOldAttempts();
-    final result = await list.validateOffline(
-      request.value,
-      attemptedAt: _unanswered[request.value]?.first.from,
+    final listAt = list.manifestGeneratedAt;
+    final free = result.source == 'free_place';
+    final stamp = _stampBefore(list.reentryBefore, list.reentryChangedAt);
+
+    Outcome of(
+      Verdict verdict, {
+      Reason reason = Reason.none,
+      DateTime? since,
+      AnswerAction? action,
+    }) => Outcome(
+      verdict,
+      reason: reason,
+      since: since,
+      listAt: listAt,
+      action: action,
+      place: at,
+      reentry: exits ? reentry : null,
+      stampBefore: stamp,
+      pass: result.pass == null
+          ? null
+          : PassInfo(
+              kind: result.passKind ?? '',
+              areas: result.passAreas,
+              validFrom: result.passValidFrom,
+              validUntil: result.passValidUntil,
+            ),
     );
-    if (_accessLost) return;
-    final at = list.manifestGeneratedAt;
+
     final Outcome outcome;
     switch (result.status) {
       case 'ok':
         _admittedSince++;
-        _unanswered.remove(request.value);
-        outcome = Outcome(Verdict.yes, listAt: at);
+        outcome = of(Verdict.yes);
+      case 'returned':
+        outcome = of(Verdict.yes, reason: Reason.back);
+      case 'pass_ok':
+        outcome = of(Verdict.yes);
+      case 'went_out':
+        outcome = of(Verdict.wentOut);
       case 'already_used':
-        _unanswered.remove(request.value);
-        outcome = Outcome(
+        outcome = of(
           Verdict.alreadyIn,
-          since: result.checkedInAt,
-          listAt: at,
+          since: result.lastInAt ?? result.checkedInAt,
+          action:
+              !request.typed &&
+                  request.way == Direction.enter &&
+                  free &&
+                  _canGoOut(at)
+              ? AnswerAction.goesOut
+              : null,
         );
+      case 'just_left':
+        outcome = of(
+          Verdict.justLeft,
+          since: result.lastOutAt,
+          action: AnswerAction.comeInAnyway,
+        );
+      case 'already_out':
+        outcome = of(Verdict.alreadyOut, since: result.lastOutAt);
+      case 'not_in_yet':
+        outcome = of(Verdict.notInYet);
+      case 'no_reentry':
+        outcome = of(Verdict.noReentry);
+      case 'no_exit':
+        outcome = of(Verdict.noExit);
+      case 'front_only':
+        outcome = of(Verdict.frontOnly);
+      case 'pass_not_yet':
+        outcome = of(Verdict.passNotYet);
+      case 'pass_over':
+        outcome = of(Verdict.passOver);
+      case 'pass_ended':
+        outcome = of(Verdict.notValid, reason: Reason.passEnded);
+      case 'pass_only':
+        outcome = of(Verdict.passOnly);
       case 'void':
-        outcome = Outcome(
-          Verdict.notValid,
-          reason: Reason.listInvalid,
-          listAt: at,
-        );
+        outcome = of(Verdict.notValid, reason: Reason.listInvalid);
       case 'not_found':
-        outcome = Outcome(Verdict.notInList, listAt: at);
+        outcome = of(Verdict.notInList);
       case 'unreadable':
-        outcome = const Outcome(
-          Verdict.notChecked,
-          reason: Reason.unknownAnswer,
-        );
+        outcome = _unreadable;
       case 'manifest_stale':
         outcome = const Outcome(Verdict.notChecked, reason: Reason.listTooOld);
       default:
         outcome = const Outcome(Verdict.notChecked, reason: Reason.noList);
     }
+    _unanswered.remove(request.attempt);
     _answer(request, outcome);
   }
 
-  void _failed(_Request request, int attempt, Reason reason) {
-    final retry = !request.typed && !_paused;
+  void _failed(ScanRequest request, int attempt, Reason reason) {
+    final retry =
+        !request.typed &&
+        !request.byButton &&
+        !_paused &&
+        request.epoch == _epoch;
     _answer(
       request,
       Outcome(Verdict.notChecked, reason: reason),
@@ -599,47 +1078,34 @@ class DoorMachine extends ChangeNotifier {
     });
   }
 
-  bool _stillThere(_Request request) {
+  bool _stillThere(ScanRequest request) {
     final last = _seen[request.value];
     return last != null && _clock().difference(last) < timing.inView;
   }
 
-  DateTime _serverTime(DateTime phone) => phone.toUtc().add(api.serverOffset);
-
-  /// Each attempt keeps its own times: a repeat does not stretch an earlier
-  /// one.
-  void _remember(String key, DateTime startedAt) {
+  /// The scan id of the check [key], the same until it got an answer.
+  String _scanIdFor(String key) {
     _dropOldAttempts();
-    (_unanswered[key] ??= []).add(
-      _Attempt(_serverTime(startedAt), _serverTime(_clock())),
+    final held = _unanswered[key] ??= _Attempt(list.newScanId(), _clock());
+    held.at = _clock();
+    return held.scanId;
+  }
+
+  void _touch(String key) => _unanswered[key]?.at = _clock();
+
+  void _dropOldAttempts() {
+    final now = _clock();
+    _unanswered.removeWhere(
+      (_, attempt) => now.difference(attempt.at) > timing.keepAttempt,
     );
   }
 
-  void _dropOldAttempts() {
-    final now = _serverTime(_clock());
-    _unanswered.removeWhere((_, attempts) {
-      attempts.removeWhere((a) => now.difference(a.to) > timing.keepAttempt);
-      return attempts.isEmpty;
-    });
-  }
-
-  /// The unanswered attempts for [key], once: one admission gives one yes.
-  List<_Attempt> _takeAttempts(String key) {
-    _dropOldAttempts();
-    return _unanswered.remove(key) ?? const [];
-  }
-
-  bool _wasOurs(List<_Attempt> attempts, DateTime? checkedInAt) =>
-      checkedInAt != null &&
-      attempts.any(
-        (a) =>
-            checkedInAt.isAfter(
-              a.from.subtract(OfflineController.ownAttemptBefore),
-            ) &&
-            checkedInAt.isBefore(a.to.add(OfflineController.ownAttemptAfter)),
-      );
-
-  void _answer(_Request request, Outcome outcome, {bool retrying = false}) {
+  void _answer(
+    ScanRequest request,
+    Outcome outcome, {
+    bool retrying = false,
+    bool silent = false,
+  }) {
     if (_gone || _accessLost) return;
     final current = _state;
     final repeat =
@@ -649,7 +1115,7 @@ class DoorMachine extends ChangeNotifier {
         current.outcome.verdict == outcome.verdict &&
         current.outcome.reason == outcome.reason;
     if (!repeat) {
-      history.push(outcome.verdict, _clock());
+      if (!silent) history.push(outcome.verdict, _clock());
       _answeredAt = _clock();
     }
     final held = screenReader || (repeat && current.held);
@@ -658,12 +1124,13 @@ class DoorMachine extends ChangeNotifier {
       Answered(
         outcome,
         serial: repeat ? current.serial : ++_serial,
-        key: request.value,
+        asked: request,
         retrying: retrying,
         held: held,
+        silent: silent,
       ),
     );
-    if (!retrying && !held) _clearLater(outcome.verdict);
+    if (!retrying && !held) _clearLater(outcome);
   }
 
   /// Stops asking; the answer on screen clears like any other.
@@ -674,17 +1141,22 @@ class DoorMachine extends ChangeNotifier {
       Answered(
         current.outcome,
         serial: current.serial,
-        key: current.key,
+        asked: current.asked,
         held: current.held,
       ),
     );
-    if (!current.held) _clearLater(current.outcome.verdict);
+    if (!current.held) _clearLater(current.outcome);
   }
 
-  void _clearLater(Verdict verdict) {
+  void _clearLater(Outcome outcome) {
     _clearTimer?.cancel();
+    // A yes is quick; one with something to read or to tap stays.
+    final quick =
+        outcome.verdict == Verdict.yes &&
+        outcome.pass == null &&
+        outcome.reason != Reason.back;
     _clearTimer = Timer(
-      verdict == Verdict.yes ? timing.yesFor : timing.otherFor,
+      quick ? timing.yesFor : timing.otherFor,
       () => _show(const Watching()),
     );
   }
@@ -840,7 +1312,11 @@ class DoorMachine extends ChangeNotifier {
         if (e.id != event.id) continue;
         _serverUsed = e.ticketsUsed;
         _total = e.ticketsTotal;
-        _admittedSince = list.queuedCount;
+        _admittedSince = list.queuedFirstEntries;
+        _exits = e.exits;
+        _reentry = e.reentry;
+        _reentryBefore = e.reentryBefore;
+        _reentryChangedAt = e.reentryChangedAt;
       }
       _notify();
       return true;

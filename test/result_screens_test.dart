@@ -26,6 +26,7 @@ void main() {
               eventTitle: 'Pflasterkrawall',
               now: DateTime(2027, 1, 16, 20, 44),
               retrying: retrying,
+              onAction: () {},
             ),
           ),
         ),

@@ -4,8 +4,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../l10n/app_localizations.dart';
+import '../models/door_way.dart';
 import '../scanning/verdict.dart';
 import '../theme/brand.dart';
+import '../widgets/focus_ring.dart';
 import '../widgets/symbols.dart';
 import '../widgets/type.dart';
 import 'scanner_status_labels.dart';
@@ -21,6 +23,7 @@ class ResultView extends StatefulWidget {
     this.retrying = false,
     this.serial = 0,
     this.onTap,
+    this.onAction,
   });
 
   final Outcome outcome;
@@ -33,6 +36,9 @@ class ResultView extends StatefulWidget {
 
   /// Holds or closes the answer.
   final VoidCallback? onTap;
+
+  /// The button of an answer that has one.
+  final VoidCallback? onAction;
 
   /// Below this height the answer is set tighter, so that the word and the
   /// name still show: a phone held sideways.
@@ -79,20 +85,32 @@ class _ResultViewState extends State<ResultView> {
     final since = outcome.since == null
         ? null
         : l.resultSince(clockTime(outcome.since!, l.localeName));
+    final pass = outcome.pass;
+    // A yes to a pass looks unlike a visitor's: kind, name and three fields.
+    final passYes = verdict == Verdict.yes && pass != null;
+    final visitorYes = verdict == Verdict.yes && pass == null;
     final announcement = [
       verdict.label(l),
+      if (outcome.reason == Reason.back) l.resultBack,
       ?since,
-      if (verdict == Verdict.yes) ?outcome.holderName,
-      if (verdict == Verdict.yes && outcome.number != null)
+      if (passYes) ...[
+        pass.kindWord(l),
+        ?pass.nameLine(l),
+        ?pass.from,
+        ...pass.placesSpoken(l),
+      ],
+      if (visitorYes) ?outcome.holderName,
+      if (visitorYes && outcome.number != null)
         l.resultTicketNumber(outcome.number!),
-      if (verdict == Verdict.yes) ?outcome.ticketType,
+      if (visitorYes) ?outcome.ticketType,
       if (outcome.guestOf case final host?) l.resultGuestOf(host),
+      ?text.name,
       ?text.detail,
       ?text.say,
       ?text.note,
     ].join('. ').replaceAll('..', '.');
 
-    return AnnotatedRegion<SystemUiOverlayStyle>(
+    final panel = AnnotatedRegion<SystemUiOverlayStyle>(
       value: light ? SystemUiOverlayStyle.dark : SystemUiOverlayStyle.light,
       child: Semantics(
         key: ValueKey('announcement_${widget.serial}'),
@@ -137,7 +155,16 @@ class _ResultViewState extends State<ResultView> {
                             children: [
                               Column(
                                 crossAxisAlignment: CrossAxisAlignment.stretch,
-                                children: verdict == Verdict.yes
+                                children: passYes
+                                    ? _passTop(
+                                        l,
+                                        pass,
+                                        ink,
+                                        width,
+                                        height,
+                                        scale,
+                                      )
+                                    : visitorYes
                                     ? _yesTop(l, ink, width, height, scale)
                                     : _otherTop(
                                         l,
@@ -151,7 +178,15 @@ class _ResultViewState extends State<ResultView> {
                               ),
                               Padding(
                                 padding: const EdgeInsets.only(top: 12),
-                                child: verdict == Verdict.yes
+                                child: passYes
+                                    ? _passBottom(
+                                        l,
+                                        pass,
+                                        width,
+                                        scale,
+                                        text,
+                                      )
+                                    : visitorYes
                                     ? _yesBottom(l, ink, text)
                                     : _say(ink, text),
                               ),
@@ -166,6 +201,31 @@ class _ResultViewState extends State<ResultView> {
             ),
           ),
         ),
+      ),
+    );
+
+    final action = outcome.action;
+    if (action == null) return panel;
+    // Below the answer, outside its one sentence, so that it can be reached.
+    return ColoredBox(
+      color: verdict.ground,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Expanded(child: panel),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(24, 0, 24, 12),
+            child: _ActionButton(
+              label: switch (action) {
+                AnswerAction.goesOut => l.actionGoesOut,
+                AnswerAction.comeInAnyway => l.actionComeInAnyway,
+              },
+              ground: verdict.ground,
+              ink: ink,
+              onPressed: widget.onAction,
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -221,12 +281,114 @@ class _ResultViewState extends State<ResultView> {
       ),
       SizedBox(height: short ? 2 : 14),
       Headline(name ?? l.resultOnePerson, size: short ? 32 : 50, color: ink),
+      if (outcome.reason == Reason.back)
+        Text(
+          l.resultBack,
+          style: KadenzBrand.text(21, weight: FontWeight.w600, color: ink),
+        ),
       if (outcome.guestOf case final host?)
         Text(
           l.resultGuestOf(host),
           style: KadenzBrand.text(18, weight: FontWeight.w600, color: ink),
         ),
     ];
+  }
+
+  List<Widget> _passTop(
+    AppLocalizations l,
+    PassInfo pass,
+    Color ink,
+    double width,
+    double height,
+    double scale,
+  ) {
+    final short = height < ResultView.shortPanel;
+    // The same yes, then what the pass is: word for word the largest first.
+    final word = outcome.verdict.label(l);
+    final style = KadenzBrand.display(100);
+    final check = short ? 48.0 : 72.0;
+    final size = fitSize(
+      word,
+      style,
+      width - check - 8,
+      math.min(_wordSize(180, scale), height * (short ? 0.3 : 0.28)),
+    );
+    final kind = pass.kindWord(l);
+    final name = pass.nameLine(l);
+    return [
+      Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Text(
+            word,
+            textScaler: TextScaler.noScaling,
+            style: KadenzBrand.display(size, color: ink, height: 1.16),
+          ),
+          SymbolIcon(Symbol.check, size: check, color: ink),
+        ],
+      ),
+      Headline(kind, size: short ? 30 : 50, color: ink),
+      if (name != null) Headline(name, size: short ? 24 : 34, color: ink),
+      if (pass.from case final from?)
+        Text(
+          from,
+          style: KadenzBrand.text(18, weight: FontWeight.w600, color: ink),
+        ),
+    ];
+  }
+
+  /// All three places, always in the same order; where the pass is no good the
+  /// field is dashed and its icon crossed out.
+  Widget _passBottom(
+    AppLocalizations l,
+    PassInfo pass,
+    double width,
+    double scale,
+    OutcomeText text,
+  ) {
+    final ink = outcome.verdict.ink;
+    // Side by side only while the longest word still fits its field.
+    final rows = scale > 1.3 || width < 260;
+    final fields = [
+      for (final place in Place.values)
+        _PlaceField(
+          place: place,
+          good: pass.goodFor(place),
+          ink: ink,
+          ground: outcome.verdict.ground,
+          wide: rows,
+        ),
+    ];
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const SizedBox(height: 10),
+        _rule(ink),
+        if (rows)
+          for (final field in fields)
+            Padding(padding: const EdgeInsets.only(bottom: 8), child: field)
+        else
+          IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                for (final (index, field) in fields.indexed) ...[
+                  if (index > 0) const SizedBox(width: 8),
+                  Expanded(child: field),
+                ],
+              ],
+            ),
+          ),
+        if (text.note case final note?)
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: Text(
+              note,
+              style: KadenzBrand.text(16, weight: FontWeight.w600, color: ink),
+            ),
+          ),
+      ],
+    );
   }
 
   Widget _rule(Color ink) => Container(
@@ -285,6 +447,11 @@ class _ResultViewState extends State<ResultView> {
     final style = KadenzBrand.display(100);
     final max = math.min(_wordSize(142, scale), height * (short ? 0.36 : 0.24));
     final detail = [
+      if (text.name case final name?)
+        Padding(
+          padding: EdgeInsets.only(top: short ? 2 : 8),
+          child: Headline(name, size: short ? 24 : 34, color: ink),
+        ),
       if (text.detail case final detail?)
         Padding(
           padding: EdgeInsets.only(top: short ? 2 : 8),
@@ -369,4 +536,185 @@ class _ResultViewState extends State<ResultView> {
       ],
     );
   }
+}
+
+/// One of the three places of a pass.
+class _PlaceField extends StatelessWidget {
+  const _PlaceField({
+    required this.place,
+    required this.good,
+    required this.ink,
+    required this.ground,
+    required this.wide,
+  });
+
+  final Place place;
+  final bool good;
+  final Color ink;
+  final Color ground;
+
+  /// Icon beside the word instead of above it.
+  final bool wide;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context)!;
+    final color = good ? ground : ink;
+    final label = place.label(l);
+    const size = 30.0;
+    final icon = SizedBox.square(
+      dimension: size,
+      child: Stack(
+        children: [
+          SymbolIcon(place.symbol, size: size, color: color),
+          if (!good)
+            CustomPaint(
+              size: const Size.square(size),
+              painter: _Strike(color),
+            ),
+        ],
+      ),
+    );
+    final word = LayoutBuilder(
+      builder: (context, box) {
+        final style = KadenzBrand.text(
+          15,
+          weight: FontWeight.w600,
+          color: color,
+        );
+        final wanted = MediaQuery.textScalerOf(context).scale(15);
+        return Text(
+          label,
+          textAlign: wide ? TextAlign.start : TextAlign.center,
+          textScaler: TextScaler.noScaling,
+          style: style.copyWith(
+            fontSize: fitSize(label, style, box.maxWidth, wanted),
+          ),
+        );
+      },
+    );
+    final content = wide
+        ? Row(
+            children: [
+              icon,
+              const SizedBox(width: 12),
+              Expanded(child: word),
+            ],
+          )
+        : Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [icon, const SizedBox(height: 4), _Sized(child: word)],
+          );
+    return CustomPaint(
+      painter: good ? null : _DashedBox(ink),
+      child: Container(
+        key: ValueKey('place_${place.name}_${good ? 'good' : 'not'}'),
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
+        decoration: good
+            ? BoxDecoration(
+                color: ink,
+                borderRadius: BorderRadius.circular(10),
+              )
+            : null,
+        child: content,
+      ),
+    );
+  }
+}
+
+/// Full width for a child that measures itself, inside [IntrinsicHeight].
+class _Sized extends StatelessWidget {
+  const _Sized({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+    width: double.infinity,
+    height: MediaQuery.textScalerOf(context).scale(15) * 1.4,
+    child: Center(child: child),
+  );
+}
+
+class _Strike extends CustomPainter {
+  const _Strike(this.color);
+
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) => canvas.drawLine(
+    Offset(2, size.height - 2),
+    Offset(size.width - 2, 2),
+    Paint()
+      ..strokeWidth = 3
+      ..color = color,
+  );
+
+  @override
+  bool shouldRepaint(_Strike old) => old.color != color;
+}
+
+class _DashedBox extends CustomPainter {
+  const _DashedBox(this.color);
+
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final outline = Path()
+      ..addRRect(
+        RRect.fromRectAndRadius(
+          (Offset.zero & size).deflate(1),
+          const Radius.circular(10),
+        ),
+      );
+    final paint = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2
+      ..color = color;
+    for (final metric in outline.computeMetrics()) {
+      for (var at = 0.0; at < metric.length; at += 10) {
+        canvas.drawPath(metric.extractPath(at, at + 6), paint);
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(_DashedBox old) => old.color != color;
+}
+
+/// The one button an answer can have, in the colours of the answer.
+class _ActionButton extends StatelessWidget {
+  const _ActionButton({
+    required this.label,
+    required this.ground,
+    required this.ink,
+    required this.onPressed,
+  });
+
+  final String label;
+  final Color ground;
+  final Color ink;
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) => FocusRing(
+    child: FilledButton(
+      onPressed: onPressed,
+      style: FilledButton.styleFrom(
+        backgroundColor: ink,
+        foregroundColor: ground,
+        minimumSize: const Size(64, 60),
+        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
+        textStyle: KadenzBrand.text(18, weight: FontWeight.w600),
+        shape: const StadiumBorder(),
+      ),
+      // It stays on screen under the answer, so it grows only so far.
+      child: Text(
+        label,
+        textAlign: TextAlign.center,
+        textScaler: MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.6),
+      ),
+    ),
+  );
 }

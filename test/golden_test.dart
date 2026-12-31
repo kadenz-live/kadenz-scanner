@@ -35,6 +35,8 @@ void main() {
     bool signedIn = true,
     double scale = 1,
     bool sideways = false,
+    bool exits = false,
+    bool passes = false,
   }) async {
     useDesignPhone(tester);
     if (sideways) {
@@ -43,7 +45,12 @@ void main() {
       tester.view.padding = notch;
       tester.view.viewPadding = notch;
     }
-    final door = Door.make(tester, signedIn: signedIn);
+    final door = Door.make(
+      tester,
+      signedIn: signedIn,
+      exits: exits,
+      passes: passes,
+    );
     await tester.pumpWidget(inApp(screen(door), textScale: scale));
     await settle(tester);
     await then?.call(door);
@@ -264,6 +271,62 @@ void main() {
     );
   });
 
+  // The two ways, the question for the place, and a pass at its place.
+  Widget scanner(Door d) =>
+      ScannerScreen(services: d.services, event: d.event);
+  Future<void> tapKey(WidgetTester tester, String key) async {
+    await tester.tap(find.byKey(ValueKey(key)));
+    await settle(tester);
+  }
+
+  for (final (suffix, scale) in [('', 1.0), ('_large', 2.0)]) {
+    testWidgets('way out$suffix', skip: skipGoldens, (tester) async {
+      await picture(
+        tester,
+        'scanning_out$suffix',
+        scanner,
+        exits: true,
+        then: (_) => tapKey(tester, 'way_out'),
+        scale: scale,
+      );
+    });
+
+    testWidgets('front or back$suffix', skip: skipGoldens, (tester) async {
+      await picture(
+        tester,
+        'places$suffix',
+        scanner,
+        passes: true,
+        scale: scale,
+      );
+    });
+  }
+
+  testWidgets('way out, sideways', skip: skipGoldens, (tester) async {
+    await picture(
+      tester,
+      'scanning_out_landscape',
+      scanner,
+      exits: true,
+      then: (_) => tapKey(tester, 'way_out'),
+      sideways: true,
+    );
+  });
+
+  testWidgets('a pass backstage', skip: skipGoldens, (tester) async {
+    await picture(
+      tester,
+      'scan_pass',
+      scanner,
+      passes: true,
+      then: (door) async {
+        await tapKey(tester, 'place_backstage');
+        door.camera.emit('fake:pass_ok');
+        await settle(tester);
+      },
+    );
+  });
+
   // Every answer, above where the camera strip sits.
   for (final (name, outcome, _, _) in outcomes) {
     final file = name.replaceAll(' ', '_');
@@ -281,6 +344,7 @@ void main() {
                     eventTitle: 'Pflasterkrawall',
                     now: DateTime(2027, 1, 16, 20, 44),
                     retrying: name == 'retrying',
+                    onAction: () {},
                   ),
                 ),
               ),

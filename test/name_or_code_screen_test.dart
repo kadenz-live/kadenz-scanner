@@ -46,10 +46,18 @@ void main() {
   }
 
   test('a whole code, however it is typed', () {
-    expect(wholeTicketCode('tix-aaaa bbbb cccc'), 'TIX-AAAABBBBCCCC');
-    expect(wholeTicketCode('AAAABBBB1234'), 'TIX-AAAABBBB1234');
-    expect(wholeTicketCode('brandt'), isNull);
-    expect(wholeTicketCode('TIX-AAAA'), isNull);
+    expect(wholeCode('tix-aaaa bbbb cccc'), 'TIX-AAAABBBBCCCC');
+    expect(wholeCode('TIX AAAA-BBBB-CCCC'), 'TIX-AAAABBBBCCCC');
+    expect(wholeCode('pass-abcd efgh 1234'), 'PASS-ABCDEFGH1234');
+    expect(wholeCode('PassABCDEFGH1234'), 'PASS-ABCDEFGH1234');
+    // The twelve characters alone, as page and paper of a pass write them.
+    expect(wholeCode('abcd efgh 1234'), 'ABCDEFGH1234');
+    expect(wholeCode('ABCD-EFGH-1234'), 'ABCDEFGH1234');
+    expect(wholeCode('brandt'), isNull);
+    expect(wholeCode('TIX-AAAA'), isNull);
+    // Half a code with its kind is not a whole one without.
+    expect(wholeCode('PASS-ABCDEFGH'), isNull);
+    expect(wholeCode('TIX AAAA BBBB C'), isNull);
   });
 
   testWidgets('three letters are enough, two ask nothing', (tester) async {

@@ -1273,6 +1273,522 @@ abstract class AppLocalizations {
   /// In de, this message translates to:
   /// **'Noch sind nicht alle Leute nachgetragen. Das klappt erst, wenn Du Dich hier wieder mit diesem Account anmeldest.'**
   String get signOutWaitingBody;
+
+  /// No description provided for @wayIn.
+  ///
+  /// In de, this message translates to:
+  /// **'Rein'**
+  String get wayIn;
+
+  /// No description provided for @wayOut.
+  ///
+  /// In de, this message translates to:
+  /// **'Raus'**
+  String get wayOut;
+
+  /// No description provided for @wayNow.
+  ///
+  /// In de, this message translates to:
+  /// **'Richtung: {way}'**
+  String wayNow(String way);
+
+  /// No description provided for @verdictWentOut.
+  ///
+  /// In de, this message translates to:
+  /// **'RAUS'**
+  String get verdictWentOut;
+
+  /// No description provided for @verdictJustLeft.
+  ///
+  /// In de, this message translates to:
+  /// **'GERADE\nERST RAUS'**
+  String get verdictJustLeft;
+
+  /// No description provided for @verdictAlreadyOut.
+  ///
+  /// In de, this message translates to:
+  /// **'SCHON\nDRAUSSEN'**
+  String get verdictAlreadyOut;
+
+  /// No description provided for @verdictNotInYet.
+  ///
+  /// In de, this message translates to:
+  /// **'WAR NOCH\nNICHT DRIN'**
+  String get verdictNotInYet;
+
+  /// No description provided for @verdictNoReentry.
+  ///
+  /// In de, this message translates to:
+  /// **'NICHT\nWIEDER REIN'**
+  String get verdictNoReentry;
+
+  /// No description provided for @verdictNoExit.
+  ///
+  /// In de, this message translates to:
+  /// **'KEIN\nRAUS-SCAN'**
+  String get verdictNoExit;
+
+  /// No description provided for @resultBack.
+  ///
+  /// In de, this message translates to:
+  /// **'Wieder da'**
+  String get resultBack;
+
+  /// No description provided for @sayBye.
+  ///
+  /// In de, this message translates to:
+  /// **'„Bis gleich!“'**
+  String get sayBye;
+
+  /// No description provided for @actionGoesOut.
+  ///
+  /// In de, this message translates to:
+  /// **'Kommt von drinnen, geht raus'**
+  String get actionGoesOut;
+
+  /// No description provided for @actionComeInAnyway.
+  ///
+  /// In de, this message translates to:
+  /// **'Doch rein'**
+  String get actionComeInAnyway;
+
+  /// No description provided for @detailJustLeft.
+  ///
+  /// In de, this message translates to:
+  /// **'Mit dem Ticket ist eben jemand rausgegangen.'**
+  String get detailJustLeft;
+
+  /// No description provided for @sayJustLeft.
+  ///
+  /// In de, this message translates to:
+  /// **'„Warst Du das gerade?“'**
+  String get sayJustLeft;
+
+  /// No description provided for @detailAlreadyOut.
+  ///
+  /// In de, this message translates to:
+  /// **'Mit dem Ticket ist schon jemand draußen.'**
+  String get detailAlreadyOut;
+
+  /// No description provided for @detailNotInYet.
+  ///
+  /// In de, this message translates to:
+  /// **'Mit dem Ticket war noch niemand drin.'**
+  String get detailNotInYet;
+
+  /// No description provided for @noteNoReentry.
+  ///
+  /// In de, this message translates to:
+  /// **'Heute kommt niemand wieder rein.'**
+  String get noteNoReentry;
+
+  /// No description provided for @sayNoReentry.
+  ///
+  /// In de, this message translates to:
+  /// **'„Heute geht es leider nicht wieder rein.“'**
+  String get sayNoReentry;
+
+  /// No description provided for @detailNoExitStamp.
+  ///
+  /// In de, this message translates to:
+  /// **'Raus geht es hier mit Stempel, nicht mit Scan.'**
+  String get detailNoExitStamp;
+
+  /// No description provided for @noteStampOut.
+  ///
+  /// In de, this message translates to:
+  /// **'Gib einen Stempel auf die Hand.'**
+  String get noteStampOut;
+
+  /// No description provided for @detailNoExitNone.
+  ///
+  /// In de, this message translates to:
+  /// **'Hier wird niemand rausgescannt.'**
+  String get detailNoExitNone;
+
+  /// No description provided for @detailNoExitTicket.
+  ///
+  /// In de, this message translates to:
+  /// **'Dieses Ticket kannst Du nicht rausscannen.'**
+  String get detailNoExitTicket;
+
+  /// No description provided for @noteStampUntil.
+  ///
+  /// In de, this message translates to:
+  /// **'Stempel von vor {time} gilt.'**
+  String noteStampUntil(String time);
+
+  /// No description provided for @detailScanAgain.
+  ///
+  /// In de, this message translates to:
+  /// **'Dieser Scan zählt nicht.'**
+  String get detailScanAgain;
+
+  /// No description provided for @detailAppTooOld.
+  ///
+  /// In de, this message translates to:
+  /// **'Diese App ist zu alt dafür. Hol Dir das Update.'**
+  String get detailAppTooOld;
+
+  /// No description provided for @scannerOfTotalLetIn.
+  ///
+  /// In de, this message translates to:
+  /// **'von {total} eingelassen'**
+  String scannerOfTotalLetIn(int total);
+
+  /// No description provided for @scannerCountLabelLetIn.
+  ///
+  /// In de, this message translates to:
+  /// **'{inside} von {total} eingelassen'**
+  String scannerCountLabelLetIn(int inside, int total);
+
+  /// No description provided for @countLetIn.
+  ///
+  /// In de, this message translates to:
+  /// **'{count} eingelassen'**
+  String countLetIn(int count);
+
+  /// No description provided for @countInsideNow.
+  ///
+  /// In de, this message translates to:
+  /// **'{count} gerade drin'**
+  String countInsideNow(int count);
+
+  /// No description provided for @noteNotForFire.
+  ///
+  /// In de, this message translates to:
+  /// **'Keine Zählung für den Brandschutz.'**
+  String get noteNotForFire;
+
+  /// No description provided for @placeHeadline.
+  ///
+  /// In de, this message translates to:
+  /// **'Vorn oder hinten?'**
+  String get placeHeadline;
+
+  /// No description provided for @placeLead.
+  ///
+  /// In de, this message translates to:
+  /// **'Sag der App, wo Du stehst. Dann stimmt die Antwort.'**
+  String get placeLead;
+
+  /// No description provided for @placeDoor.
+  ///
+  /// In de, this message translates to:
+  /// **'Einlass'**
+  String get placeDoor;
+
+  /// No description provided for @placeDoorHint.
+  ///
+  /// In de, this message translates to:
+  /// **'Tickets und Pässe'**
+  String get placeDoorHint;
+
+  /// No description provided for @placeBackstage.
+  ///
+  /// In de, this message translates to:
+  /// **'Backstage'**
+  String get placeBackstage;
+
+  /// No description provided for @placePit.
+  ///
+  /// In de, this message translates to:
+  /// **'Fotograben'**
+  String get placePit;
+
+  /// No description provided for @placePassHint.
+  ///
+  /// In de, this message translates to:
+  /// **'Nur Pässe'**
+  String get placePassHint;
+
+  /// No description provided for @placeChange.
+  ///
+  /// In de, this message translates to:
+  /// **'Wechseln'**
+  String get placeChange;
+
+  /// No description provided for @placeNow.
+  ///
+  /// In de, this message translates to:
+  /// **'Du stehst: {place}'**
+  String placeNow(String place);
+
+  /// No description provided for @scannerHintPass.
+  ///
+  /// In de, this message translates to:
+  /// **'Halt den Pass vor die Kamera.'**
+  String get scannerHintPass;
+
+  /// No description provided for @stripNextPass.
+  ///
+  /// In de, this message translates to:
+  /// **'Nächsten Pass hier ins Bild'**
+  String get stripNextPass;
+
+  /// No description provided for @passKindAct.
+  ///
+  /// In de, this message translates to:
+  /// **'Act'**
+  String get passKindAct;
+
+  /// No description provided for @passKindCrew.
+  ///
+  /// In de, this message translates to:
+  /// **'Crew'**
+  String get passKindCrew;
+
+  /// No description provided for @passKindPress.
+  ///
+  /// In de, this message translates to:
+  /// **'Presse'**
+  String get passKindPress;
+
+  /// No description provided for @passCompanion.
+  ///
+  /// In de, this message translates to:
+  /// **'Plus eins'**
+  String get passCompanion;
+
+  /// No description provided for @passCompanionOf.
+  ///
+  /// In de, this message translates to:
+  /// **'Begleitung von {name}'**
+  String passCompanionOf(String name);
+
+  /// No description provided for @passGoodFor.
+  ///
+  /// In de, this message translates to:
+  /// **'Gilt für {areas}'**
+  String passGoodFor(String areas);
+
+  /// No description provided for @passNotFor.
+  ///
+  /// In de, this message translates to:
+  /// **'Gilt nicht für {areas}'**
+  String passNotFor(String areas);
+
+  /// No description provided for @verdictFrontOnly.
+  ///
+  /// In de, this message translates to:
+  /// **'NUR\nVORN'**
+  String get verdictFrontOnly;
+
+  /// No description provided for @detailFrontOnlyBackstage.
+  ///
+  /// In de, this message translates to:
+  /// **'Der Pass gilt nicht für Backstage.'**
+  String get detailFrontOnlyBackstage;
+
+  /// No description provided for @detailFrontOnlyPit.
+  ///
+  /// In de, this message translates to:
+  /// **'Der Pass gilt nicht für den Fotograben.'**
+  String get detailFrontOnlyPit;
+
+  /// No description provided for @sayFrontOnly.
+  ///
+  /// In de, this message translates to:
+  /// **'„Hier kommst Du damit nicht durch. Vorn schon.“'**
+  String get sayFrontOnly;
+
+  /// No description provided for @verdictNotYet.
+  ///
+  /// In de, this message translates to:
+  /// **'NOCH\nNICHT'**
+  String get verdictNotYet;
+
+  /// No description provided for @detailNotYet.
+  ///
+  /// In de, this message translates to:
+  /// **'Der Pass gilt ab {when}.'**
+  String detailNotYet(String when);
+
+  /// No description provided for @sayNotYet.
+  ///
+  /// In de, this message translates to:
+  /// **'„Du bist zu früh. Ab {when} geht’s.“'**
+  String sayNotYet(String when);
+
+  /// No description provided for @verdictOver.
+  ///
+  /// In de, this message translates to:
+  /// **'VORBEI'**
+  String get verdictOver;
+
+  /// No description provided for @detailPassOver.
+  ///
+  /// In de, this message translates to:
+  /// **'Der Pass galt bis {when}.'**
+  String detailPassOver(String when);
+
+  /// No description provided for @sayPassOver.
+  ///
+  /// In de, this message translates to:
+  /// **'„Der Pass ist abgelaufen. Wen suchst Du?“'**
+  String get sayPassOver;
+
+  /// No description provided for @detailPassEnded.
+  ///
+  /// In de, this message translates to:
+  /// **'Dieser Pass gilt nicht mehr.'**
+  String get detailPassEnded;
+
+  /// No description provided for @sayPassEnded.
+  ///
+  /// In de, this message translates to:
+  /// **'„Der gilt nicht mehr. Hast Du einen neuen Link?“'**
+  String get sayPassEnded;
+
+  /// No description provided for @notePassEnded.
+  ///
+  /// In de, this message translates to:
+  /// **'Kein neuer Link? Such den Namen auf der Liste.'**
+  String get notePassEnded;
+
+  /// No description provided for @detailPassOtherEvent.
+  ///
+  /// In de, this message translates to:
+  /// **'Der Pass gilt nicht für {event}.'**
+  String detailPassOtherEvent(String event);
+
+  /// No description provided for @sayPassOtherEvent.
+  ///
+  /// In de, this message translates to:
+  /// **'„Der Pass ist für ein anderes Event. Hast Du noch einen?“'**
+  String get sayPassOtherEvent;
+
+  /// No description provided for @verdictPassOnly.
+  ///
+  /// In de, this message translates to:
+  /// **'NUR MIT\nPASS'**
+  String get verdictPassOnly;
+
+  /// No description provided for @detailPassOnly.
+  ///
+  /// In de, this message translates to:
+  /// **'Das ist ein Ticket. Es bleibt gültig.'**
+  String get detailPassOnly;
+
+  /// No description provided for @sayPassOnly.
+  ///
+  /// In de, this message translates to:
+  /// **'„Mit dem Ticket bitte vorn rein.“'**
+  String get sayPassOnly;
+
+  /// No description provided for @notePassFromList.
+  ///
+  /// In de, this message translates to:
+  /// **'Ohne Netz geprüft, Stand {time} Uhr. Darum kein Name.'**
+  String notePassFromList(String time);
+
+  /// No description provided for @passWhen.
+  ///
+  /// In de, this message translates to:
+  /// **'{day}, {time} Uhr'**
+  String passWhen(String day, String time);
+
+  /// No description provided for @listAnd.
+  ///
+  /// In de, this message translates to:
+  /// **'{first} und {last}'**
+  String listAnd(String first, String last);
+
+  /// No description provided for @searchGuest.
+  ///
+  /// In de, this message translates to:
+  /// **'Gast'**
+  String get searchGuest;
+
+  /// No description provided for @searchCompanion.
+  ///
+  /// In de, this message translates to:
+  /// **'Begleitung'**
+  String get searchCompanion;
+
+  /// No description provided for @searchCompanionNumber.
+  ///
+  /// In de, this message translates to:
+  /// **'Begleitung {number}'**
+  String searchCompanionNumber(int number);
+
+  /// No description provided for @searchPass.
+  ///
+  /// In de, this message translates to:
+  /// **'Pass'**
+  String get searchPass;
+
+  /// No description provided for @searchConfirmTitle.
+  ///
+  /// In de, this message translates to:
+  /// **'{name} einlassen?'**
+  String searchConfirmTitle(String name);
+
+  /// No description provided for @searchConfirmBody.
+  ///
+  /// In de, this message translates to:
+  /// **'Frag nach dem Namen.'**
+  String get searchConfirmBody;
+
+  /// No description provided for @searchUsed.
+  ///
+  /// In de, this message translates to:
+  /// **'Die Einladung ist schon benutzt. Such noch mal nach dem Namen.'**
+  String get searchUsed;
+
+  /// No description provided for @searchEnded.
+  ///
+  /// In de, this message translates to:
+  /// **'Die Einladung gilt nicht mehr.'**
+  String get searchEnded;
+
+  /// No description provided for @searchPaused.
+  ///
+  /// In de, this message translates to:
+  /// **'Gerade kein Einlass für Gäste. Frag bei den Veranstaltern.'**
+  String get searchPaused;
+
+  /// No description provided for @searchWasIn.
+  ///
+  /// In de, this message translates to:
+  /// **'schon eingelassen'**
+  String get searchWasIn;
+
+  /// No description provided for @searchWasInAt.
+  ///
+  /// In de, this message translates to:
+  /// **'eingelassen um {time} Uhr'**
+  String searchWasInAt(String time);
+
+  /// No description provided for @searchAtExit.
+  ///
+  /// In de, this message translates to:
+  /// **'Die Suche lässt nur ein, auch wenn Du auf „Raus“ stehst.'**
+  String get searchAtExit;
+
+  /// No description provided for @searchPassesOnly.
+  ///
+  /// In de, this message translates to:
+  /// **'Hier gelten nur Pässe.'**
+  String get searchPassesOnly;
+
+  /// No description provided for @searchNameLetInLabel.
+  ///
+  /// In de, this message translates to:
+  /// **'{name} einlassen'**
+  String searchNameLetInLabel(String name);
+
+  /// No description provided for @scannerTypeCode.
+  ///
+  /// In de, this message translates to:
+  /// **'Code tippen'**
+  String get scannerTypeCode;
+
+  /// No description provided for @searchOfflineCode.
+  ///
+  /// In de, this message translates to:
+  /// **'Ohne Netz geht nur ein Code.'**
+  String get searchOfflineCode;
 }
 
 class _AppLocalizationsDelegate

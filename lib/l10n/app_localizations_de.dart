@@ -768,4 +768,310 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get signOutWaitingBody =>
       'Noch sind nicht alle Leute nachgetragen. Das klappt erst, wenn Du Dich hier wieder mit diesem Account anmeldest.';
+
+  @override
+  String get wayIn => 'Rein';
+
+  @override
+  String get wayOut => 'Raus';
+
+  @override
+  String wayNow(String way) {
+    return 'Richtung: $way';
+  }
+
+  @override
+  String get verdictWentOut => 'RAUS';
+
+  @override
+  String get verdictJustLeft => 'GERADE\nERST RAUS';
+
+  @override
+  String get verdictAlreadyOut => 'SCHON\nDRAUSSEN';
+
+  @override
+  String get verdictNotInYet => 'WAR NOCH\nNICHT DRIN';
+
+  @override
+  String get verdictNoReentry => 'NICHT\nWIEDER REIN';
+
+  @override
+  String get verdictNoExit => 'KEIN\nRAUS-SCAN';
+
+  @override
+  String get resultBack => 'Wieder da';
+
+  @override
+  String get sayBye => '„Bis gleich!“';
+
+  @override
+  String get actionGoesOut => 'Kommt von drinnen, geht raus';
+
+  @override
+  String get actionComeInAnyway => 'Doch rein';
+
+  @override
+  String get detailJustLeft => 'Mit dem Ticket ist eben jemand rausgegangen.';
+
+  @override
+  String get sayJustLeft => '„Warst Du das gerade?“';
+
+  @override
+  String get detailAlreadyOut => 'Mit dem Ticket ist schon jemand draußen.';
+
+  @override
+  String get detailNotInYet => 'Mit dem Ticket war noch niemand drin.';
+
+  @override
+  String get noteNoReentry => 'Heute kommt niemand wieder rein.';
+
+  @override
+  String get sayNoReentry => '„Heute geht es leider nicht wieder rein.“';
+
+  @override
+  String get detailNoExitStamp =>
+      'Raus geht es hier mit Stempel, nicht mit Scan.';
+
+  @override
+  String get noteStampOut => 'Gib einen Stempel auf die Hand.';
+
+  @override
+  String get detailNoExitNone => 'Hier wird niemand rausgescannt.';
+
+  @override
+  String get detailNoExitTicket => 'Dieses Ticket kannst Du nicht rausscannen.';
+
+  @override
+  String noteStampUntil(String time) {
+    return 'Stempel von vor $time gilt.';
+  }
+
+  @override
+  String get detailScanAgain => 'Dieser Scan zählt nicht.';
+
+  @override
+  String get detailAppTooOld =>
+      'Diese App ist zu alt dafür. Hol Dir das Update.';
+
+  @override
+  String scannerOfTotalLetIn(int total) {
+    return 'von $total eingelassen';
+  }
+
+  @override
+  String scannerCountLabelLetIn(int inside, int total) {
+    return '$inside von $total eingelassen';
+  }
+
+  @override
+  String countLetIn(int count) {
+    return '$count eingelassen';
+  }
+
+  @override
+  String countInsideNow(int count) {
+    return '$count gerade drin';
+  }
+
+  @override
+  String get noteNotForFire => 'Keine Zählung für den Brandschutz.';
+
+  @override
+  String get placeHeadline => 'Vorn oder hinten?';
+
+  @override
+  String get placeLead => 'Sag der App, wo Du stehst. Dann stimmt die Antwort.';
+
+  @override
+  String get placeDoor => 'Einlass';
+
+  @override
+  String get placeDoorHint => 'Tickets und Pässe';
+
+  @override
+  String get placeBackstage => 'Backstage';
+
+  @override
+  String get placePit => 'Fotograben';
+
+  @override
+  String get placePassHint => 'Nur Pässe';
+
+  @override
+  String get placeChange => 'Wechseln';
+
+  @override
+  String placeNow(String place) {
+    return 'Du stehst: $place';
+  }
+
+  @override
+  String get scannerHintPass => 'Halt den Pass vor die Kamera.';
+
+  @override
+  String get stripNextPass => 'Nächsten Pass hier ins Bild';
+
+  @override
+  String get passKindAct => 'Act';
+
+  @override
+  String get passKindCrew => 'Crew';
+
+  @override
+  String get passKindPress => 'Presse';
+
+  @override
+  String get passCompanion => 'Plus eins';
+
+  @override
+  String passCompanionOf(String name) {
+    return 'Begleitung von $name';
+  }
+
+  @override
+  String passGoodFor(String areas) {
+    return 'Gilt für $areas';
+  }
+
+  @override
+  String passNotFor(String areas) {
+    return 'Gilt nicht für $areas';
+  }
+
+  @override
+  String get verdictFrontOnly => 'NUR\nVORN';
+
+  @override
+  String get detailFrontOnlyBackstage => 'Der Pass gilt nicht für Backstage.';
+
+  @override
+  String get detailFrontOnlyPit => 'Der Pass gilt nicht für den Fotograben.';
+
+  @override
+  String get sayFrontOnly => '„Hier kommst Du damit nicht durch. Vorn schon.“';
+
+  @override
+  String get verdictNotYet => 'NOCH\nNICHT';
+
+  @override
+  String detailNotYet(String when) {
+    return 'Der Pass gilt ab $when.';
+  }
+
+  @override
+  String sayNotYet(String when) {
+    return '„Du bist zu früh. Ab $when geht’s.“';
+  }
+
+  @override
+  String get verdictOver => 'VORBEI';
+
+  @override
+  String detailPassOver(String when) {
+    return 'Der Pass galt bis $when.';
+  }
+
+  @override
+  String get sayPassOver => '„Der Pass ist abgelaufen. Wen suchst Du?“';
+
+  @override
+  String get detailPassEnded => 'Dieser Pass gilt nicht mehr.';
+
+  @override
+  String get sayPassEnded => '„Der gilt nicht mehr. Hast Du einen neuen Link?“';
+
+  @override
+  String get notePassEnded => 'Kein neuer Link? Such den Namen auf der Liste.';
+
+  @override
+  String detailPassOtherEvent(String event) {
+    return 'Der Pass gilt nicht für $event.';
+  }
+
+  @override
+  String get sayPassOtherEvent =>
+      '„Der Pass ist für ein anderes Event. Hast Du noch einen?“';
+
+  @override
+  String get verdictPassOnly => 'NUR MIT\nPASS';
+
+  @override
+  String get detailPassOnly => 'Das ist ein Ticket. Es bleibt gültig.';
+
+  @override
+  String get sayPassOnly => '„Mit dem Ticket bitte vorn rein.“';
+
+  @override
+  String notePassFromList(String time) {
+    return 'Ohne Netz geprüft, Stand $time Uhr. Darum kein Name.';
+  }
+
+  @override
+  String passWhen(String day, String time) {
+    return '$day, $time Uhr';
+  }
+
+  @override
+  String listAnd(String first, String last) {
+    return '$first und $last';
+  }
+
+  @override
+  String get searchGuest => 'Gast';
+
+  @override
+  String get searchCompanion => 'Begleitung';
+
+  @override
+  String searchCompanionNumber(int number) {
+    return 'Begleitung $number';
+  }
+
+  @override
+  String get searchPass => 'Pass';
+
+  @override
+  String searchConfirmTitle(String name) {
+    return '$name einlassen?';
+  }
+
+  @override
+  String get searchConfirmBody => 'Frag nach dem Namen.';
+
+  @override
+  String get searchUsed =>
+      'Die Einladung ist schon benutzt. Such noch mal nach dem Namen.';
+
+  @override
+  String get searchEnded => 'Die Einladung gilt nicht mehr.';
+
+  @override
+  String get searchPaused =>
+      'Gerade kein Einlass für Gäste. Frag bei den Veranstaltern.';
+
+  @override
+  String get searchWasIn => 'schon eingelassen';
+
+  @override
+  String searchWasInAt(String time) {
+    return 'eingelassen um $time Uhr';
+  }
+
+  @override
+  String get searchAtExit =>
+      'Die Suche lässt nur ein, auch wenn Du auf „Raus“ stehst.';
+
+  @override
+  String get searchPassesOnly => 'Hier gelten nur Pässe.';
+
+  @override
+  String searchNameLetInLabel(String name) {
+    return '$name einlassen';
+  }
+
+  @override
+  String get scannerTypeCode => 'Code tippen';
+
+  @override
+  String get searchOfflineCode => 'Ohne Netz geht nur ein Code.';
 }

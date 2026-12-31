@@ -1,7 +1,15 @@
 // One outcome of every kind, with what must be on screen for it.
+import 'package:kadenz_scanner/models/door_way.dart';
 import 'package:kadenz_scanner/scanning/verdict.dart';
 
 final DateTime _listAt = DateTime(2027, 1, 16, 19, 42);
+
+const PassInfo _crew = PassInfo(
+  kind: 'crew',
+  name: 'Kim Sander',
+  act: 'Pflasterkrawall',
+  areas: ['backstage'],
+);
 
 final List<(String, Outcome, List<String>, List<String>)> outcomes = [
   (
@@ -196,5 +204,195 @@ final List<(String, Outcome, List<String>, List<String>)> outcomes = [
       'Maybe booked after 19:42.',
       'Ask the promoter. Scan again once there’s signal.',
     ],
+  ),
+  (
+    'back again',
+    const Outcome(Verdict.yes, reason: Reason.back, holderName: 'Jule Brandt'),
+    ['JA', 'Jule Brandt', 'Wieder da'],
+    ['YES', 'Jule Brandt', 'Back again'],
+  ),
+  (
+    'went out',
+    const Outcome(Verdict.wentOut, holderName: 'Jule Brandt', number: 2),
+    ['RAUS', 'Jule Brandt, Ticket 2', '„Bis gleich!“'],
+    ['OUT', 'Jule Brandt, ticket 2', '“See you in a bit.”'],
+  ),
+  (
+    'inside, and coming out',
+    Outcome(
+      Verdict.alreadyIn,
+      since: DateTime(2027, 1, 16, 20, 41),
+      reentry: Reentry.scan,
+      action: AnswerAction.goesOut,
+    ),
+    ['SCHON', 'DRIN', 'Seit 20:41 Uhr', 'Kommt von drinnen, geht raus'],
+    ['ALREADY', 'IN', 'Since 20:41', 'Coming from inside, going out'],
+  ),
+  (
+    'only just out',
+    Outcome(
+      Verdict.justLeft,
+      since: DateTime(2027, 1, 16, 20, 43),
+      action: AnswerAction.comeInAnyway,
+    ),
+    [
+      'GERADE',
+      'ERST RAUS',
+      'Seit 20:43 Uhr',
+      '„Warst Du das gerade?“',
+      'Doch rein',
+    ],
+    ['ONLY JUST', 'OUT', '“Was that you just now?”', 'Let in anyway'],
+  ),
+  (
+    'already out',
+    const Outcome(Verdict.alreadyOut),
+    ['SCHON', 'DRAUSSEN', 'Mit dem Ticket ist schon jemand draußen.'],
+    ['ALREADY', 'OUT', 'Someone is already out on this ticket.'],
+  ),
+  (
+    'not in yet',
+    const Outcome(Verdict.notInYet),
+    ['WAR NOCH', 'NICHT DRIN', 'Mit dem Ticket war noch niemand drin.'],
+    ['NOT IN', 'YET', 'Nobody has been in on this ticket yet.'],
+  ),
+  (
+    'no way back in',
+    Outcome(
+      Verdict.noReentry,
+      reentry: Reentry.none,
+      stampBefore: DateTime(2027, 1, 16, 21, 40),
+    ),
+    [
+      'NICHT',
+      'WIEDER REIN',
+      'Heute kommt niemand wieder rein.',
+      'Stempel von vor 21:40 gilt.',
+    ],
+    [
+      'NO WAY',
+      'BACK IN',
+      'Nobody comes back in tonight.',
+      'A stamp from before 21:40 counts.',
+    ],
+  ),
+  (
+    'no scan out',
+    const Outcome(Verdict.noExit, reentry: Reentry.stamp),
+    ['KEIN', 'RAUS-SCAN', 'Gib einen Stempel auf die Hand.'],
+    ['NO SCAN', 'OUT', 'Stamp their hand.'],
+  ),
+  (
+    'yes to a pass',
+    const Outcome(Verdict.yes, pass: _crew, place: Place.backstage),
+    [
+      'JA',
+      'Crew',
+      'Kim Sander',
+      'Pflasterkrawall',
+      'Einlass',
+      'Backstage',
+      'Fotograben',
+    ],
+    ['YES', 'Crew', 'Kim Sander', 'Door', 'Backstage', 'Photo pit'],
+  ),
+  (
+    'yes to a pass from the list',
+    Outcome(
+      Verdict.yes,
+      pass: const PassInfo(kind: 'press', areas: ['pit']),
+      listAt: _listAt,
+    ),
+    [
+      'JA',
+      'Presse',
+      'Einlass',
+      'Backstage',
+      'Fotograben',
+      'Ohne Netz geprüft, Stand 19:42 Uhr. Darum kein Name.',
+    ],
+    ['YES', 'Press', 'Door', 'Backstage', 'Photo pit'],
+  ),
+  (
+    'front only',
+    const Outcome(
+      Verdict.frontOnly,
+      place: Place.pit,
+      pass: PassInfo(kind: 'act', name: 'Jule Brandt', companion: true),
+    ),
+    [
+      'NUR',
+      'VORN',
+      'Begleitung von Jule Brandt',
+      'Der Pass gilt nicht für den Fotograben.',
+      '„Hier kommst Du damit nicht durch. Vorn schon.“',
+    ],
+    [
+      'FRONT',
+      'ONLY',
+      'Companion of Jule Brandt',
+      'This pass isn’t valid for the photo pit.',
+    ],
+  ),
+  (
+    'pass not yet',
+    Outcome(
+      Verdict.passNotYet,
+      pass: PassInfo(name: 'Kim Sander', validFrom: DateTime(2027, 1, 22, 6)),
+    ),
+    [
+      'NOCH',
+      'NICHT',
+      'Kim Sander',
+      'Der Pass gilt ab Freitag, 6 Uhr.',
+      '„Du bist zu früh. Ab Freitag, 6 Uhr geht’s.“',
+    ],
+    ['NOT', 'YET', 'The pass is valid from Friday, 06:00.'],
+  ),
+  (
+    'pass over',
+    Outcome(
+      Verdict.passOver,
+      pass: PassInfo(validUntil: DateTime(2027, 1, 16, 12)),
+    ),
+    ['VORBEI', 'Der Pass galt bis Samstag, 12 Uhr.'],
+    ['OVER', 'The pass was valid until Saturday, 12:00.'],
+  ),
+  (
+    'pass ended',
+    const Outcome(
+      Verdict.notValid,
+      reason: Reason.passEnded,
+      pass: PassInfo(),
+    ),
+    [
+      'UNGÜLTIG',
+      'Dieser Pass gilt nicht mehr.',
+      'Kein neuer Link? Such den Namen auf der Liste.',
+    ],
+    ['NOT', 'VALID', 'This pass no longer works.'],
+  ),
+  (
+    'pass of another event',
+    const Outcome(Verdict.otherEvent, pass: PassInfo()),
+    ['Der Pass gilt nicht für Pflasterkrawall.'],
+    ['This pass isn’t for Pflasterkrawall.'],
+  ),
+  (
+    'passes only',
+    const Outcome(Verdict.passOnly, place: Place.backstage, pass: PassInfo()),
+    [
+      'NUR MIT',
+      'PASS',
+      'Das ist ein Ticket. Es bleibt gültig.',
+      '„Mit dem Ticket bitte vorn rein.“',
+    ],
+    ['PASSES', 'ONLY', 'This is a ticket. It stays valid.'],
+  ),
+  (
+    'app too old',
+    const Outcome(Verdict.notChecked, reason: Reason.appTooOld),
+    ['Diese App ist zu alt dafür. Hol Dir das Update.'],
+    ['This app is too old for it. Get the update.'],
   ),
 ];

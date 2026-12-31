@@ -1,6 +1,11 @@
 import 'dart:convert';
 import 'package:crypto/crypto.dart';
 
+import 'door_way.dart';
+
+DateTime? _time(Object? value) =>
+    value is String ? DateTime.tryParse(value) : null;
+
 /// A single ticket entry in an offline manifest: the ticket id, a SHA-256
 /// digest of its signed QR token, and a collapsed status.
 class ManifestEntry {
@@ -8,22 +13,116 @@ class ManifestEntry {
     required this.id,
     required this.digest,
     required this.status,
+    this.codeDigest,
+    this.state,
+    this.mayReturn,
+    this.lastInAt,
+    this.lastOutAt,
+    this.goneOutAt,
   });
 
   final String id;
   final String digest;
   final String status; // active | used | void
 
+  /// Of the typed `TIX-` code, as [OfflineManifest.codeDigestOf] makes it. Null
+  /// from an older server.
+  final String? codeDigest;
+
+  /// `before`, `inside` or `out`. Only free tickets have it, and only they can
+  /// go out.
+  final String? state;
+  final bool? mayReturn;
+
+  /// Only for who may read the names at the door.
+  final DateTime? lastInAt;
+  final DateTime? lastOutAt;
+
+  /// Set where a way out, not the morning, put the holder outside.
+  final DateTime? goneOutAt;
+
   factory ManifestEntry.fromJson(Map<String, dynamic> j) => ManifestEntry(
     id: j['id'] as String,
     digest: j['digest'] as String,
     status: j['status'] as String,
+    codeDigest: j['code_digest'] as String?,
+    state: j['state'] as String?,
+    mayReturn: j['may_return'] as bool?,
+    lastInAt: _time(j['last_in_at']),
+    lastOutAt: _time(j['last_out_at']),
+    goneOutAt: _time(j['gone_out_at']),
   );
 
   Map<String, dynamic> toJson() => {
     'id': id,
     'digest': digest,
     'status': status,
+    'code_digest': ?codeDigest,
+    'state': ?state,
+    'may_return': ?mayReturn,
+    'last_in_at': ?lastInAt?.toIso8601String(),
+    'last_out_at': ?lastOutAt?.toIso8601String(),
+    'gone_out_at': ?goneOutAt?.toIso8601String(),
+  };
+}
+
+/// A pass in the list: what it is good for and when, never whose it is.
+class PassEntry {
+  const PassEntry({
+    required this.id,
+    required this.digest,
+    required this.codeDigest,
+    required this.kind,
+    required this.areas,
+    required this.status,
+    required this.eventNameId,
+    this.version = 1,
+    this.validFrom,
+    this.validUntil,
+  });
+
+  final String id;
+
+  /// SHA-256 of the whole token.
+  final String digest;
+
+  /// SHA-256 of the typed code, see [OfflineManifest.codeDigestOf]. Empty where
+  /// the list carries none: then only the camera finds the pass.
+  final String codeDigest;
+  final int version;
+  final String kind;
+
+  /// Where it is good beside the door: `backstage`, `pit`.
+  final List<String> areas;
+  final DateTime? validFrom;
+  final DateTime? validUntil;
+  final String status; // active | void
+  final String eventNameId;
+
+  factory PassEntry.fromJson(Map<String, dynamic> j) => PassEntry(
+    id: j['id'] as String,
+    digest: j['digest'] as String,
+    codeDigest: (j['code_digest'] as String?) ?? '',
+    version: (j['version'] as int?) ?? 1,
+    kind: (j['kind'] as String?) ?? '',
+    areas: ((j['areas'] as List?) ?? const []).whereType<String>().toList(),
+    validFrom: _time(j['valid_from']),
+    validUntil: _time(j['valid_until']),
+    status: j['status'] as String,
+    eventNameId: j['event_name_id'] as String,
+  );
+
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'digest': digest,
+    'code_digest': codeDigest,
+    'version': version,
+    'kind': kind,
+    'areas': areas,
+    'valid_from': ?validFrom?.toIso8601String(),
+    'valid_until': ?validUntil?.toIso8601String(),
+    'status': status,
+    'event_name_id': eventNameId,
   };
 }
 
@@ -57,15 +156,17 @@ enum ManifestTrust {
 /// key 1), so the signing secret can be rotated without invalidating tickets
 /// already sitting in wallets. See kadenz ADR-0055.
 ///
-/// The client survives that entirely because it never looks *inside* a token:
-/// online it forwards the scanned string verbatim to `/validate`, offline it
+/// The client survives that because nothing it decides rests on what is inside
+/// a token: online it forwards the scanned string verbatim to `/validate`, offline it
 /// hashes the whole string with [digestOf]. Adding a claim changes the token's
 /// bytes, and therefore its digest — which the server recomputes from the same
 /// bytes, so the two still agree.
 ///
-/// That is a contract, not a coincidence. Do **not** teach this app to
-/// base64-decode a token, parse its JSON, or read `eid`/`tid`/`v`/`k` out of
-/// it — not for a display label, not to pre-filter a scan, not as an
+/// The one claim read is `t` ([namesPass]), to look a pass up among passes and
+/// a ticket among tickets; a token that cannot be read is looked up in both.
+///
+/// That is a contract, not a coincidence. Do **not** teach this app to read
+/// `eid`/`tid`/`v`/`k` out of a token — not for a display label, not to pre-filter a scan, not as an
 /// optimisation. Doing so re-couples the client to the payload format and
 /// turns a server-side key rotation into a door outage that only shows up at
 /// the gate. Ticket identity comes from [ManifestEntry.id] offline and from
@@ -80,7 +181,28 @@ class OfflineManifest {
     this.eventState,
     this.manifestVersion,
     this.trust = ManifestTrust.unsigned,
+    this.passes = const [],
+    this.exits = false,
+    this.reentry,
+    this.reentryBefore,
+    this.reentryChangedAt,
+    this.dayBorder,
   });
+
+  final List<PassEntry> passes;
+
+  /// Whether a typed ticket code can be looked up; an older server sends no
+  /// digests of them.
+  bool get listsTicketCodes => entries.any((e) => e.codeDigest != null);
+
+  /// How to judge the way back without a network.
+  final bool exits;
+  final Reentry? reentry;
+  final Reentry? reentryBefore;
+  final DateTime? reentryChangedAt;
+
+  /// The next morning between two days of the event, at which all count as out.
+  final DateTime? dayBorder;
 
   final String eventId;
   final String eventTitle;
@@ -180,6 +302,25 @@ class OfflineManifest {
   static String digestOf(String qrToken) =>
       sha256.convert(utf8.encode(qrToken)).toString();
 
+  /// Digest of a typed code: upper case, without blanks, with its prefix.
+  static String codeDigestOf(String code) =>
+      digestOf(code.replaceAll(RegExp(r'\s'), '').toUpperCase());
+
+  /// What a signed token says it names: true for a pass, false for a ticket,
+  /// null where the token cannot be read. Used only to pick the list to look
+  /// in; what counts stays the digest of the whole token.
+  static bool? namesPass(String qrToken) {
+    try {
+      final head = qrToken.substring(0, qrToken.indexOf('.'));
+      final claims = jsonDecode(
+        utf8.decode(base64Url.decode(base64Url.normalize(head))),
+      );
+      return claims is Map ? claims['t'] == 'p' : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
   /// [trust] is required from the caller rather than inferred from the JSON,
   /// because the presence of a `signature` key proves nothing on its own — only
   /// `ManifestVerifier` knows whether it checked out.
@@ -201,6 +342,15 @@ class OfflineManifest {
       eventState: j['event_state'] as String?,
       manifestVersion: j['manifest_version'] as int?,
       trust: trust,
+      passes: ((j['passes'] as List?) ?? const [])
+          .cast<Map<String, dynamic>>()
+          .map(PassEntry.fromJson)
+          .toList(),
+      exits: j['exits'] == true,
+      reentry: Reentry.fromWire(j['reentry']),
+      reentryBefore: Reentry.fromWire(j['reentry_before']),
+      reentryChangedAt: _time(j['reentry_changed_at']),
+      dayBorder: _time(j['day_border']),
     );
   }
 
@@ -217,6 +367,12 @@ class OfflineManifest {
       if (eventState != null) 'event_state': eventState,
       if (manifestVersion != null) 'manifest_version': manifestVersion,
       'tickets': entries.map((e) => e.toJson()).toList(),
+      'passes': passes.map((e) => e.toJson()).toList(),
+      'exits': exits,
+      'reentry': ?reentry?.name,
+      'reentry_before': ?reentryBefore?.name,
+      'reentry_changed_at': ?reentryChangedAt?.toIso8601String(),
+      'day_border': ?dayBorder?.toIso8601String(),
     };
   }
 }

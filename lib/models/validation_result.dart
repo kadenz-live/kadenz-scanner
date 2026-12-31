@@ -15,7 +15,31 @@ class ValidationResult {
     required this.status,
     required this.message,
     this.ticket,
+    this.pass,
+    this.direction,
+    this.repeat = false,
+    this.lastInAt,
+    this.lastOutAt,
+    this.reentryBefore,
+    this.reentryChangedAt,
   });
+
+  /// What a scan of a pass says about it; then there is no [ticket].
+  final Map<String, dynamic>? pass;
+
+  /// The way the server took the scan for. A server that says none has not
+  /// understood the question.
+  final String? direction;
+
+  /// The same phone read this code a moment ago: nothing new happened.
+  final bool repeat;
+
+  final DateTime? lastInAt;
+  final DateTime? lastOutAt;
+
+  /// The way back the host had chosen before, once it has changed.
+  final String? reentryBefore;
+  final DateTime? reentryChangedAt;
 
   factory ValidationResult.fromJson(Map<String, dynamic> j) {
     final status = j['status'];
@@ -27,8 +51,33 @@ class ValidationResult {
       status: status is String ? status : '',
       message: message is String ? message : '',
       ticket: ticket is Map<String, dynamic> ? ticket : null,
+      pass: j['pass'] is Map<String, dynamic>
+          ? j['pass'] as Map<String, dynamic>
+          : null,
+      direction: _string(j['direction']),
+      repeat: j['repeat'] == true,
+      lastInAt: _time(j['last_in_at']),
+      lastOutAt: _time(j['last_out_at']),
+      reentryBefore: _string(j['reentry_before']),
+      reentryChangedAt: _time(j['reentry_changed_at']),
     );
   }
+
+  String? get passNameId => _string(pass?['event_name_id']);
+  String? get passKind => _string(pass?['kind']);
+  String? get passName => _string(pass?['name']);
+  String? get passAct => _string(pass?['act']);
+  String? get passOutlet => _string(pass?['outlet']);
+  int get passNumber => switch (pass?['number']) {
+    final int n => n,
+    _ => 0,
+  };
+  List<String> get passAreas => switch (pass?['areas']) {
+    final List<Object?> areas => areas.whereType<String>().toList(),
+    _ => const [],
+  };
+  DateTime? get passValidFrom => _time(pass?['valid_from']);
+  DateTime? get passValidUntil => _time(pass?['valid_until']);
 
   ScanStatus get scanStatus => ScanStatus.fromWire(status);
 
@@ -47,7 +96,7 @@ class ValidationResult {
   /// `free_place`, `sold` or `free`.
   String? get source => _string(ticket?['source']);
 
-  /// Whose guest this is. Optional: the server does not send it yet.
+  /// Whose guest this is.
   String? get guestOf => _string(ticket?['guest_of']);
 
   DateTime? get checkedInAt => _time(ticket?['checked_in_at']);
