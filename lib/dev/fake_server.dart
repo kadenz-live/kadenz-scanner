@@ -10,9 +10,11 @@
 /// With [FakeServer.exits] the `ok` ticket can go out and come back in. With
 /// [FakeServer.passes] the event has passes; the `pass_…` payloads are a crew
 /// pass for backstage, so at the pit it is for the front only. Typed by hand:
-/// `TIX-FAKE-TICK-0001` and `PASS-FAKE-PASS-0001`.
+/// `TIX-FAKE-TICK-0001` and `PASS-FAKE-PASS-0001`. Without a network the
+/// typed ticket goes in and out like the scanned one and is sent later.
 ///
-/// Search: `bran` finds bookings, `mara` guests, `kim` passes.
+/// Search: `bran` finds bookings, `mara` guests, `kim` passes. Each ticket says
+/// where its holder is, and by name they go out and back in.
 library;
 
 import 'dart:convert';
@@ -52,6 +54,12 @@ class FakeServer {
   String _email = 'senta@example.org';
   int _used = 137;
   final Set<String> _admitted = {};
+
+  /// Where each one let in by name is, and since when they are out.
+  final Map<String, DateTime?> _outSince = {};
+
+  /// Scans taken from a phone, so that none counts twice.
+  final Set<String> _reconciled = {};
 
   static const String eventId = 'fake-event';
   static const String eventTitle = 'Pflasterkrawall';
@@ -115,7 +123,8 @@ class FakeServer {
       return _search(body['q'] as String);
     }
     if (path.contains('/door_codes/')) {
-      return _letIn(request.url.pathSegments.last);
+      final id = request.url.pathSegments.last;
+      return body['direction'] == null ? _letIn(id) : _scanByName(id, body);
     }
     if (path.endsWith('/reconcile')) return _reconcile(body);
     return http.Response('{}', 404);
@@ -498,11 +507,7 @@ class FakeServer {
     if (!term.contains('bran')) {
       return _json({'bookings': <Object>[], 'more': false});
     }
-    Map<String, Object> ticket(String id, int number) => {
-      'id': id,
-      'number': number,
-      'admitted': _admitted.contains(id),
-    };
+    Map<String, Object> ticket(String id, int number) => _row(id, number);
     return _json({
       'bookings': [
         {
@@ -527,9 +532,7 @@ class FakeServer {
         'name': 'Mara Stein',
         'guest_of': 'Zeche Nord',
         'companion': false,
-        'tickets': [
-          {'id': 'gt1', 'number': 1, 'admitted': _admitted.contains('gt1')},
-        ],
+        'tickets': [_row('gt1', 1)],
       },
     ],
     'guests': [
@@ -546,20 +549,126 @@ class FakeServer {
     'more': false,
   });
 
+  /// A ticket as the search shows it.
+  Map<String, Object> _row(String id, int number) => {
+    'id': id,
+    'number': number,
+    'admitted': _admitted.contains(id),
+    'where': !_admitted.contains(id)
+        ? 'before'
+        : _outSince[id] == null
+        ? 'inside'
+        : 'out',
+  };
+
   http.Response _letIn(String id) {
+    final already = _admitted.contains(id) && _outSince[id] == null;
     if (_admitted.add(id)) _used++;
+    _outSince.remove(id);
     return _json({
       'ticket': {'id': id, 'number': 1, 'admitted': true},
+      'already_in': already,
     });
   }
 
+  /// Out, or back in, by name. A refusal names its reason like any other error.
+  http.Response _scanByName(String id, Map<String, dynamic> body) {
+    final scanId = body['scan_id'] as String?;
+    final first = scanId == null ? null : _answered[scanId];
+    if (first != null && body['confirm'] != true) return first;
+
+    final now = _clock().toUtc();
+    final direction = body['direction'] as String;
+    final known = _admitted.contains(id);
+    final since = _outSince[id];
+    final String status;
+    if (direction == 'out') {
+      status = !exits
+          ? 'no_exit'
+          : !known
+          ? 'not_in_yet'
+          : since != null
+          ? 'already_out'
+          : 'went_out';
+    } else if (!known) {
+      status = 'ok';
+    } else if (since == null) {
+      status = 'already_used';
+    } else if (body['confirm'] != true &&
+        now.difference(since) < const Duration(minutes: 2)) {
+      status = 'just_left';
+    } else {
+      status = 'returned';
+    }
+    switch (status) {
+      case 'ok' || 'returned':
+        if (_admitted.add(id)) _used++;
+        _outSince.remove(id);
+      case 'went_out':
+        _outSince[id] = now;
+    }
+    final answer = const {'ok', 'returned', 'went_out'}.contains(status)
+        ? _json({
+            'ticket': {'id': id, 'number': 1, 'admitted': true},
+            'ok': true,
+            'status': status,
+            'direction': direction,
+          })
+        : _json({
+            'error': {
+              'type': 'unprocessable',
+              'code': status,
+              'messages': [status],
+            },
+          }, 422);
+    if (scanId != null) _answered[scanId] = answer;
+    return answer;
+  }
+
+  /// The code of each ticket on the list, without prefix, blanks and hyphens.
+  static String _bare(String code) {
+    final plain = code.toUpperCase().replaceAll(RegExp(r'[\s-]'), '');
+    return plain.length == 15 ? plain.substring(3) : plain;
+  }
+
   http.Response _reconcile(Map<String, dynamic> body) {
-    final scans = (body['scans'] as List).length;
-    _used += scans;
+    var accepted = 0;
+    final conflicts = <Object>[];
+    final duplicates = <Object>[];
+    for (final scan
+        in (body['scans'] as List).cast<Map<String, dynamic>>()) {
+      final scanId = scan['scan_id'] as String?;
+      final ticketId = scan['ticket_id'] as String;
+      final code = scan['code'] as String?;
+      Map<String, Object?> entry([String? reason]) => {
+        'ticket_id': ticketId,
+        'scan_id': ?scanId,
+        'scanned_at': scan['scanned_at'],
+        'reason': ?reason,
+      };
+      if (scanId != null &&
+          (_answered.containsKey(scanId) || !_reconciled.add(scanId))) {
+        duplicates.add(entry());
+        continue;
+      }
+      final own = ticketId == 't-ok' ? ticketCode : 'TIX-$ticketId';
+      if (code != null && _bare(code) != _bare(own)) {
+        conflicts.add(entry('signature_mismatch'));
+        continue;
+      }
+      accepted++;
+      final out = scan['direction'] == 'out';
+      final time = DateTime.parse(scan['scanned_at'] as String);
+      if (!out && (ticketId != 't-ok' || _inside == null)) _used++;
+      if (ticketId == 't-ok') {
+        _inside = !out;
+        out ? _lastOut = time : _lastIn = time;
+      }
+    }
     return _json({
-      'accepted_count': scans,
-      'conflicts': <Object>[],
-      'duplicates': <Object>[],
+      'accepted_count': accepted,
+      'conflicts': conflicts,
+      'duplicates': duplicates,
     });
   }
 }

@@ -159,6 +159,43 @@ class _NameOrCodeScreenState extends State<NameOrCodeScreen> {
     await _done(key, answer.outcome, answer.ticketId);
   }
 
+  /// Out, or back in: answered like a scan, on the scanner. A guest's name is
+  /// asked for, as when letting in.
+  Future<void> _goes(
+    DoorBooking booking,
+    DoorTicket ticket,
+    Direction way,
+  ) async {
+    final l = AppLocalizations.of(context)!;
+    if (booking.isGuest) {
+      final sure = way == Direction.leave
+          ? await _confirm(
+              booking.name,
+              title: l.searchConfirmOutTitle(booking.name),
+              action: l.searchLetOut,
+            )
+          : await _confirm(booking.name);
+      if (!sure) return;
+    }
+    if (!mounted || !_busy.add(ticket.id)) return;
+    setState(() {});
+    final outcome = await widget.machine.scanByName(
+      ticket.id,
+      way,
+      name: booking.name,
+      number: ticket.number,
+      guestOf: booking.guestOf,
+    );
+    _busy.remove(ticket.id);
+    if (!mounted) return;
+    if (outcome == LetIn.admitted) {
+      Navigator.pop(context);
+      return;
+    }
+    unawaited(widget.feedback.play(Tone.open));
+    setState(() => _outcomes[ticket.id] = outcome);
+  }
+
   /// The answer to a pass is as large as that to a scan: it is shown on the
   /// scanner.
   Future<void> _letInPass(DoorPassName name, DoorPass pass) async {
@@ -197,8 +234,8 @@ class _NameOrCodeScreenState extends State<NameOrCodeScreen> {
     });
   }
 
-  /// One look at the name before a guest or a pass is let in.
-  Future<bool> _confirm(String name) async {
+  /// One look at the name before a guest or a pass goes through.
+  Future<bool> _confirm(String name, {String? title, String? action}) async {
     final l = AppLocalizations.of(context)!;
     final answer = await showDialog<bool>(
       context: context,
@@ -206,7 +243,7 @@ class _NameOrCodeScreenState extends State<NameOrCodeScreen> {
         scrollable: true,
         backgroundColor: KadenzBrand.card,
         title: Text(
-          l.searchConfirmTitle(name),
+          title ?? l.searchConfirmTitle(name),
           style: KadenzBrand.text(22, weight: FontWeight.w600),
         ),
         content: Text(l.searchConfirmBody, style: KadenzBrand.text(17)),
@@ -214,7 +251,7 @@ class _NameOrCodeScreenState extends State<NameOrCodeScreen> {
           LinkButton(l.cancel, onPressed: () => Navigator.pop(context, false)),
           _DoorButton(
             key: const ValueKey('confirm_let_in'),
-            label: l.searchLetIn,
+            label: action ?? l.searchLetIn,
             onPressed: () => Navigator.pop(context, true),
           ),
         ],
@@ -334,7 +371,12 @@ class _NameOrCodeScreenState extends State<NameOrCodeScreen> {
               if (passesOnly)
                 _note(l.searchPassesOnly)
               else ...[
-                if (machine.showWays && machine.way == Direction.leave)
+                // Where the search says who is where, each button says its way.
+                if (machine.showWays &&
+                    machine.way == Direction.leave &&
+                    !result.bookings.any(
+                      (b) => b.tickets.any((t) => t.standing != null),
+                    ))
                   _note(l.searchAtExit),
                 for (final booking in result.bookings) _booking(l, booking),
                 for (final guest in result.guests) _guest(l, guest),
@@ -412,11 +454,19 @@ class _NameOrCodeScreenState extends State<NameOrCodeScreen> {
           key: ticket.id,
           label: l.resultTicketNumber(ticket.number),
           spoken: l.searchLetInLabel(booking.name, ticket.number),
-          admitted: ticket.admitted,
-          onLetIn: () => _letIn(
-            ticket,
-            confirmName: booking.isGuest ? booking.name : null,
-          ),
+          admitted: ticket.standing == null && ticket.admitted,
+          standing: ticket.standing,
+          onLetIn: ticket.standing == Inside.out
+              ? () => _goes(booking, ticket, Direction.enter)
+              : () => _letIn(
+                  ticket,
+                  confirmName: booking.isGuest ? booking.name : null,
+                ),
+          onLetOut:
+              ticket.standing == Inside.inside && widget.machine.canGoOut
+              ? () => _goes(booking, ticket, Direction.leave)
+              : null,
+          spokenOut: l.searchLetOutLabel(booking.name, ticket.number),
         ),
     ],
   );
@@ -467,14 +517,21 @@ class _NameOrCodeScreenState extends State<NameOrCodeScreen> {
     required String spoken,
     required Future<void> Function() onLetIn,
     bool admitted = false,
+    Inside? standing,
+    Future<void> Function()? onLetOut,
+    String? spokenOut,
   }) {
     final outcome = _outcomes[key];
+    // Where the server says where somebody is, that counts. Only for one it
+    // has not seen yet does this phone know better.
+    final known = standing == Inside.inside || standing == Inside.out;
     final inside =
-        admitted ||
-        outcome == LetIn.admitted ||
-        outcome == LetIn.alreadyIn ||
-        outcome == LetIn.someoneFaster ||
-        widget.machine.list.hasAdmitted(key);
+        !known &&
+        (admitted ||
+            outcome == LetIn.admitted ||
+            outcome == LetIn.alreadyIn ||
+            outcome == LetIn.someoneFaster ||
+            widget.machine.list.hasAdmitted(key));
     // The server says only that somebody was let in; the time is known if it
     // was this phone. Where one can go out again, "in" would say too much.
     final at = _times[key];
@@ -505,9 +562,34 @@ class _NameOrCodeScreenState extends State<NameOrCodeScreen> {
               spacing: 12,
               runSpacing: 6,
               children: [
-                Text(
-                  label,
-                  style: KadenzBrand.text(18, weight: FontWeight.w600),
+                // Together, so that the states of one name line up.
+                Wrap(
+                  spacing: 10,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    Text(
+                      label,
+                      style: KadenzBrand.text(18, weight: FontWeight.w600),
+                    ),
+                    if (standing != null &&
+                        !inside &&
+                        outcome != LetIn.admitted &&
+                        outcome != LetIn.someoneFaster)
+                      Text(
+                        switch (standing) {
+                          Inside.before => l.searchWhereBefore,
+                          Inside.inside => l.searchWhereIn,
+                          Inside.out => l.searchWhereOut,
+                        },
+                        style: KadenzBrand.text(
+                          16,
+                          weight: FontWeight.w600,
+                          color: standing == Inside.inside
+                              ? KadenzBrand.alreadyGround
+                              : KadenzBrand.soft,
+                        ),
+                      ),
+                  ],
                 ),
                 if (outcome == LetIn.someoneFaster)
                   _LetInResult(
@@ -542,19 +624,21 @@ class _NameOrCodeScreenState extends State<NameOrCodeScreen> {
                       ),
                     ),
                   )
-                else
-                  Semantics(
-                    button: true,
-                    label: spoken,
-                    excludeSemantics: true,
-                    onTap: () => unawaited(onLetIn()),
-                    child: _DoorButton(
-                      key: ValueKey('let_in_$key'),
-                      label: l.searchLetIn,
-                      onPressed: _busy.contains(key)
-                          ? null
-                          : () => unawaited(onLetIn()),
-                    ),
+                else if (standing != Inside.inside)
+                  _action(
+                    key: 'let_in_$key',
+                    label: l.searchLetIn,
+                    spoken: spoken,
+                    busy: _busy.contains(key),
+                    onTap: onLetIn,
+                  )
+                else if (onLetOut != null)
+                  _action(
+                    key: 'let_out_$key',
+                    label: l.searchLetOut,
+                    spoken: spokenOut!,
+                    busy: _busy.contains(key),
+                    onTap: onLetOut,
                   ),
               ],
             ),
@@ -576,6 +660,24 @@ class _NameOrCodeScreenState extends State<NameOrCodeScreen> {
     );
   }
 }
+
+Widget _action({
+  required String key,
+  required String label,
+  required String spoken,
+  required bool busy,
+  required Future<void> Function() onTap,
+}) => Semantics(
+  button: true,
+  label: spoken,
+  excludeSemantics: true,
+  onTap: () => unawaited(onTap()),
+  child: _DoorButton(
+    key: ValueKey(key),
+    label: label,
+    onPressed: busy ? null : () => unawaited(onTap()),
+  ),
+);
 
 class _DoorButton extends StatelessWidget {
   const _DoorButton({super.key, required this.label, required this.onPressed});

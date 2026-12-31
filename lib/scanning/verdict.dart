@@ -71,6 +71,9 @@ enum Reason {
   eventGone,
   codeNeedsNetwork,
 
+  /// Somebody found by name cannot be checked without a network.
+  nameNeedsNetwork,
+
   /// The server does not know the way or the place the app sent.
   appTooOld,
 
@@ -136,6 +139,7 @@ class Outcome {
     this.place = Place.door,
     this.reentry,
     this.stampBefore,
+    this.notKept = false,
   });
 
   final Verdict verdict;
@@ -168,6 +172,9 @@ class Outcome {
 
   /// A stamp given before this moment still counts.
   final DateTime? stampBefore;
+
+  /// A typed code that could not be checked: nothing is kept to send later.
+  final bool notKept;
 
   bool get fromList => listAt != null;
 }

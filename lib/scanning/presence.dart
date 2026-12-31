@@ -5,7 +5,7 @@ library;
 import '../models/door_way.dart';
 import '../models/offline_manifest.dart';
 
-enum Inside { before, inside, out }
+export '../models/door_way.dart' show Inside;
 
 /// The last thing this phone saw happen to a ticket.
 class LocalPresence {

@@ -9,6 +9,7 @@ import '../models/door_search.dart';
 import '../models/door_way.dart';
 import '../models/queued_scan.dart';
 import '../models/reconcile_result.dart';
+import '../models/scan_status.dart';
 import '../models/scanner_event.dart';
 import '../models/validation_result.dart';
 import 'auth_service.dart';
@@ -212,6 +213,54 @@ class ApiService {
       throw UnexpectedAnswerException(res.statusCode);
     }
     return (alreadyIn: answer.alreadyIn, lastIn: answer.lastIn);
+  }
+
+  /// Somebody found by name goes out, or back in: judged like a scan, so the
+  /// answer and the refusals are those of one. A server without ways refuses a
+  /// request that does not say `admitted`.
+  Future<ValidationResult> scanByName(
+    String eventId,
+    String doorCodeId, {
+    required Direction direction,
+    String? scanId,
+    String? deviceId,
+    bool confirm = false,
+  }) async {
+    final url = await _url('events/$eventId/door_codes/$doorCodeId');
+    final headers = await _headers();
+    final res = await _send(
+      () => _client.put(
+        url,
+        headers: headers,
+        body: jsonEncode({
+          'direction': direction.wire,
+          'scan_id': ?scanId,
+          'device_id': ?deviceId,
+          if (confirm) 'confirm': true,
+        }),
+      ),
+      timeouts.check,
+    );
+    final refusal = res.statusCode == 422 ? _jsonObject(res) : null;
+    final error = refusal?['error'];
+    final code = error is Map<String, dynamic> ? error['code'] : null;
+    final status = code is String ? ScanStatus.fromWire(code) : null;
+    // A closed door and unknown codes are said like any other failed call.
+    if (status != null &&
+        status != ScanStatus.unrecognised &&
+        status != ScanStatus.doorClosed) {
+      return ValidationResult.fromJson({
+        ...refusal!,
+        'ok': false,
+        'status': code,
+      });
+    }
+    _ensureOk(res);
+    return _decode(res, (body) {
+      // Only an answer with a status says anything about the person.
+      if (body['status'] is! String) throw const FormatException('no status');
+      return ValidationResult.fromJson(body);
+    });
   }
 
   /// Issues the ticket of an invited guest and lets them in.

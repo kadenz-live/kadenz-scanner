@@ -317,16 +317,23 @@ class OutcomeText {
           Reason.listTooOld => l.detailListTooOld,
           Reason.eventGone => l.detailEventGone,
           Reason.codeNeedsNetwork => l.detailCodeNeedsNetwork,
+          Reason.nameNeedsNetwork => l.searchOfflineCode,
           _ => l.detailServerSilent,
         };
         // Where asking again cannot help, nobody is asked to wait.
         final waits =
-            o.reason != Reason.eventGone && o.reason != Reason.codeNeedsNetwork;
+            o.reason != Reason.eventGone &&
+            o.reason != Reason.codeNeedsNetwork &&
+            o.reason != Reason.nameNeedsNetwork;
         // Without a list, scanning again helps only once there is a network.
         final withoutList =
             o.reason == Reason.noList || o.reason == Reason.listTooOld;
         final next = retrying
             ? l.noteRetrying
+            : o.notKept
+            ? o.reason == Reason.serverSilent
+                  ? l.noteTypedAgain
+                  : l.noteTypedNotKept
             : withoutList
             ? l.noteScanWithNetwork
             : l.noteScanAgain;

@@ -38,3 +38,13 @@ enum Reentry {
     return null;
   }
 }
+
+/// Where the holder of a ticket is. The names are the server's words.
+enum Inside {
+  before,
+  inside,
+  out;
+
+  /// Null for a word this build does not know, and where none was sent.
+  static Inside? fromWire(Object? value) => values.asNameMap()[value];
+}

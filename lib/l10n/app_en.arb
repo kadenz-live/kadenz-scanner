@@ -282,5 +282,13 @@
   "searchPassesOnly": "Only passes count here.",
   "searchNameLetInLabel": "Let {name} in",
   "scannerTypeCode": "Type code",
-  "searchOfflineCode": "Without signal only a code works."
+  "searchOfflineCode": "Without signal only a code works.",
+  "searchWhereBefore": "not in yet",
+  "searchWhereIn": "inside",
+  "searchWhereOut": "outside",
+  "searchLetOut": "Let out",
+  "searchLetOutLabel": "Let {name} out, ticket {number}",
+  "searchConfirmOutTitle": "Let {name} out?",
+  "noteTypedNotKept": "Not saved. Type the code again once there’s signal.",
+  "noteTypedAgain": "Not saved. Type the code again."
 }

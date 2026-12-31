@@ -1789,6 +1789,54 @@ abstract class AppLocalizations {
   /// In de, this message translates to:
   /// **'Ohne Netz geht nur ein Code.'**
   String get searchOfflineCode;
+
+  /// No description provided for @searchWhereBefore.
+  ///
+  /// In de, this message translates to:
+  /// **'noch nicht drin'**
+  String get searchWhereBefore;
+
+  /// No description provided for @searchWhereIn.
+  ///
+  /// In de, this message translates to:
+  /// **'drin'**
+  String get searchWhereIn;
+
+  /// No description provided for @searchWhereOut.
+  ///
+  /// In de, this message translates to:
+  /// **'draußen'**
+  String get searchWhereOut;
+
+  /// No description provided for @searchLetOut.
+  ///
+  /// In de, this message translates to:
+  /// **'Rauslassen'**
+  String get searchLetOut;
+
+  /// No description provided for @searchLetOutLabel.
+  ///
+  /// In de, this message translates to:
+  /// **'{name}, Ticket {number} rauslassen'**
+  String searchLetOutLabel(String name, int number);
+
+  /// No description provided for @searchConfirmOutTitle.
+  ///
+  /// In de, this message translates to:
+  /// **'{name} rauslassen?'**
+  String searchConfirmOutTitle(String name);
+
+  /// No description provided for @noteTypedNotKept.
+  ///
+  /// In de, this message translates to:
+  /// **'Nicht gespeichert. Tipp den Code noch mal, sobald Netz da ist.'**
+  String get noteTypedNotKept;
+
+  /// No description provided for @noteTypedAgain.
+  ///
+  /// In de, this message translates to:
+  /// **'Nicht gespeichert. Tipp den Code noch mal.'**
+  String get noteTypedAgain;
 }
 
 class _AppLocalizationsDelegate

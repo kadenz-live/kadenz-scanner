@@ -11,6 +11,7 @@ class QueuedScan {
     this.listLoadedAt,
     this.clockOffset = Duration.zero,
     this.token,
+    this.code,
     this.firstEntry = true,
   });
 
@@ -41,14 +42,17 @@ class QueuedScan {
   /// What the server's clock is ahead of this phone's.
   final Duration clockOffset;
 
-  /// The scanned code. A scan with a way has to carry it. It is a way in, so it
-  /// is never written into [toJson].
+  /// The scanned code. A scan with a way has to carry it, or [code]. It is a way
+  /// in, so it is never written into [toJson].
   final String? token;
+
+  /// The typed code, in place of [token] and kept like it.
+  final String? code;
 
   /// Counted as somebody let in for the first time. Kept on this phone only.
   final bool firstEntry;
 
-  QueuedScan withToken(String? value) => QueuedScan(
+  QueuedScan withSecrets({String? token, String? code}) => QueuedScan(
     ticketId: ticketId,
     scannedAt: scannedAt,
     deviceId: deviceId,
@@ -58,12 +62,17 @@ class QueuedScan {
     confirm: confirm,
     listLoadedAt: listLoadedAt,
     clockOffset: clockOffset,
-    token: value,
+    token: token,
+    code: code,
     firstEntry: firstEntry,
   );
 
   /// What the reconcile endpoint takes.
-  Map<String, dynamic> toWire() => {..._plain(), 'token': ?token};
+  Map<String, dynamic> toWire() => {
+    ..._plain(),
+    'token': ?token,
+    'code': ?code,
+  };
 
   Map<String, dynamic> _plain() => {
     'scan_id': ?scanId,
@@ -77,7 +86,7 @@ class QueuedScan {
       'clock_offset': clockOffset.inMilliseconds / 1000,
   };
 
-  /// What the offline store keeps in the open: all but [token].
+  /// What the offline store keeps in the open: all but [token] and [code].
   Map<String, dynamic> toJson() => {
     ..._plain(),
     'account_id': ?accountId,
@@ -101,6 +110,7 @@ class QueuedScan {
       _ => Duration.zero,
     },
     token: j['token'] as String?,
+    code: j['code'] as String?,
     firstEntry: j['first_entry'] != false,
   );
 }

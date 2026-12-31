@@ -41,6 +41,21 @@ class ValidationResult {
   final String? reentryBefore;
   final DateTime? reentryChangedAt;
 
+  /// The same answer about [ticket].
+  ValidationResult withTicket(Map<String, dynamic> ticket) => ValidationResult(
+    ok: ok,
+    status: status,
+    message: message,
+    ticket: ticket,
+    pass: pass,
+    direction: direction,
+    repeat: repeat,
+    lastInAt: lastInAt,
+    lastOutAt: lastOutAt,
+    reentryBefore: reentryBefore,
+    reentryChangedAt: reentryChangedAt,
+  );
+
   factory ValidationResult.fromJson(Map<String, dynamic> j) {
     final status = j['status'];
     final message = j['message'];

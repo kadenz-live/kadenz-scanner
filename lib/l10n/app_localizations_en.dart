@@ -1062,4 +1062,33 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get searchOfflineCode => 'Without signal only a code works.';
+
+  @override
+  String get searchWhereBefore => 'not in yet';
+
+  @override
+  String get searchWhereIn => 'inside';
+
+  @override
+  String get searchWhereOut => 'outside';
+
+  @override
+  String get searchLetOut => 'Let out';
+
+  @override
+  String searchLetOutLabel(String name, int number) {
+    return 'Let $name out, ticket $number';
+  }
+
+  @override
+  String searchConfirmOutTitle(String name) {
+    return 'Let $name out?';
+  }
+
+  @override
+  String get noteTypedNotKept =>
+      'Not saved. Type the code again once there’s signal.';
+
+  @override
+  String get noteTypedAgain => 'Not saved. Type the code again.';
 }

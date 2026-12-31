@@ -112,11 +112,13 @@ void main() {
       final queued = (await rig.store.loadQueue('e1')).single;
       expect(queued.ticketId, 't-good');
       expect(queued.scanId, isNotEmpty);
-      // No code from a QR, so no way either: the server takes it as a way in.
+      // The typed code stands where the code from the QR would.
       final wire = queued.toWire();
+      expect(wire['code'], wholeCode(input));
       expect(wire.containsKey('token'), isFalse);
-      expect(wire.containsKey('direction'), isFalse);
-      expect(wire.containsKey('clock_offset'), isFalse);
+      expect(wire['direction'], 'in');
+      expect(wire.containsKey('clock_offset'), isTrue);
+      expect(queued.toJson().containsKey('code'), isFalse);
 
       // Typed again, or scanned: the same ticket.
       await type(tester, rig, input);
@@ -129,6 +131,8 @@ void main() {
       await rig.list.reconcile();
       final sent = (rig.server.bodies.last['scans'] as List).single as Map;
       expect(sent['ticket_id'], 't-good');
+      expect(sent['code'], wholeCode(input));
+      expect(sent['direction'], 'in');
       expect(await rig.store.loadQueue('e1'), isEmpty);
       await rig.close();
     });
@@ -148,21 +152,9 @@ void main() {
   });
 
   testWidgets('a typed ticket is judged like a scanned one', (tester) async {
-    for (final (more, place, way, verdict) in const [
-      (
-        <String, Object?>{'status': 'void'},
-        Place.door,
-        Direction.enter,
-        Verdict.notValid,
-      ),
-      (<String, Object?>{}, Place.pit, Direction.enter, Verdict.passOnly),
-      // Going out takes the code from the QR.
-      (
-        <String, Object?>{'state': 'inside'},
-        Place.door,
-        Direction.leave,
-        Verdict.notChecked,
-      ),
+    for (final (more, place, verdict) in const [
+      (<String, Object?>{'status': 'void'}, Place.door, Verdict.notValid),
+      (<String, Object?>{}, Place.pit, Verdict.passOnly),
     ]) {
       final rig = await open(
         tester,
@@ -170,7 +162,6 @@ void main() {
         more: more,
         place: place,
       );
-      rig.machine.setWay(way);
       rig.server.network = false;
       await type(tester, rig, ticketCode);
 

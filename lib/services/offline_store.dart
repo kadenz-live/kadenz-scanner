@@ -93,6 +93,7 @@ class OfflineStore {
   String _arrivalsKey(String eventId) => 'offline_arrivals_$eventId';
   String _notedKey(String eventId) => '$_notedPrefix$eventId';
   String _tokenKey(String scanId) => 'offline_token_$scanId';
+  String _codeKey(String scanId) => 'offline_code_$scanId';
 
   /// The way, kept for the event last worked only.
   static const String _wayKey = 'door_way';
@@ -186,7 +187,10 @@ class OfflineStore {
     for (final scan in await _queue(eventId))
       scan.scanId == null
           ? scan
-          : scan.withToken(await _secrets.read(_tokenKey(scan.scanId!))),
+          : scan.withSecrets(
+              token: await _secrets.read(_tokenKey(scan.scanId!)),
+              code: await _secrets.read(_codeKey(scan.scanId!)),
+            ),
   ];
 
   Future<List<QueuedScan>> _queue(String eventId) async {
@@ -214,6 +218,10 @@ class OfflineStore {
         final scanId = scan.scanId;
         if (token != null && scanId != null) {
           await _secrets.write(_tokenKey(scanId), token);
+        }
+        final code = scan.code;
+        if (code != null && scanId != null) {
+          await _secrets.write(_codeKey(scanId), code);
         }
         final queue = await _queue(eventId)
           ..add(scan);
@@ -267,7 +275,9 @@ class OfflineStore {
         }
         for (final scan in sent) {
           final scanId = scan.scanId;
-          if (scanId != null) await _secrets.delete(_tokenKey(scanId));
+          if (scanId == null) continue;
+          await _secrets.delete(_tokenKey(scanId));
+          await _secrets.delete(_codeKey(scanId));
         }
         return remaining.length;
       });

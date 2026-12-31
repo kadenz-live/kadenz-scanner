@@ -49,7 +49,10 @@ because a test has no camera.
   all three places, good or not.
 - **Name or code search** to let somebody in without a readable ticket: tickets,
   invited guests with the name of who invited them, and names with a pass.
-  Guests and passes are let in after one look at the name.
+  Guests and passes are let in after one look at the name. Each ticket says
+  whether its holder is not in yet, inside or outside, and has the button that
+  fits: let in, or let out. Going out and coming back by name are answered
+  large, like a scan, and need a network.
 - **Without a network** the app keeps scanning from the list it loaded for the
   chosen event and sends the admissions later (see below).
 - **German and English**, screen reader announcements, text size up to 200 %.
@@ -75,9 +78,9 @@ because a test has no camera.
   pass is the first arrival of each name per day.
 - Typed codes work without a network too, `TIX-` or `PASS-` and twelve
   characters, or the twelve alone: the list holds a digest of each code, and a
-  typed ticket is judged like a scanned one and queued by its id, as a way in.
-  Without a network, going out takes a scan. A list without ticket codes leaves
-  typed ticket codes to the server.
+  typed ticket is judged like a scanned one, in and out, and sent later with its
+  code. A list without ticket codes leaves typed ticket codes to the server.
+  Without a list nothing about a typed code is kept, and the screen says so.
 - The manifest carries an Ed25519 signature. The app verifies it against the
   public keys compiled into the build, and accepts a manifest only for the event
   it names. The release workflow stops without a public key and builds an app
@@ -85,9 +88,10 @@ because a test has no camera.
 - Offline scans are queued with their way and an id of their own, and sent in
   order when the network is back, before anything new is checked. Two devices
   that are both offline can each admit the same ticket; the app lists those
-  afterwards. A queued scan is only sent under the account that made it. The
-  scanned code it needs for that is kept in the secure storage of the device
-  until then.
+  afterwards, as it does anything else the server does not take; what was sent
+  is not sent again. A queued scan is only sent under the account that made it.
+  The scanned or typed code it needs for that is kept in the secure storage of
+  the device until then.
 - A ticket this device has let in is not let in a second time: it is answered
   with "already in" until it is scanned out.
 - Expiry and scan times follow the server's clock. A queued scan carries the

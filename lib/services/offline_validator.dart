@@ -201,9 +201,8 @@ class OfflineValidator {
   /// A typed code, found by its digest: `TIX-…`, `PASS-…`, or the twelve
   /// characters alone, which are read as a ticket's first and then as a pass's.
   ///
-  /// `needs_network` where only the server can answer: a way out, which it takes
-  /// with the code from the QR only, and a code that may be a ticket's on a list
-  /// without ticket codes.
+  /// `needs_network` where only the server can answer: a code that may be a
+  /// ticket's on a list without ticket codes.
   OfflineScanOutcome validateCode(
     String code, {
     Direction way = Direction.enter,
@@ -216,11 +215,9 @@ class OfflineValidator {
     if (bare || code.startsWith('TIX-')) {
       final digest = OfflineManifest.codeDigestOf(bare ? 'TIX-$code' : code);
       for (final entry in manifest.entries) {
-        if (entry.codeDigest != digest) continue;
-        if (way == Direction.leave && place == Place.door) {
-          return _reject('needs_network');
+        if (entry.codeDigest == digest) {
+          return _ticket(entry, way, place, confirm, now);
         }
-        return _ticket(entry, way, place, confirm, now);
       }
     }
     if (bare || code.startsWith('PASS-')) {

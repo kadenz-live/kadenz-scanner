@@ -1,3 +1,5 @@
+import 'door_way.dart';
+
 /// The answer of `door_codes/search`: a few bookings, never a list of who
 /// booked.
 class DoorSearchResult {
@@ -76,16 +78,21 @@ class DoorTicket {
     required this.id,
     required this.number,
     required this.admitted,
+    this.standing,
   });
 
   final String id;
   final int number;
   final bool admitted;
 
+  /// Sent as `where`. Null from a server that does not say it.
+  final Inside? standing;
+
   factory DoorTicket.fromJson(Map<String, dynamic> j) => DoorTicket(
     id: j['id'] as String,
     number: (j['number'] as int?) ?? 0,
     admitted: j['admitted'] == true,
+    standing: Inside.fromWire(j['where']),
   );
 }
 

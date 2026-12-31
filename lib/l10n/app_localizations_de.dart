@@ -1074,4 +1074,33 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get searchOfflineCode => 'Ohne Netz geht nur ein Code.';
+
+  @override
+  String get searchWhereBefore => 'noch nicht drin';
+
+  @override
+  String get searchWhereIn => 'drin';
+
+  @override
+  String get searchWhereOut => 'draußen';
+
+  @override
+  String get searchLetOut => 'Rauslassen';
+
+  @override
+  String searchLetOutLabel(String name, int number) {
+    return '$name, Ticket $number rauslassen';
+  }
+
+  @override
+  String searchConfirmOutTitle(String name) {
+    return '$name rauslassen?';
+  }
+
+  @override
+  String get noteTypedNotKept =>
+      'Nicht gespeichert. Tipp den Code noch mal, sobald Netz da ist.';
+
+  @override
+  String get noteTypedAgain => 'Nicht gespeichert. Tipp den Code noch mal.';
 }

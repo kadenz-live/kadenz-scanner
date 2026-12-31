@@ -480,11 +480,8 @@ class OfflineController extends ChangeNotifier {
       final phone = _clock();
       var offset = now().difference(phone);
       var scannedAt = phone;
-      // The server takes a way only together with the code from the QR, which a
-      // typed code is not: such an entry names the ticket by its id alone and
-      // carries the corrected time. The server counts it as a way in.
-      // It does not take a difference of more than a day either.
-      if (typed || offset.abs() > const Duration(days: 1)) {
+      // The server does not take a difference of more than a day.
+      if (offset.abs() > const Duration(days: 1)) {
         scannedAt = now();
         offset = Duration.zero;
       }
@@ -497,10 +494,11 @@ class OfflineController extends ChangeNotifier {
           clockOffset: offset,
           deviceId: deviceId,
           scanId: scanId ?? _newScanId(),
-          direction: typed ? null : way.wire,
-          confirm: confirm && !typed,
+          direction: way.wire,
+          confirm: confirm,
           listLoadedAt: validator.manifest.generatedAt,
           token: typed ? null : qrToken,
+          code: typed ? qrToken : null,
           firstEntry: first,
         ),
         admits: outcome.accepted,

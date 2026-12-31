@@ -233,6 +233,16 @@ class DoorMachine extends ChangeNotifier {
   ReconcileResult? _doubles;
   DateTime? _listLoadedAt;
 
+  /// Apart from scanned and typed codes, which cannot start like this.
+  static const String _byNamePrefix = 'door:';
+
+  static bool _isByName(ScanRequest request) =>
+      request.value.startsWith(_byNamePrefix);
+
+  /// What the search knows of those it sent out or back in: the answer of the
+  /// server names nobody.
+  final Map<String, Map<String, dynamic>> _named = {};
+
   final Map<String, DateTime> _seen = <String, DateTime>{};
   final Map<String, _Attempt> _unanswered = <String, _Attempt>{};
 
@@ -416,6 +426,9 @@ class DoorMachine extends ChangeNotifier {
   }
 
   Future<DoorSearchResult> search(String query) async {
+    // Where somebody is must not be behind what this phone did without a
+    // network.
+    await _sendBeforeAsking(evenOffline: true);
     try {
       return await api.searchDoor(event.id, query);
     } on SessionEndedException {
@@ -474,6 +487,52 @@ class DoorMachine extends ChangeNotifier {
       ),
       ticketId: value.ticketId,
     );
+  }
+
+  /// Whether somebody can be scanned out here tonight.
+  bool get canGoOut => _canGoOut(Place.door);
+
+  /// Somebody found by name goes [way]: judged and shown like a scan. Only
+  /// where there is no answer does this say why.
+  Future<LetIn> scanByName(
+    String doorCodeId,
+    Direction way, {
+    required String name,
+    required int number,
+    String? guestOf,
+  }) async {
+    await _restored;
+    if (_closed || _inFlight) return LetIn.failed;
+    await _sendBeforeAsking(evenOffline: true);
+    if (_closed) return LetIn.failed;
+    final value = '$_byNamePrefix$doorCodeId';
+    _named[value] = {
+      'id': doorCodeId,
+      'holder_name': name,
+      'number': number,
+      'guest_of': ?guestOf,
+    };
+    final asked = ScanRequest(value, typed: true, way: way, place: Place.door)
+      ..epoch = _epoch;
+    final key = asked.attempt;
+    asked.scanId = _scanIdFor(key);
+    final answer = await _byName(key, () => _askByName(asked));
+    final result = answer.value;
+    if (result == null) return answer.failure;
+    await _answerOnline(asked, result);
+    return LetIn.admitted;
+  }
+
+  Future<ValidationResult> _askByName(ScanRequest request) async {
+    final result = await api.scanByName(
+      event.id,
+      request.value.substring(_byNamePrefix.length),
+      direction: request.way!,
+      scanId: request.scanId,
+      deviceId: list.deviceId,
+      confirm: request.confirm,
+    );
+    return result.withTicket({...?result.ticket, ...?_named[request.value]});
   }
 
   /// Lets the holder of a pass through by name. The answer is shown like that
@@ -618,18 +677,10 @@ class DoorMachine extends ChangeNotifier {
         ..way ??= way
         ..place ??= place
         ..epoch ??= _epoch;
-      // The server has to know what this phone already let in.
-      if (!_offline && list.queuedCount > 0) {
-        await _sendWaiting().timeout(
-          timing.sendBeforeCheck,
-          onTimeout: () {
-            _goOffline();
-            return false;
-          },
-        );
-      }
+      await _sendBeforeAsking();
       if (_closed) return;
-      if (_offline && list.isReady) {
+      // A name is not on the list: only the server can answer for it.
+      if (_offline && list.isReady && !_isByName(request)) {
         await _checkWithList(request);
       } else {
         await _checkOnline(request, attempt);
@@ -645,6 +696,18 @@ class DoorMachine extends ChangeNotifier {
     }
   }
 
+  /// The server has to know what this phone already let in and out.
+  Future<void> _sendBeforeAsking({bool evenOffline = false}) async {
+    if ((_offline && !evenOffline) || list.queuedCount == 0) return;
+    await _sendWaiting().timeout(
+      timing.sendBeforeCheck,
+      onTimeout: () {
+        _goOffline();
+        return false;
+      },
+    );
+  }
+
   Future<void> _checkOnline(ScanRequest request, int attempt) async {
     final key = request.attempt;
     final given = request.scanId;
@@ -652,7 +715,9 @@ class DoorMachine extends ChangeNotifier {
     final scanId = request.scanId = _scanIdFor(key);
     final ValidationResult result;
     try {
-      result = request.typed
+      result = _isByName(request)
+          ? await _askByName(request)
+          : request.typed
           ? await api.validateByCode(
               eventId: event.id,
               code: request.value,
@@ -682,16 +747,26 @@ class DoorMachine extends ChangeNotifier {
       return;
     } on ServerSilentException catch (e) {
       _touch(key);
+      // A typed code is not seen again by the camera: it is asked once more at
+      // once, and then the list answers, where it knows codes.
+      final byList =
+          request.typed && !_isByName(request) && list.typesCodes;
+      if (byList &&
+          e.statusCode != 429 &&
+          attempt < timing.attemptsBeforeList) {
+        await _checkOnline(request, attempt + 1);
+        return;
+      }
       // "Too many requests" is an answer: nothing was checked.
       if (e.statusCode == 429 ||
           attempt < timing.attemptsBeforeList ||
           !list.isReady ||
-          request.typed) {
+          (request.typed && !byList)) {
         _failed(request, attempt, Reason.serverSilent);
         return;
       }
       _goOffline();
-      if (request.byButton || _stillThere(request)) {
+      if (request.byButton || request.typed || _stillThere(request)) {
         await _checkWithList(request);
       } else {
         _answer(
@@ -729,6 +804,9 @@ class DoorMachine extends ChangeNotifier {
     if (list.queuedCount == 0) _offline = false;
     final status = result.scanStatus;
     final out = request.way == Direction.leave;
+    // By name a server without ways says no to everything, and a refusal does
+    // not repeat the way.
+    final byName = _isByName(request);
     final echoed = result.direction == request.way!.wire;
 
     // A server that does not say the way back has not understood it: it would
@@ -750,7 +828,7 @@ class DoorMachine extends ChangeNotifier {
         (out &&
             (status == ScanStatus.ok || status == ScanStatus.returned));
     if ((yes && (!result.ok || !echoed)) ||
-        (out && saysWhere && !echoed) ||
+        (out && saysWhere && !echoed && !byName) ||
         wrongWay) {
       _answer(request, _unreadable);
       return;
@@ -797,17 +875,22 @@ class DoorMachine extends ChangeNotifier {
         if (id != null) then = () => list.recordExit(id);
       case ScanStatus.alreadyUsed:
         final free =
-            result.source == 'free_place' || result.source == 'guest';
+            byName ||
+            result.source == 'free_place' ||
+            result.source == 'guest';
+        final understood = byName || echoed;
         outcome = _withTicket(
           Verdict.alreadyIn,
           request,
           result,
           since: result.lastInAt ?? result.checkedInAt,
-          action: echoed && !out && free && _canGoOut(request.place!)
+          action: understood && !out && free && _canGoOut(request.place!)
               ? AnswerAction.goesOut
               : null,
         );
-        if (id != null && echoed && !out) then = () => list.recordInside(id);
+        if (id != null && understood && !out) {
+          then = () => list.recordInside(id);
+        }
       default:
         outcome = _refusal(request, result);
     }
@@ -948,6 +1031,14 @@ class DoorMachine extends ChangeNotifier {
   Future<void> _checkWithList(ScanRequest request) async {
     _dropOldAttempts();
     final at = request.place!;
+    // A name is not on the list of this phone; only a code is.
+    if (_isByName(request)) {
+      _answer(
+        request,
+        const Outcome(Verdict.notChecked, reason: Reason.nameNeedsNetwork),
+      );
+      return;
+    }
     final result = await list.validateOffline(
       request.value,
       scanId: _unanswered[request.attempt]?.scanId ?? request.scanId,
@@ -1008,10 +1099,7 @@ class DoorMachine extends ChangeNotifier {
           Verdict.alreadyIn,
           since: result.lastInAt ?? result.checkedInAt,
           action:
-              !request.typed &&
-                  request.way == Direction.enter &&
-                  free &&
-                  _canGoOut(at)
+              request.way == Direction.enter && free && _canGoOut(at)
               ? AnswerAction.goesOut
               : null,
         );
@@ -1046,9 +1134,17 @@ class DoorMachine extends ChangeNotifier {
       case 'unreadable':
         outcome = _unreadable;
       case 'manifest_stale':
-        outcome = const Outcome(Verdict.notChecked, reason: Reason.listTooOld);
+        outcome = Outcome(
+          Verdict.notChecked,
+          reason: Reason.listTooOld,
+          notKept: request.typed,
+        );
       default:
-        outcome = const Outcome(Verdict.notChecked, reason: Reason.noList);
+        outcome = Outcome(
+          Verdict.notChecked,
+          reason: Reason.noList,
+          notKept: request.typed,
+        );
     }
     _unanswered.remove(request.attempt);
     _answer(request, outcome);
@@ -1062,7 +1158,11 @@ class DoorMachine extends ChangeNotifier {
         request.epoch == _epoch;
     _answer(
       request,
-      Outcome(Verdict.notChecked, reason: reason),
+      Outcome(
+        Verdict.notChecked,
+        reason: reason,
+        notKept: request.typed && !_isByName(request),
+      ),
       retrying: retry,
     );
     if (!retry || _gone) return;

@@ -554,5 +554,15 @@
   "searchNameLetInLabel": "{name} einlassen",
   "@searchNameLetInLabel": {"placeholders": {"name": {"type": "String"}}},
   "scannerTypeCode": "Code tippen",
-  "searchOfflineCode": "Ohne Netz geht nur ein Code."
+  "searchOfflineCode": "Ohne Netz geht nur ein Code.",
+  "searchWhereBefore": "noch nicht drin",
+  "searchWhereIn": "drin",
+  "searchWhereOut": "draußen",
+  "searchLetOut": "Rauslassen",
+  "searchLetOutLabel": "{name}, Ticket {number} rauslassen",
+  "@searchLetOutLabel": {"placeholders": {"name": {"type": "String"}, "number": {"type": "int"}}},
+  "searchConfirmOutTitle": "{name} rauslassen?",
+  "@searchConfirmOutTitle": {"placeholders": {"name": {"type": "String"}}},
+  "noteTypedNotKept": "Nicht gespeichert. Tipp den Code noch mal, sobald Netz da ist.",
+  "noteTypedAgain": "Nicht gespeichert. Tipp den Code noch mal."
 }
