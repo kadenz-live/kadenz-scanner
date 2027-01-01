@@ -1094,11 +1094,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get noteTypedAgain => 'Not saved. Type the code again.';
 
   @override
-  String get chipTie => 'Link a chip';
+  String get chipTie => 'Link chip';
 
   @override
   String chipTieLabel(String name) {
-    return '$name: Link a chip';
+    return '$name: Link chip';
   }
 
   @override
@@ -1114,7 +1114,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get chipTied => 'Chip linked.';
 
   @override
-  String get chipTiedHint => 'It now works like the ticket.';
+  String get chipTiedHint =>
+      'It now works like the ticket. Phones without signal don’t know it yet.';
 
   @override
   String get chipUndo => 'Undo';
@@ -1126,7 +1127,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get chipDone => 'Done';
 
   @override
-  String get chipNotFit => 'This chip doesn’t fit. Use another one.';
+  String get chipNotFit => 'This chip doesn’t work here. Use another one.';
 
   @override
   String get chipTaken =>
@@ -1138,18 +1139,19 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get chipNotIn =>
-      'Let them in first, then link. Scan the ticket again.';
+      'Let them in first, then link the chip. Scan the ticket again.';
 
   @override
   String get chipNoNetwork =>
-      'No signal. You need signal to link a chip. Scanning works without.';
+      'You can’t link a chip without signal. Just keep scanning.';
 
   @override
   String get chipNoAnswer =>
-      'Kadenz isn’t answering. Hold the chip there again.';
+      'Kadenz isn’t answering. Hold the chip to your phone again.';
 
   @override
-  String get chipFailed => 'That didn’t work. Scan the ticket again.';
+  String get chipFailed =>
+      'That didn’t work. The ticket works without a chip too.';
 
   @override
   String get chipRead => 'Chip read. Check the app.';
@@ -1158,7 +1160,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get chipScan => 'Read chip';
 
   @override
-  String get detailChipUnknown => 'This chip has no ticket.';
+  String get detailChipUnknown => 'This chip isn’t linked to a ticket.';
 
   @override
   String detailChipNotInList(String time) {
@@ -1176,7 +1178,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get noteChipNotInList =>
-      'Scan the ticket. With signal the app gets a newer list.';
+      'Scan the ticket. With signal the app loads a new ticket list.';
 
   @override
   String get chipEnd => 'Remove chip';
@@ -1231,8 +1233,8 @@ class AppLocalizationsEn extends AppLocalizations {
       'Phones without signal still accept it until they have signal again.';
 
   @override
-  String get reasonChipEnded => 'Chip no longer counted';
+  String get reasonChipEnded => 'Chip was no longer valid';
 
   @override
-  String get chipNotShown => 'Scan the ticket first, then the chip.';
+  String get chipNotShown => 'Scan the ticket and tap “Link chip”.';
 }

@@ -358,6 +358,19 @@ void main() {
       }
     });
 
+    testWidgets('a ticket that is in already may have one too', (tester) async {
+      final rig = await start(tester);
+      rig.server.onCheck = (_) => rig.server.refuse(
+        'already_used',
+        ticket: {'id': 't-good', ...freeTicket()},
+      );
+      await rig.see('good');
+      final answer = rig.machine.state as Answered;
+      expect(answer.outcome.verdict, Verdict.alreadyIn);
+      expect(rig.machine.tiesFrom(answer), 't-good');
+      await rig.close();
+    });
+
     testWidgets('a bought ticket carries no chip', (tester) async {
       final rig = await start(tester);
       rig.server.onCheck = (_) => rig.server.admit({'source': 'paid'});

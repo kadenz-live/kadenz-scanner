@@ -1126,7 +1126,8 @@ class AppLocalizationsDe extends AppLocalizations {
   String get chipTied => 'Chip zugeordnet.';
 
   @override
-  String get chipTiedHint => 'Er gilt jetzt wie das Ticket.';
+  String get chipTiedHint =>
+      'Er gilt jetzt wie das Ticket. Handys ohne Netz kennen ihn noch nicht.';
 
   @override
   String get chipUndo => 'Rückgängig';
@@ -1155,14 +1156,15 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get chipNoNetwork =>
-      'Kein Netz. Zum Zuordnen brauchst Du Netz. Scannen geht auch ohne.';
+      'Ohne Netz kannst Du keinen Chip zuordnen. Scann einfach weiter.';
 
   @override
   String get chipNoAnswer =>
       'Kadenz antwortet gerade nicht. Halt den Chip noch mal dran.';
 
   @override
-  String get chipFailed => 'Das hat nicht geklappt. Scann das Ticket noch mal.';
+  String get chipFailed =>
+      'Das hat nicht geklappt. Das Ticket gilt auch ohne Chip.';
 
   @override
   String get chipRead => 'Chip gelesen. Schau in die App.';
@@ -1189,7 +1191,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get noteChipNotInList =>
-      'Scann das Ticket. Mit Netz lädt die App eine neuere Liste.';
+      'Scann das Ticket. Mit Netz lädt die App eine neue Ticketliste.';
 
   @override
   String get chipEnd => 'Chip entfernen';
@@ -1218,7 +1220,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get moreChipsOff =>
-      'NFC ist aus. Für Chips schalte es in den Einstellungen Deines Handys ein.';
+      'NFC ist aus. Schalt es in den Einstellungen des Handys ein, um Chips zu lesen.';
 
   @override
   String get moreChipsNone => 'Dieses Handy kann keine Chips lesen.';
@@ -1247,5 +1249,5 @@ class AppLocalizationsDe extends AppLocalizations {
   String get reasonChipEnded => 'Chip galt nicht mehr';
 
   @override
-  String get chipNotShown => 'Scann zuerst das Ticket, dann den Chip.';
+  String get chipNotShown => 'Scann das Ticket und tipp auf „Chip zuordnen“.';
 }

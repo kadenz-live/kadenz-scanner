@@ -1874,7 +1874,7 @@ abstract class AppLocalizations {
   /// No description provided for @chipTiedHint.
   ///
   /// In de, this message translates to:
-  /// **'Er gilt jetzt wie das Ticket.'**
+  /// **'Er gilt jetzt wie das Ticket. Handys ohne Netz kennen ihn noch nicht.'**
   String get chipTiedHint;
 
   /// No description provided for @chipUndo.
@@ -1922,7 +1922,7 @@ abstract class AppLocalizations {
   /// No description provided for @chipNoNetwork.
   ///
   /// In de, this message translates to:
-  /// **'Kein Netz. Zum Zuordnen brauchst Du Netz. Scannen geht auch ohne.'**
+  /// **'Ohne Netz kannst Du keinen Chip zuordnen. Scann einfach weiter.'**
   String get chipNoNetwork;
 
   /// No description provided for @chipNoAnswer.
@@ -1934,7 +1934,7 @@ abstract class AppLocalizations {
   /// No description provided for @chipFailed.
   ///
   /// In de, this message translates to:
-  /// **'Das hat nicht geklappt. Scann das Ticket noch mal.'**
+  /// **'Das hat nicht geklappt. Das Ticket gilt auch ohne Chip.'**
   String get chipFailed;
 
   /// No description provided for @chipRead.
@@ -1982,7 +1982,7 @@ abstract class AppLocalizations {
   /// No description provided for @noteChipNotInList.
   ///
   /// In de, this message translates to:
-  /// **'Scann das Ticket. Mit Netz lädt die App eine neuere Liste.'**
+  /// **'Scann das Ticket. Mit Netz lädt die App eine neue Ticketliste.'**
   String get noteChipNotInList;
 
   /// No description provided for @chipEnd.
@@ -2030,7 +2030,7 @@ abstract class AppLocalizations {
   /// No description provided for @moreChipsOff.
   ///
   /// In de, this message translates to:
-  /// **'NFC ist aus. Für Chips schalte es in den Einstellungen Deines Handys ein.'**
+  /// **'NFC ist aus. Schalt es in den Einstellungen des Handys ein, um Chips zu lesen.'**
   String get moreChipsOff;
 
   /// No description provided for @moreChipsNone.
@@ -2084,7 +2084,7 @@ abstract class AppLocalizations {
   /// No description provided for @chipNotShown.
   ///
   /// In de, this message translates to:
-  /// **'Scann zuerst das Ticket, dann den Chip.'**
+  /// **'Scann das Ticket und tipp auf „Chip zuordnen“.'**
   String get chipNotShown;
 }
 

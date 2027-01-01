@@ -117,7 +117,7 @@ a wristband. Held to the phone it gets the same answer as the code of the
 ticket, in and out, with and without a network. Camera and chip work side by
 side; the code and the chip of one ticket, read one after the other, count once.
 
-- **Link**: after a yes, "Link a chip" asks to hold the chip to the phone. This
+- **Link**: after a yes, and when the ticket is in already, "Link chip" asks to hold the chip to the phone. This
   needs a network, and it can be undone. The ticket has to be there: its code
   goes along, so after a yes to a chip only an account that may search by name
   is offered it. A chip that stands for another ticket is moved only after a

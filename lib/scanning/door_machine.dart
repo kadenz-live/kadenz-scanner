@@ -486,7 +486,7 @@ class DoorMachine extends ChangeNotifier {
   }
 
   /// The ticket a chip can be tied to from this answer: a free or guest ticket
-  /// that was just let in. Null where there is nothing to offer.
+  /// whose person is in. Null where there is nothing to offer.
   String? tiesFrom(Answered answer) =>
       _tiesFrom(answer.asked, answer.outcome) ? answer.outcome.ticketId : null;
 
@@ -496,7 +496,9 @@ class DoorMachine extends ChangeNotifier {
       (!asked.chip || event.names) &&
       asked.way == Direction.enter &&
       asked.place == Place.door &&
-      outcome.verdict == Verdict.yes &&
+      // Also later, at a table for the chips, where the ticket is in already.
+      (outcome.verdict == Verdict.yes ||
+          outcome.verdict == Verdict.alreadyIn) &&
       outcome.ticketId != null;
 
   /// Whether a chip has to be expected here: the list knows some, or this phone

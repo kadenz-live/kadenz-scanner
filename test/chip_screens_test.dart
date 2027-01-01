@@ -181,7 +181,7 @@ void main() {
       await tapOn(tester, 'Chip zuordnen');
       expect(
         find.text(
-          'Kein Netz. Zum Zuordnen brauchst Du Netz. Scannen geht auch ohne.',
+          'Ohne Netz kannst Du keinen Chip zuordnen. Scann einfach weiter.',
         ),
         findsOneWidget,
       );
@@ -288,8 +288,8 @@ void main() {
       (ChipRadio.none, 'Dieses Handy kann keine Chips lesen.'),
       (
         ChipRadio.off,
-        'NFC ist aus. Für Chips schalte es in den Einstellungen Deines '
-            'Handys ein.',
+        'NFC ist aus. Schalt es in den Einstellungen des Handys ein, um '
+            'Chips zu lesen.',
       ),
       (ChipRadio.ready, 'Dieses Handy liest Chips.'),
     ]) {
@@ -364,7 +364,7 @@ void main() {
     testWidgets('the English buttons', (tester) async {
       final door = await show(tester, language: 'en');
       await scan(tester, door);
-      await tapOn(tester, 'Link a chip');
+      await tapOn(tester, 'Link chip');
       await hold(tester, door, chip);
       await tester.pump(const Duration(seconds: 4));
       await tapOn(tester, 'Done');
@@ -423,7 +423,7 @@ void main() {
       usePhone(tester);
       for (final (language, label) in const [
         ('de', 'Chip galt nicht mehr'),
-        ('en', 'Chip no longer counted'),
+        ('en', 'Chip was no longer valid'),
       ]) {
         await tester.pumpWidget(
           inApp(
