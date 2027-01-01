@@ -78,8 +78,7 @@ abstract class AppLocalizations {
   /// delegates.
   ///
   /// Returns a list of localizations delegates containing this delegate along with
-  /// GlobalMaterialLocalizations.delegate, GlobalCupertinoLocalizations.delegate,
-  /// and GlobalWidgetsLocalizations.delegate.
+  /// GlobalMaterialLocalizations.delegates.
   ///
   /// Additional delegates can be added by appending to this list in
   /// MaterialApp. This list does not have to be used at all if a custom list
@@ -87,9 +86,7 @@ abstract class AppLocalizations {
   static const List<LocalizationsDelegate<dynamic>> localizationsDelegates =
       <LocalizationsDelegate<dynamic>>[
         delegate,
-        GlobalMaterialLocalizations.delegate,
-        GlobalCupertinoLocalizations.delegate,
-        GlobalWidgetsLocalizations.delegate,
+        ...GlobalMaterialLocalizations.delegates,
       ];
 
   /// A list of this localizations delegate's supported locales.
@@ -1837,6 +1834,258 @@ abstract class AppLocalizations {
   /// In de, this message translates to:
   /// **'Nicht gespeichert. Tipp den Code noch mal.'**
   String get noteTypedAgain;
+
+  /// No description provided for @chipTie.
+  ///
+  /// In de, this message translates to:
+  /// **'Chip zuordnen'**
+  String get chipTie;
+
+  /// No description provided for @chipTieLabel.
+  ///
+  /// In de, this message translates to:
+  /// **'{name}: Chip zuordnen'**
+  String chipTieLabel(String name);
+
+  /// No description provided for @chipHold.
+  ///
+  /// In de, this message translates to:
+  /// **'Halt den Chip ans Handy.'**
+  String get chipHold;
+
+  /// No description provided for @chipReplaces.
+  ///
+  /// In de, this message translates to:
+  /// **'Der alte Chip gilt dann nicht mehr.'**
+  String get chipReplaces;
+
+  /// No description provided for @chipTying.
+  ///
+  /// In de, this message translates to:
+  /// **'Wird zugeordnet.'**
+  String get chipTying;
+
+  /// No description provided for @chipTied.
+  ///
+  /// In de, this message translates to:
+  /// **'Chip zugeordnet.'**
+  String get chipTied;
+
+  /// No description provided for @chipTiedHint.
+  ///
+  /// In de, this message translates to:
+  /// **'Er gilt jetzt wie das Ticket.'**
+  String get chipTiedHint;
+
+  /// No description provided for @chipUndo.
+  ///
+  /// In de, this message translates to:
+  /// **'Rückgängig'**
+  String get chipUndo;
+
+  /// No description provided for @chipUndone.
+  ///
+  /// In de, this message translates to:
+  /// **'Rückgängig gemacht. Das Ticket hat jetzt keinen Chip.'**
+  String get chipUndone;
+
+  /// No description provided for @chipDone.
+  ///
+  /// In de, this message translates to:
+  /// **'Fertig'**
+  String get chipDone;
+
+  /// No description provided for @chipNotFit.
+  ///
+  /// In de, this message translates to:
+  /// **'Dieser Chip passt nicht. Nimm einen anderen.'**
+  String get chipNotFit;
+
+  /// No description provided for @chipTaken.
+  ///
+  /// In de, this message translates to:
+  /// **'Der Chip gehört schon zu einem anderen Ticket. Nimm einen anderen.'**
+  String get chipTaken;
+
+  /// No description provided for @chipTicketOut.
+  ///
+  /// In de, this message translates to:
+  /// **'Für dieses Ticket geht kein Chip mehr. Scann es noch mal.'**
+  String get chipTicketOut;
+
+  /// No description provided for @chipNotIn.
+  ///
+  /// In de, this message translates to:
+  /// **'Erst einlassen, dann zuordnen. Scann das Ticket noch mal.'**
+  String get chipNotIn;
+
+  /// No description provided for @chipNoNetwork.
+  ///
+  /// In de, this message translates to:
+  /// **'Kein Netz. Zum Zuordnen brauchst Du Netz. Scannen geht auch ohne.'**
+  String get chipNoNetwork;
+
+  /// No description provided for @chipNoAnswer.
+  ///
+  /// In de, this message translates to:
+  /// **'Kadenz antwortet gerade nicht. Halt den Chip noch mal dran.'**
+  String get chipNoAnswer;
+
+  /// No description provided for @chipFailed.
+  ///
+  /// In de, this message translates to:
+  /// **'Das hat nicht geklappt. Scann das Ticket noch mal.'**
+  String get chipFailed;
+
+  /// No description provided for @chipRead.
+  ///
+  /// In de, this message translates to:
+  /// **'Chip gelesen. Schau in die App.'**
+  String get chipRead;
+
+  /// No description provided for @chipScan.
+  ///
+  /// In de, this message translates to:
+  /// **'Chip lesen'**
+  String get chipScan;
+
+  /// No description provided for @detailChipUnknown.
+  ///
+  /// In de, this message translates to:
+  /// **'Der Chip gehört zu keinem Ticket.'**
+  String get detailChipUnknown;
+
+  /// No description provided for @detailChipNotInList.
+  ///
+  /// In de, this message translates to:
+  /// **'Vielleicht erst nach {time} Uhr zugeordnet.'**
+  String detailChipNotInList(String time);
+
+  /// No description provided for @sayShowTicket.
+  ///
+  /// In de, this message translates to:
+  /// **'„Zeig mir bitte Dein Ticket.“'**
+  String get sayShowTicket;
+
+  /// No description provided for @noteScanTicket.
+  ///
+  /// In de, this message translates to:
+  /// **'Scann das Ticket.'**
+  String get noteScanTicket;
+
+  /// No description provided for @noteOrByName.
+  ///
+  /// In de, this message translates to:
+  /// **'Oder such den Namen.'**
+  String get noteOrByName;
+
+  /// No description provided for @noteChipNotInList.
+  ///
+  /// In de, this message translates to:
+  /// **'Scann das Ticket. Mit Netz lädt die App eine neuere Liste.'**
+  String get noteChipNotInList;
+
+  /// No description provided for @chipEnd.
+  ///
+  /// In de, this message translates to:
+  /// **'Chip entfernen'**
+  String get chipEnd;
+
+  /// No description provided for @chipEndLabel.
+  ///
+  /// In de, this message translates to:
+  /// **'{name}, Ticket {number}: Chip entfernen'**
+  String chipEndLabel(String name, int number);
+
+  /// No description provided for @chipEndTitle.
+  ///
+  /// In de, this message translates to:
+  /// **'Chip von {name} entfernen?'**
+  String chipEndTitle(String name);
+
+  /// No description provided for @chipEndBody.
+  ///
+  /// In de, this message translates to:
+  /// **'Das Ticket gilt weiter, der Chip nicht mehr.'**
+  String get chipEndBody;
+
+  /// No description provided for @chipEnded.
+  ///
+  /// In de, this message translates to:
+  /// **'Chip entfernt.'**
+  String get chipEnded;
+
+  /// No description provided for @moreChips.
+  ///
+  /// In de, this message translates to:
+  /// **'Chips'**
+  String get moreChips;
+
+  /// No description provided for @moreChipsReady.
+  ///
+  /// In de, this message translates to:
+  /// **'Dieses Handy liest Chips.'**
+  String get moreChipsReady;
+
+  /// No description provided for @moreChipsOff.
+  ///
+  /// In de, this message translates to:
+  /// **'NFC ist aus. Für Chips schalte es in den Einstellungen Deines Handys ein.'**
+  String get moreChipsOff;
+
+  /// No description provided for @moreChipsNone.
+  ///
+  /// In de, this message translates to:
+  /// **'Dieses Handy kann keine Chips lesen.'**
+  String get moreChipsNone;
+
+  /// No description provided for @doublesTicketPlain.
+  ///
+  /// In de, this message translates to:
+  /// **'Ein Ticket'**
+  String get doublesTicketPlain;
+
+  /// No description provided for @chipTakenAsk.
+  ///
+  /// In de, this message translates to:
+  /// **'Der Chip gehört zu einem anderen Ticket. Dort entfernen und hier zuordnen?'**
+  String get chipTakenAsk;
+
+  /// No description provided for @chipMove.
+  ///
+  /// In de, this message translates to:
+  /// **'Hier zuordnen'**
+  String get chipMove;
+
+  /// No description provided for @chipOther.
+  ///
+  /// In de, this message translates to:
+  /// **'Anderen Chip nehmen'**
+  String get chipOther;
+
+  /// No description provided for @chipEndAsk.
+  ///
+  /// In de, this message translates to:
+  /// **'Diesen Chip entfernen?'**
+  String get chipEndAsk;
+
+  /// No description provided for @chipEndedHint.
+  ///
+  /// In de, this message translates to:
+  /// **'Handys ohne Netz nehmen ihn noch an, bis sie wieder Netz haben.'**
+  String get chipEndedHint;
+
+  /// No description provided for @reasonChipEnded.
+  ///
+  /// In de, this message translates to:
+  /// **'Chip galt nicht mehr'**
+  String get reasonChipEnded;
+
+  /// No description provided for @chipNotShown.
+  ///
+  /// In de, this message translates to:
+  /// **'Scann zuerst das Ticket, dann den Chip.'**
+  String get chipNotShown;
 }
 
 class _AppLocalizationsDelegate

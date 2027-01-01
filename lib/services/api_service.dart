@@ -43,10 +43,13 @@ final class ForbiddenException extends ApiException {
 
 /// An answer this build cannot read, or a refusal of the request itself.
 final class UnexpectedAnswerException extends ApiException {
-  const UnexpectedAnswerException(this.statusCode, {this.code});
+  const UnexpectedAnswerException(this.statusCode, {this.code, this.chipId});
   final int statusCode;
 
-  /// `error.code` of the body, if it had one.
+  /// The chip the refusal is about, where the body names it.
+  final String? chipId;
+
+  /// `error.code` or `error.type` of the body, if it had one.
   final String? code;
 }
 
@@ -146,6 +149,67 @@ class ApiService {
       ..._way(direction, place, scanId, deviceId, confirm),
     });
     return _verdict(res);
+  }
+
+  /// A chip held to the phone, checked like the code of its ticket. An unknown
+  /// one is refused with the reason `chip_unknown`.
+  Future<ValidationResult> validateChip({
+    required String uid,
+    required String eventId,
+    Direction direction = Direction.enter,
+    Place place = Place.door,
+    String? scanId,
+    String? deviceId,
+    bool confirm = false,
+  }) async {
+    final res = await _post('tickets/validate', timeouts.check, {
+      'chip': uid,
+      'event_id': eventId,
+      ..._way(direction, place, scanId, deviceId, confirm),
+    });
+    return _verdict(res);
+  }
+
+  /// Ties the chip [uid] to a ticket that was let in, and returns the chip's
+  /// id. Safe to repeat. [payload] or [code] show that the ticket was there:
+  /// what its QR code held, or what was typed. Without either the server asks
+  /// for the right to search by name.
+  ///
+  /// A refusal is an [UnexpectedAnswerException] with its code: `chip_not_fit`,
+  /// `chip_taken`, `chip_ticket_out`, `chip_not_in`, `chip_ticket_not_shown`.
+  Future<String> tieChip(
+    String eventId,
+    String doorCodeId,
+    String uid, {
+    String? payload,
+    String? code,
+  }) async {
+    final res = await _post('events/$eventId/chips', timeouts.check, {
+      'door_code_id': doorCodeId,
+      'uid': uid,
+      'payload': ?payload,
+      'code': ?code,
+    });
+    _ensureOk(res);
+    return _decode(res, (body) {
+      final chip = body['chip'] as Map;
+      if (chip['door_code_id'] != doorCodeId) {
+        throw const FormatException('another ticket');
+      }
+      return chip['id'] as String;
+    });
+  }
+
+  /// Safe to repeat: a chip that has ended already answers the same, and one
+  /// that is not there any more (404) stands for nobody either.
+  Future<void> endChip(String eventId, String chipId) async {
+    final url = await _url('events/$eventId/chips/$chipId');
+    final headers = await _headers();
+    final res = await _send(
+      () => _client.delete(url, headers: headers),
+      timeouts.check,
+    );
+    if (res.statusCode != 404) _ensureOk(res);
   }
 
   static Map<String, Object?> _way(
@@ -347,6 +411,8 @@ class ApiService {
       lastOutAt: result.lastOutAt,
       reentryBefore: result.reentryBefore,
       reentryChangedAt: result.reentryChangedAt,
+      reason: result.reason,
+      chipId: result.chipId,
     );
   }
 
@@ -469,10 +535,13 @@ class ApiService {
     _throwForTransport(res);
     if (res.statusCode < 200 || res.statusCode >= 300) {
       final error = _jsonObject(res)?['error'];
-      final code = error is Map<String, dynamic> ? error['code'] : null;
+      final code = error is Map<String, dynamic>
+          ? error['code'] ?? error['type']
+          : null;
       throw UnexpectedAnswerException(
         res.statusCode,
         code: code is String ? code : null,
+        chipId: error is Map<String, dynamic> ? chipIdOf(error) : null,
       );
     }
   }

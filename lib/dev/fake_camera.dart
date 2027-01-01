@@ -4,14 +4,18 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../camera/scan_camera.dart';
+import 'fake_chip_reader.dart';
 import 'fake_server.dart';
 
 /// The camera of the development fake: one button per answer.
 class FakeCamera implements ScanCamera {
-  FakeCamera(this.server);
+  FakeCamera(this.server, {this.chips});
 
   /// Its network can be cut from the preview.
   final FakeServer server;
+
+  /// Made-up chips to hold to the phone.
+  final FakeChipReader? chips;
 
   final ValueNotifier<ScanCameraStatus> _status = ValueNotifier(
     const ScanCameraStatus(torch: ScanTorch.off),
@@ -68,6 +72,24 @@ class FakeCamera implements ScanCamera {
                 onPressed: () => server.offline = !server.offline,
                 child: const Text('network on/off'),
               ),
+              if (chips case final chips?) ...[
+                OutlinedButton(
+                  // Late enough to open the sheet that ties it.
+                  onPressed: () => Timer(
+                    const Duration(seconds: 4),
+                    () => chips.hold(FakeChipReader.chip),
+                  ),
+                  child: const Text('chip in 4 s'),
+                ),
+                OutlinedButton(
+                  onPressed: () => chips.hold(FakeChipReader.chip),
+                  child: const Text('chip'),
+                ),
+                OutlinedButton(
+                  onPressed: () => chips.hold(FakeChipReader.otherChip),
+                  child: const Text('other chip'),
+                ),
+              ],
               for (final name in FakeServer.payloads)
                 OutlinedButton(
                   onPressed: () => _payloads.add('fake:$name'),

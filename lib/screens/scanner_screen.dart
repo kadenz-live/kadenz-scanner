@@ -3,6 +3,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:kadenz_chip_reader/kadenz_chip_reader.dart';
 
 import '../app_services.dart';
 import '../camera/scan_camera.dart';
@@ -16,6 +17,7 @@ import '../theme/brand.dart';
 import '../widgets/controls.dart';
 import '../widgets/focus_ring.dart';
 import '../widgets/symbols.dart';
+import 'chip_sheet.dart';
 import 'conflict_list_screen.dart';
 import 'login_screen.dart';
 import 'name_or_code_screen.dart';
@@ -59,6 +61,8 @@ class _ScannerScreenState extends State<ScannerScreen>
     with WidgetsBindingObserver {
   late final ScanCamera _camera;
   final List<StreamSubscription<String>> _sources = [];
+  late final StreamSubscription<ChipTap> _taps;
+  bool _readsChips = false;
   DoorMachine? _machine;
   int _spoken = 0;
 
@@ -85,6 +89,12 @@ class _ScannerScreenState extends State<ScannerScreen>
     for (final source in [_camera, ..._services.extraSources]) {
       _sources.add(source.payloads.listen((code) => _machine?.see(code)));
     }
+    _taps = _services.chips.taps.listen((tap) {
+      // What does not fit says nothing here: a wallet or a phone may come close
+      // without anybody meaning it.
+      if (tap is ChipRead) _machine?.seeChip(tap.uid);
+    });
+    unawaited(_openRadio());
     WidgetsBinding.instance.addObserver(this);
     // The camera may only be started once its preview is mounted — starting
     // from initState would race the first frame and the plugin would report
@@ -102,22 +112,38 @@ class _ScannerScreenState extends State<ScannerScreen>
     _machine?.screenReader = _screenReader;
   }
 
+  /// Reading stays on for as long as the door is open, also under another
+  /// screen: otherwise Android would react to the chips itself. NFC can be
+  /// switched on and off meanwhile, so this runs on every return to the app.
+  Future<void> _openRadio() async {
+    final chips = _services.chips;
+    final ready = await chips.radio() == ChipRadio.ready;
+    if (!mounted) return;
+    _readsChips = ready;
+    _machine?.readsChips = ready;
+    if (ready) await chips.start();
+  }
+
   Future<void> _open() async {
     final deviceId = await _services.auth.deviceId();
     if (!mounted) return;
-    final machine = DoorMachine(
-      api: _services.api,
-      list: OfflineController(
-        api: _services.api,
-        eventId: widget.event.id,
-        deviceId: deviceId,
-        store: _services.store,
-        clock: _services.clock,
-      ),
-      event: widget.event,
-      clock: _services.clock,
-    )..addListener(_onDoor);
-    machine.screenReader = _screenReader;
+    final machine =
+        DoorMachine(
+            api: _services.api,
+            list: OfflineController(
+              api: _services.api,
+              eventId: widget.event.id,
+              deviceId: deviceId,
+              store: _services.store,
+              clock: _services.clock,
+            ),
+            event: widget.event,
+            clock: _services.clock,
+          )
+          ..screenReader = _screenReader
+          ..readsChips = _readsChips
+          // Last: it expects the machine to be there.
+          ..addListener(_onDoor);
     setState(() => _machine = machine);
     await machine.open();
   }
@@ -172,6 +198,7 @@ class _ScannerScreenState extends State<ScannerScreen>
   /// image that never scans.
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) unawaited(_openRadio());
     if (_camera.status.value.fault == ScanCameraFault.permissionDenied) return;
     switch (state) {
       case AppLifecycleState.detached:
@@ -191,6 +218,8 @@ class _ScannerScreenState extends State<ScannerScreen>
     for (final source in _sources) {
       unawaited(source.cancel());
     }
+    unawaited(_taps.cancel());
+    unawaited(_services.chips.stop());
     unawaited(_camera.dispose());
     final machine = _machine;
     if (machine != null) {
@@ -203,14 +232,18 @@ class _ScannerScreenState extends State<ScannerScreen>
   }
 
   /// Opens [screen] over the scanner. Nothing is scanned while it is there.
-  Future<T?> _cover<T>(Widget screen) async {
+  Future<T?> _cover<T>(Widget screen) => _coverWith(
+    () => Navigator.of(
+      context,
+    ).push<T>(MaterialPageRoute<T>(builder: (_) => screen)),
+  );
+
+  Future<T?> _coverWith<T>(Future<T?> Function() open) async {
     _covered = true;
     _machine?.pause();
     await _camera.stop();
     if (!mounted) return null;
-    final result = await Navigator.of(
-      context,
-    ).push<T>(MaterialPageRoute<T>(builder: (_) => screen));
+    final result = await open();
     if (!mounted || _leaving) return null;
     _covered = false;
     _machine?.resume();
@@ -252,11 +285,60 @@ class _ScannerScreenState extends State<ScannerScreen>
     setState(() => _changingPlace = false);
   }
 
+  /// Ties a chip to the ticket of the answer on screen.
+  Future<void> _tieChip(Answered answer, String ticketId) async {
+    final machine = _machine!;
+    machine.dismiss();
+    await _coverWith<void>(
+      () => showChipSheet(
+        context,
+        machine: machine,
+        reader: _services.chips,
+        feedback: _services.feedback,
+        ticketId: ticketId,
+        shown: answer.asked,
+        replaces: machine.replacesChip(answer),
+      ),
+    );
+    if (mounted && !_leaving) _onDoor();
+  }
+
+  /// Ends the chip of the answer on screen.
+  Future<void> _endChip(Answered answer, String chipId) async {
+    final machine = _machine!;
+    machine.dismiss();
+    await _coverWith<void>(
+      () => showEndChipSheet(
+        context,
+        machine: machine,
+        chipId: chipId,
+        name: answer.outcome.holderName,
+      ),
+    );
+    if (mounted && !_leaving) _onDoor();
+  }
+
+  /// An iPhone reads a chip only when asked. Shown where chips are in use.
+  VoidCallback? _chipButton(DoorMachine? machine) =>
+      machine != null &&
+          machine.readsChips &&
+          _services.chips.byButton &&
+          machine.hasChips &&
+          machine.place == Place.door
+      ? () => unawaited(
+          askForChip(AppLocalizations.of(context)!, _services.chips),
+        )
+      : null;
+
   Future<void> _search() async {
     final machine = _machine!;
     machine.dismiss();
     final code = await _cover<String>(
-      NameOrCodeScreen(machine: machine, feedback: _services.feedback),
+      NameOrCodeScreen(
+        machine: machine,
+        feedback: _services.feedback,
+        chips: _services.chips,
+      ),
     );
     if (!mounted || _leaving) return;
     if (code != null) {
@@ -285,6 +367,8 @@ class _ScannerScreenState extends State<ScannerScreen>
     final state = machine?.state ?? const Watching();
     final answered = state is Answered ? state : null;
     final strip = ScannerScreen.stripHeight(context);
+    final onChip = _chipButton(machine);
+    final tiesTo = answered == null ? null : machine?.tiesFrom(answered);
     final choosing =
         machine != null &&
         answered == null &&
@@ -326,6 +410,13 @@ class _ScannerScreenState extends State<ScannerScreen>
                     serial: answered.serial,
                     onTap: machine.tapAnswer,
                     onAction: () => unawaited(machine.act(answered.serial)),
+                    onTieChip: tiesTo == null
+                        ? null
+                        : () => unawaited(_tieChip(answered, tiesTo)),
+                    onEndChip: switch (answered.chipId) {
+                      null => null,
+                      final id => () => unawaited(_endChip(answered, id)),
+                    },
                   ),
                 ),
                 Positioned(
@@ -337,6 +428,7 @@ class _ScannerScreenState extends State<ScannerScreen>
                     machine: machine,
                     state: answered,
                     onSearch: () => unawaited(_search()),
+                    onChip: onChip,
                   ),
                 ),
               ] else if (choosing)
@@ -357,6 +449,7 @@ class _ScannerScreenState extends State<ScannerScreen>
                   onSearch: () => unawaited(_search()),
                   onMore: () => unawaited(_more()),
                   onChangePlace: _changePlace,
+                  onChip: onChip,
                 ),
             ],
           ),
@@ -384,6 +477,7 @@ class _Viewfinder extends StatelessWidget {
     required this.onSearch,
     required this.onMore,
     required this.onChangePlace,
+    required this.onChip,
   });
 
   final bool announceNetwork;
@@ -393,6 +487,7 @@ class _Viewfinder extends StatelessWidget {
   final VoidCallback onSearch;
   final VoidCallback onMore;
   final VoidCallback onChangePlace;
+  final VoidCallback? onChip;
 
   @override
   Widget build(BuildContext context) {
@@ -505,6 +600,14 @@ class _Viewfinder extends StatelessWidget {
                     ),
             ),
             // By the thumb, above the other buttons.
+            if (onChip case final onChip?)
+              ColoredBox(
+                color: KadenzBrand.cameraScrim,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
+                  child: _ChipButton(onPressed: onChip),
+                ),
+              ),
             if (showWays) _WaySwitch(machine!.way, onChanged: machine.setWay),
             _BottomBar(
               torch: status.torch,
@@ -802,6 +905,33 @@ class _PlaceRow extends StatelessWidget {
       ],
     );
   }
+}
+
+/// Starts reading one chip, where the system wants to be asked.
+class _ChipButton extends StatelessWidget {
+  const _ChipButton({required this.onPressed});
+
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) => FocusRing(
+    child: OutlinedButton(
+      key: const ValueKey('chip_scan'),
+      onPressed: onPressed,
+      style: OutlinedButton.styleFrom(
+        backgroundColor: KadenzBrand.cameraBar,
+        foregroundColor: KadenzBrand.paper,
+        side: const BorderSide(color: KadenzBrand.paper, width: 2),
+        minimumSize: const Size(64, 52),
+        textStyle: KadenzBrand.text(17, weight: FontWeight.w600),
+        shape: const StadiumBorder(),
+      ),
+      child: Text(
+        AppLocalizations.of(context)!.chipScan,
+        textAlign: TextAlign.center,
+      ),
+    ),
+  );
 }
 
 /// What the banner is about.
@@ -1175,11 +1305,13 @@ class _Strip extends StatelessWidget {
     required this.machine,
     required this.state,
     required this.onSearch,
+    required this.onChip,
   });
 
   final DoorMachine machine;
   final Answered state;
   final VoidCallback onSearch;
+  final VoidCallback? onChip;
 
   @override
   Widget build(BuildContext context) {
@@ -1256,7 +1388,11 @@ class _Strip extends StatelessWidget {
                         ),
                       ),
                     ),
-                  SizedBox(height: offerSearch ? 20 : 8),
+                  if (onChip case final onChip?) ...[
+                    const SizedBox(height: 8),
+                    Center(child: _ChipButton(onPressed: onChip)),
+                  ],
+                  SizedBox(height: offerSearch && onChip == null ? 20 : 8),
                   if (offerSearch)
                     Center(
                       child: ConstrainedBox(

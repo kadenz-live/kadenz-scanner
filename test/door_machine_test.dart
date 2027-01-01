@@ -16,7 +16,7 @@ import 'package:kadenz_scanner/services/offline_store.dart';
 import 'support/script.dart';
 
 class Rig {
-  Rig(this.tester, {OfflineStore? store})
+  Rig(this.tester, {OfflineStore? store, this.names = false})
     : store = store ?? OfflineStore(InMemoryKeyValueStore()) {
     FlutterSecureStorage.setMockInitialValues({
       'auth_token': 't',
@@ -32,6 +32,9 @@ class Rig {
   }
 
   final WidgetTester tester;
+
+  /// Whether the account may read the names at the door.
+  final bool names;
   final OfflineStore store;
   late final DateTime Function() now;
   late final Script server;
@@ -64,6 +67,7 @@ class Rig {
         startsAt: DateTime(2027, 1, 16, 20),
         ticketsTotal: 240,
         ticketsUsed: 137,
+        names: names,
       ),
       clock: now,
     );

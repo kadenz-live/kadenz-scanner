@@ -70,6 +70,9 @@
 	<!-- Project-specific additions -->
 	<key>NSCameraUsageDescription</key>
 	<string>Damit Du Tickets scannen kannst.</string>
+	<!-- In every build, since the app links CoreNFC. Used only with IOS_NFC=true (setup.sh). -->
+	<key>NFCReaderUsageDescription</key>
+	<string>Damit Du Chips lesen kannst.</string>
 	<key>NSAppTransportSecurity</key>
 	<dict>
 		<!-- Allow HTTP to your local API during development. Keep restricted for production. -->

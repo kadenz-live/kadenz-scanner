@@ -1104,4 +1104,148 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get noteTypedAgain => 'Nicht gespeichert. Tipp den Code noch mal.';
+
+  @override
+  String get chipTie => 'Chip zuordnen';
+
+  @override
+  String chipTieLabel(String name) {
+    return '$name: Chip zuordnen';
+  }
+
+  @override
+  String get chipHold => 'Halt den Chip ans Handy.';
+
+  @override
+  String get chipReplaces => 'Der alte Chip gilt dann nicht mehr.';
+
+  @override
+  String get chipTying => 'Wird zugeordnet.';
+
+  @override
+  String get chipTied => 'Chip zugeordnet.';
+
+  @override
+  String get chipTiedHint => 'Er gilt jetzt wie das Ticket.';
+
+  @override
+  String get chipUndo => 'Rückgängig';
+
+  @override
+  String get chipUndone =>
+      'Rückgängig gemacht. Das Ticket hat jetzt keinen Chip.';
+
+  @override
+  String get chipDone => 'Fertig';
+
+  @override
+  String get chipNotFit => 'Dieser Chip passt nicht. Nimm einen anderen.';
+
+  @override
+  String get chipTaken =>
+      'Der Chip gehört schon zu einem anderen Ticket. Nimm einen anderen.';
+
+  @override
+  String get chipTicketOut =>
+      'Für dieses Ticket geht kein Chip mehr. Scann es noch mal.';
+
+  @override
+  String get chipNotIn =>
+      'Erst einlassen, dann zuordnen. Scann das Ticket noch mal.';
+
+  @override
+  String get chipNoNetwork =>
+      'Kein Netz. Zum Zuordnen brauchst Du Netz. Scannen geht auch ohne.';
+
+  @override
+  String get chipNoAnswer =>
+      'Kadenz antwortet gerade nicht. Halt den Chip noch mal dran.';
+
+  @override
+  String get chipFailed => 'Das hat nicht geklappt. Scann das Ticket noch mal.';
+
+  @override
+  String get chipRead => 'Chip gelesen. Schau in die App.';
+
+  @override
+  String get chipScan => 'Chip lesen';
+
+  @override
+  String get detailChipUnknown => 'Der Chip gehört zu keinem Ticket.';
+
+  @override
+  String detailChipNotInList(String time) {
+    return 'Vielleicht erst nach $time Uhr zugeordnet.';
+  }
+
+  @override
+  String get sayShowTicket => '„Zeig mir bitte Dein Ticket.“';
+
+  @override
+  String get noteScanTicket => 'Scann das Ticket.';
+
+  @override
+  String get noteOrByName => 'Oder such den Namen.';
+
+  @override
+  String get noteChipNotInList =>
+      'Scann das Ticket. Mit Netz lädt die App eine neuere Liste.';
+
+  @override
+  String get chipEnd => 'Chip entfernen';
+
+  @override
+  String chipEndLabel(String name, int number) {
+    return '$name, Ticket $number: Chip entfernen';
+  }
+
+  @override
+  String chipEndTitle(String name) {
+    return 'Chip von $name entfernen?';
+  }
+
+  @override
+  String get chipEndBody => 'Das Ticket gilt weiter, der Chip nicht mehr.';
+
+  @override
+  String get chipEnded => 'Chip entfernt.';
+
+  @override
+  String get moreChips => 'Chips';
+
+  @override
+  String get moreChipsReady => 'Dieses Handy liest Chips.';
+
+  @override
+  String get moreChipsOff =>
+      'NFC ist aus. Für Chips schalte es in den Einstellungen Deines Handys ein.';
+
+  @override
+  String get moreChipsNone => 'Dieses Handy kann keine Chips lesen.';
+
+  @override
+  String get doublesTicketPlain => 'Ein Ticket';
+
+  @override
+  String get chipTakenAsk =>
+      'Der Chip gehört zu einem anderen Ticket. Dort entfernen und hier zuordnen?';
+
+  @override
+  String get chipMove => 'Hier zuordnen';
+
+  @override
+  String get chipOther => 'Anderen Chip nehmen';
+
+  @override
+  String get chipEndAsk => 'Diesen Chip entfernen?';
+
+  @override
+  String get chipEndedHint =>
+      'Handys ohne Netz nehmen ihn noch an, bis sie wieder Netz haben.';
+
+  @override
+  String get reasonChipEnded => 'Chip galt nicht mehr';
+
+  @override
+  String get chipNotShown => 'Scann zuerst das Ticket, dann den Chip.';
 }

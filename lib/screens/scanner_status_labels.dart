@@ -284,12 +284,24 @@ class OutcomeText {
             _ => l.sayNotValid,
           },
         );
+      case Verdict.noTicket when o.reason == Reason.chipUnknown:
+        return OutcomeText(
+          detail: l.detailChipUnknown,
+          say: l.sayShowTicket,
+          note: [l.noteScanTicket, if (o.orByName) l.noteOrByName].join(' '),
+        );
       case Verdict.noTicket:
         return OutcomeText(
           detail: o.reason == Reason.typedUnknown
               ? l.detailTypedUnknown
               : l.detailNoTicket,
           say: l.sayNoTicket,
+        );
+      case Verdict.notInList when o.reason == Reason.chipUnknown:
+        return OutcomeText(
+          detail: listTime == null ? null : l.detailChipNotInList(listTime),
+          say: l.sayShowTicket,
+          note: l.noteChipNotInList,
         );
       case Verdict.notInList:
         return OutcomeText(
@@ -307,10 +319,7 @@ class OutcomeText {
           return OutcomeText(detail: l.detailAppTooOld);
         }
         if (o.reason == Reason.scanAgain) {
-          return OutcomeText(
-            detail: l.detailScanAgain,
-            note: l.noteScanAgain,
-          );
+          return OutcomeText(detail: l.detailScanAgain, note: l.noteScanAgain);
         }
         final detail = switch (o.reason) {
           Reason.noList => l.detailNoList,

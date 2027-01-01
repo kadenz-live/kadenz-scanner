@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:kadenz_chip_reader/kadenz_chip_reader.dart';
 
 import '../feedback/door_feedback.dart';
 import '../l10n/app_localizations.dart';
@@ -14,6 +15,7 @@ import '../widgets/controls.dart';
 import '../widgets/focus_ring.dart';
 import '../widgets/symbols.dart';
 import '../widgets/type.dart';
+import 'chip_sheet.dart';
 import 'scanner_status_labels.dart';
 
 /// The code if [input] is a whole one, however it was typed: `TIX-` or `PASS-`
@@ -43,11 +45,15 @@ class NameOrCodeScreen extends StatefulWidget {
     super.key,
     required this.machine,
     required this.feedback,
+    this.chips,
     this.debounce = const Duration(milliseconds: 300),
   });
 
   final DoorMachine machine;
   final DoorFeedback feedback;
+
+  /// For who was let in here and gets a chip.
+  final ChipReader? chips;
   final Duration debounce;
 
   @override
@@ -67,6 +73,12 @@ class _NameOrCodeScreenState extends State<NameOrCodeScreen> {
   final Map<String, LetIn> _outcomes = {};
   final Set<String> _busy = {};
   Map<String, DateTime> _times = {};
+
+  /// The ticket of each line that was let in here.
+  final Map<String, String> _tickets = {};
+
+  /// Chips ended here; the result of the search still names them.
+  final Set<String> _endedChips = {};
 
   @override
   void initState() {
@@ -231,7 +243,18 @@ class _NameOrCodeScreenState extends State<NameOrCodeScreen> {
       final at = times[ticketId];
       _times = {...times, key: ?at};
       _outcomes[key] = outcome;
+      if (ticketId != null) _tickets[key] = ticketId;
     });
+  }
+
+  Future<void> _endChip(DoorBooking booking, String chipId) async {
+    final ended = await showEndChipSheet(
+      context,
+      machine: widget.machine,
+      chipId: chipId,
+      name: booking.name,
+    );
+    if (ended && mounted) setState(() => _endedChips.add(chipId));
   }
 
   /// One look at the name before a guest or a pass goes through.
@@ -271,9 +294,7 @@ class _NameOrCodeScreenState extends State<NameOrCodeScreen> {
     final found = result == null
         ? 0
         : result.passes.length +
-              (passesOnly
-                  ? 0
-                  : result.bookings.length + result.guests.length);
+              (passesOnly ? 0 : result.bookings.length + result.guests.length);
     final problem = switch (_problem) {
       null => null,
       _SearchProblem.noNetwork => l.searchNoNetwork,
@@ -399,10 +420,7 @@ class _NameOrCodeScreenState extends State<NameOrCodeScreen> {
 
   Widget _note(String text) => Padding(
     padding: const EdgeInsets.only(top: 10),
-    child: Text(
-      text,
-      style: KadenzBrand.text(17, weight: FontWeight.w600),
-    ),
+    child: Text(text, style: KadenzBrand.text(17, weight: FontWeight.w600)),
   );
 
   List<Widget> _nobody(AppLocalizations l, bool passesOnly) => [
@@ -448,10 +466,11 @@ class _NameOrCodeScreenState extends State<NameOrCodeScreen> {
       if (booking.companion) l.searchCompanion,
     ],
     [
-      for (final ticket in booking.tickets)
+      for (final ticket in booking.tickets) ...[
         _row(
           l,
           key: ticket.id,
+          name: booking.name,
           label: l.resultTicketNumber(ticket.number),
           spoken: l.searchLetInLabel(booking.name, ticket.number),
           admitted: ticket.standing == null && ticket.admitted,
@@ -462,13 +481,41 @@ class _NameOrCodeScreenState extends State<NameOrCodeScreen> {
                   ticket,
                   confirmName: booking.isGuest ? booking.name : null,
                 ),
-          onLetOut:
-              ticket.standing == Inside.inside && widget.machine.canGoOut
+          onLetOut: ticket.standing == Inside.inside && widget.machine.canGoOut
               ? () => _goes(booking, ticket, Direction.leave)
               : null,
           spokenOut: l.searchLetOutLabel(booking.name, ticket.number),
         ),
+        if (ticket.chipId case final chipId? when !_endedChips.contains(chipId))
+          _quiet(
+            key: 'chip_end_${ticket.id}',
+            label: l.chipEnd,
+            spoken: l.chipEndLabel(booking.name, ticket.number),
+            onTap: () => _endChip(booking, chipId),
+          ),
+      ],
     ],
+  );
+
+  /// A link about the chip of one line.
+  Widget _quiet({
+    required String key,
+    required String label,
+    required String spoken,
+    required Future<void> Function() onTap,
+  }) => Align(
+    alignment: AlignmentDirectional.centerEnd,
+    child: Semantics(
+      button: true,
+      label: spoken,
+      excludeSemantics: true,
+      onTap: () => unawaited(onTap()),
+      child: LinkButton(
+        label,
+        key: ValueKey(key),
+        onPressed: () => unawaited(onTap()),
+      ),
+    ),
   );
 
   Widget _guest(AppLocalizations l, DoorGuest guest) => _card(
@@ -479,9 +526,8 @@ class _NameOrCodeScreenState extends State<NameOrCodeScreen> {
         _row(
           l,
           key: 'guest:${guest.id}:$number',
-          label: number == 0
-              ? l.searchGuest
-              : l.searchCompanionNumber(number),
+          name: guest.name,
+          label: number == 0 ? l.searchGuest : l.searchCompanionNumber(number),
           spoken: l.searchNameLetInLabel(guest.name),
           onLetIn: () => _letInGuest(guest, number),
         ),
@@ -493,13 +539,17 @@ class _NameOrCodeScreenState extends State<NameOrCodeScreen> {
     return _card(
       name.name,
       [
-        [kind, if (name.act case final act? when act.isNotEmpty) act].join(', '),
+        [
+          kind,
+          if (name.act case final act? when act.isNotEmpty) act,
+        ].join(', '),
       ],
       [
         for (final pass in name.passes)
           _row(
             l,
             key: 'pass:${pass.id}',
+            name: name.name,
             label: pass.number == 0
                 ? l.searchPass
                 : l.searchCompanionNumber(pass.number),
@@ -513,6 +563,7 @@ class _NameOrCodeScreenState extends State<NameOrCodeScreen> {
   Widget _row(
     AppLocalizations l, {
     required String key,
+    required String name,
     required String label,
     required String spoken,
     required Future<void> Function() onLetIn,
@@ -548,6 +599,21 @@ class _NameOrCodeScreenState extends State<NameOrCodeScreen> {
       LetIn.paused => l.searchPaused,
       _ => null,
     };
+    final chips = widget.chips;
+    final ticketId = _tickets[key];
+    final tie =
+        chips != null &&
+            ticketId != null &&
+            outcome == LetIn.admitted &&
+            widget.machine.readsChips
+        ? () => showChipSheet(
+            context,
+            machine: widget.machine,
+            reader: chips,
+            feedback: widget.feedback,
+            ticketId: ticketId,
+          )
+        : null;
 
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 6),
@@ -654,6 +720,13 @@ class _NameOrCodeScreenState extends State<NameOrCodeScreen> {
                   color: KadenzBrand.problem,
                 ),
               ),
+            ),
+          if (tie != null)
+            _quiet(
+              key: 'chip_tie_$key',
+              label: l.chipTie,
+              spoken: l.chipTieLabel(name),
+              onTap: tie,
             ),
         ],
       ),

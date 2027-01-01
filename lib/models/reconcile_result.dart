@@ -14,7 +14,7 @@ class ReconcileConflict {
   final String ticketId;
 
   /// already_used | unknown | not_eligible | door_closed | invalid_timestamp |
-  /// not_scannable | invalid_signature | signature_mismatch
+  /// not_scannable | invalid_signature | signature_mismatch | chip_ended
   final String reason;
   final String? deviceId;
   final String? ticketCode;

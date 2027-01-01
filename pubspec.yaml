@@ -22,6 +22,8 @@ dependencies:
   intl: ^0.20.2
   permission_handler: ^13.1.1
   audioplayers: ^6.8.1
+  kadenz_chip_reader:
+    path: packages/kadenz_chip_reader
 
 dev_dependencies:
   flutter_lints: ^6.0.0

@@ -1,4 +1,5 @@
 import 'dart:convert';
+
 import 'package:crypto/crypto.dart';
 
 import 'door_way.dart';
@@ -19,11 +20,17 @@ class ManifestEntry {
     this.lastInAt,
     this.lastOutAt,
     this.goneOutAt,
+    this.chip,
   });
 
   final String id;
   final String digest;
   final String status; // active | used | void
+
+  /// Of the chip that stands for this ticket: [OfflineManifest.digestOf] of
+  /// what [OfflineManifest.chipDigestOf] makes of its number. Null where there
+  /// is none.
+  final String? chip;
 
   /// Of the typed `TIX-` code, as [OfflineManifest.codeDigestOf] makes it. Null
   /// from an older server.
@@ -51,6 +58,11 @@ class ManifestEntry {
     lastInAt: _time(j['last_in_at']),
     lastOutAt: _time(j['last_out_at']),
     goneOutAt: _time(j['gone_out_at']),
+    // A chip this build cannot read must not cost the door its list.
+    chip: switch (j['chip']) {
+      final String digest when digest.isNotEmpty => digest,
+      _ => null,
+    },
   );
 
   Map<String, dynamic> toJson() => {
@@ -63,6 +75,7 @@ class ManifestEntry {
     'last_in_at': ?lastInAt?.toIso8601String(),
     'last_out_at': ?lastOutAt?.toIso8601String(),
     'gone_out_at': ?goneOutAt?.toIso8601String(),
+    'chip': ?chip,
   };
 }
 
@@ -187,9 +200,14 @@ class OfflineManifest {
     this.reentryBefore,
     this.reentryChangedAt,
     this.dayBorder,
+    this.chipKey,
   });
 
   final List<PassEntry> passes;
+
+  /// Turns the number of a chip into the digest the list knows it by. Null
+  /// where the event has no chips. It makes no ticket and no code.
+  final List<int>? chipKey;
 
   /// Whether a typed ticket code can be looked up; an older server sends no
   /// digests of them.
@@ -306,6 +324,25 @@ class OfflineManifest {
   static String codeDigestOf(String code) =>
       digestOf(code.replaceAll(RegExp(r'\s'), '').toUpperCase());
 
+  /// Digest of a chip's number [uid], 14 upper-case hex characters: what a
+  /// waiting scan carries to show that the chip was there. The list holds only
+  /// the digest of it. Null where the event has no chips.
+  String? chipDigestOf(String uid) {
+    final key = chipKey;
+    return key == null
+        ? null
+        : Hmac(sha256, key).convert(ascii.encode(uid)).toString();
+  }
+
+  static List<int>? _key(Object? value) {
+    if (value is! String || value.isEmpty) return null;
+    try {
+      return base64.decode(value);
+    } on FormatException {
+      return null;
+    }
+  }
+
   /// What a signed token says it names: true for a pass, false for a ticket,
   /// null where the token cannot be read. Used only to pick the list to look
   /// in; what counts stays the digest of the whole token.
@@ -351,6 +388,7 @@ class OfflineManifest {
       reentryBefore: Reentry.fromWire(j['reentry_before']),
       reentryChangedAt: _time(j['reentry_changed_at']),
       dayBorder: _time(j['day_border']),
+      chipKey: _key(j['chip_key']),
     );
   }
 
@@ -359,6 +397,7 @@ class OfflineManifest {
     // persist would silently demote a server-expired manifest to the 12h
     // fallback after an app relaunch — the unsafe direction.
     final deadline = validUntil;
+    final chips = chipKey;
     return {
       'event_id': eventId,
       'event_title': eventTitle,
@@ -373,6 +412,7 @@ class OfflineManifest {
       'reentry_before': ?reentryBefore?.name,
       'reentry_changed_at': ?reentryChangedAt?.toIso8601String(),
       'day_border': ?dayBorder?.toIso8601String(),
+      if (chips != null) 'chip_key': base64.encode(chips),
     };
   }
 }

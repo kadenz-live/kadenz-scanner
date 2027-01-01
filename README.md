@@ -53,6 +53,7 @@ because a test has no camera.
   whether its holder is not in yet, inside or outside, and has the button that
   fits: let in, or let out. Going out and coming back by name are answered
   large, like a scan, and need a network.
+- **Chips** that stand for a ticket once somebody was let in (see below).
 - **Without a network** the app keeps scanning from the list it loaded for the
   chosen event and sends the admissions later (see below).
 - **German and English**, screen reader announcements, text size up to 200 %.
@@ -108,6 +109,57 @@ Code: [`door_machine.dart`](lib/scanning/door_machine.dart),
 [`offline_validator.dart`](lib/services/offline_validator.dart),
 [`presence.dart`](lib/scanning/presence.dart),
 [`manifest_signing_keys.dart`](lib/security/manifest_signing_keys.dart).
+
+## Chips
+
+An NFC chip can stand for a free or guest ticket for one evening, for example on
+a wristband. Held to the phone it gets the same answer as the code of the
+ticket, in and out, with and without a network. Camera and chip work side by
+side; the code and the chip of one ticket, read one after the other, count once.
+
+- **Link**: after a yes, "Link a chip" asks to hold the chip to the phone. This
+  needs a network, and it can be undone. The ticket has to be there: its code
+  goes along, so after a yes to a chip only an account that may search by name
+  is offered it. A chip that stands for another ticket is moved only after a
+  question.
+- **Remove**: "Remove chip" is on every answer for a ticket with a chip and
+  beside the ticket in the search. Phones without a network accept the chip
+  until they are back online.
+- **Which chips**: NTAG21x and MIFARE Ultralight with a number of 7 bytes. The
+  phone asks for the kind of chip first. The number of anything else, such as a
+  bank or an identity card, is not passed on, kept or sent. The app never reads
+  or writes the content of a chip.
+- **Without a network**: the list carries a key for the event and, beside a
+  ticket, the SHA-256 digest of a chip's digest. The digest itself is an
+  HMAC-SHA256 of the number with that key. Only the digest, never the number, is
+  kept with a waiting scan, in the secure storage. Key and digests are part of
+  the list and go with it, on signing out and after the event. A chip the list
+  does not have is "not in the list"; the code on the ticket still works.
+
+What the phone needs:
+
+- **Android**: NFC, switched on. Reading is on as long as the scanner is open.
+- **iPhone**: every reading starts with a button, because iOS shows a sheet of
+  its own. Without the entitlement below the app reads no chips.
+- Without NFC, or with NFC off, the app scans codes as ever. "More" says in one
+  line whether the phone reads chips.
+
+What the iPhone build needs: the capability "NFC Tag Reading" on the app id and a
+provisioning profile made with it. Then
+
+```bash
+IOS_NFC=true ./setup.sh
+```
+
+adds the entitlement `com.apple.developer.nfc.readersession.formats` with `TAG`
+and marks the build as one that reads chips. It is off by default, since a build
+signed with a profile that lacks the capability fails. The usage text
+`NFCReaderUsageDescription` is in every build.
+
+The reading is a small plugin in
+[`packages/kadenz_chip_reader`](packages/kadenz_chip_reader), without third-party
+code. With the fake server, buttons where the camera would be hold made-up chips
+to the phone.
 
 ## Why are `ios/` and `android/` not in the repo?
 

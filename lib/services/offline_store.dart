@@ -1,4 +1,5 @@
 import 'dart:convert';
+
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/queued_scan.dart';
@@ -94,6 +95,7 @@ class OfflineStore {
   String _notedKey(String eventId) => '$_notedPrefix$eventId';
   String _tokenKey(String scanId) => 'offline_token_$scanId';
   String _codeKey(String scanId) => 'offline_code_$scanId';
+  String _chipKey(String scanId) => 'offline_chip_$scanId';
 
   /// The way, kept for the event last worked only.
   static const String _wayKey = 'door_way';
@@ -190,6 +192,7 @@ class OfflineStore {
           : scan.withSecrets(
               token: await _secrets.read(_tokenKey(scan.scanId!)),
               code: await _secrets.read(_codeKey(scan.scanId!)),
+              chipDigest: await _secrets.read(_chipKey(scan.scanId!)),
             ),
   ];
 
@@ -222,6 +225,10 @@ class OfflineStore {
         final code = scan.code;
         if (code != null && scanId != null) {
           await _secrets.write(_codeKey(scanId), code);
+        }
+        final chip = scan.chipDigest;
+        if (chip != null && scanId != null) {
+          await _secrets.write(_chipKey(scanId), chip);
         }
         final queue = await _queue(eventId)
           ..add(scan);
@@ -278,6 +285,7 @@ class OfflineStore {
           if (scanId == null) continue;
           await _secrets.delete(_tokenKey(scanId));
           await _secrets.delete(_codeKey(scanId));
+          await _secrets.delete(_chipKey(scanId));
         }
         return remaining.length;
       });

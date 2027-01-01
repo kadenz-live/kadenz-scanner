@@ -1,5 +1,11 @@
 import 'door_way.dart';
 
+/// The id in a ticket's `chip: {id}`, or null.
+String? chipIdOf(Map<String, dynamic>? ticket) => switch (ticket?['chip']) {
+  {'id': final String id} when id.isNotEmpty => id,
+  _ => null,
+};
+
 /// The answer of `door_codes/search`: a few bookings, never a list of who
 /// booked.
 class DoorSearchResult {
@@ -79,6 +85,7 @@ class DoorTicket {
     required this.number,
     required this.admitted,
     this.standing,
+    this.chipId,
   });
 
   final String id;
@@ -88,11 +95,15 @@ class DoorTicket {
   /// Sent as `where`. Null from a server that does not say it.
   final Inside? standing;
 
+  /// The chip that stands for this ticket, where there is one.
+  final String? chipId;
+
   factory DoorTicket.fromJson(Map<String, dynamic> j) => DoorTicket(
     id: j['id'] as String,
     number: (j['number'] as int?) ?? 0,
     admitted: j['admitted'] == true,
     standing: Inside.fromWire(j['where']),
+    chipId: chipIdOf(j),
   );
 }
 
@@ -158,8 +169,6 @@ class DoorPass {
   /// 0 is the named person, 1 and up come with them.
   final int number;
 
-  factory DoorPass.fromJson(Map<String, dynamic> j) => DoorPass(
-    id: j['id'] as String,
-    number: (j['number'] as int?) ?? 0,
-  );
+  factory DoorPass.fromJson(Map<String, dynamic> j) =>
+      DoorPass(id: j['id'] as String, number: (j['number'] as int?) ?? 0);
 }

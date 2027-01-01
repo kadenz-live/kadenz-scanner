@@ -12,6 +12,7 @@ class QueuedScan {
     this.clockOffset = Duration.zero,
     this.token,
     this.code,
+    this.chipDigest,
     this.firstEntry = true,
   });
 
@@ -42,36 +43,43 @@ class QueuedScan {
   /// What the server's clock is ahead of this phone's.
   final Duration clockOffset;
 
-  /// The scanned code. A scan with a way has to carry it, or [code]. It is a way
-  /// in, so it is never written into [toJson].
+  /// The scanned code. A scan with a way has to carry it, [code] or
+  /// [chipDigest]. It is a way in, so it is never written into [toJson].
   final String? token;
 
   /// The typed code, in place of [token] and kept like it.
   final String? code;
 
+  /// The digest of the chip that was read, in place of [token] and kept like
+  /// it. Never the chip's number.
+  final String? chipDigest;
+
   /// Counted as somebody let in for the first time. Kept on this phone only.
   final bool firstEntry;
 
-  QueuedScan withSecrets({String? token, String? code}) => QueuedScan(
-    ticketId: ticketId,
-    scannedAt: scannedAt,
-    deviceId: deviceId,
-    scanId: scanId,
-    accountId: accountId,
-    direction: direction,
-    confirm: confirm,
-    listLoadedAt: listLoadedAt,
-    clockOffset: clockOffset,
-    token: token,
-    code: code,
-    firstEntry: firstEntry,
-  );
+  QueuedScan withSecrets({String? token, String? code, String? chipDigest}) =>
+      QueuedScan(
+        ticketId: ticketId,
+        scannedAt: scannedAt,
+        deviceId: deviceId,
+        scanId: scanId,
+        accountId: accountId,
+        direction: direction,
+        confirm: confirm,
+        listLoadedAt: listLoadedAt,
+        clockOffset: clockOffset,
+        token: token,
+        code: code,
+        chipDigest: chipDigest,
+        firstEntry: firstEntry,
+      );
 
   /// What the reconcile endpoint takes.
   Map<String, dynamic> toWire() => {
     ..._plain(),
     'token': ?token,
     'code': ?code,
+    'chip_digest': ?chipDigest,
   };
 
   Map<String, dynamic> _plain() => {
@@ -82,11 +90,11 @@ class QueuedScan {
     'direction': ?direction,
     if (confirm) 'confirm': true,
     'list_loaded_at': ?listLoadedAt?.toUtc().toIso8601String(),
-    if (direction != null)
-      'clock_offset': clockOffset.inMilliseconds / 1000,
+    if (direction != null) 'clock_offset': clockOffset.inMilliseconds / 1000,
   };
 
-  /// What the offline store keeps in the open: all but [token] and [code].
+  /// What the offline store keeps in the open: all but [token], [code] and
+  /// [chipDigest].
   Map<String, dynamic> toJson() => {
     ..._plain(),
     'account_id': ?accountId,

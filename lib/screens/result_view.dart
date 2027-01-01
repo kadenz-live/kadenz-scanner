@@ -24,6 +24,8 @@ class ResultView extends StatefulWidget {
     this.serial = 0,
     this.onTap,
     this.onAction,
+    this.onTieChip,
+    this.onEndChip,
   });
 
   final Outcome outcome;
@@ -39,6 +41,12 @@ class ResultView extends StatefulWidget {
 
   /// The button of an answer that has one.
   final VoidCallback? onAction;
+
+  /// Set where a chip can be tied to the ticket that was let in.
+  final VoidCallback? onTieChip;
+
+  /// Set where a chip stands for the ticket.
+  final VoidCallback? onEndChip;
 
   /// Below this height the answer is set tighter, so that the word and the
   /// name still show: a phone held sideways.
@@ -179,13 +187,7 @@ class _ResultViewState extends State<ResultView> {
                               Padding(
                                 padding: const EdgeInsets.only(top: 12),
                                 child: passYes
-                                    ? _passBottom(
-                                        l,
-                                        pass,
-                                        width,
-                                        scale,
-                                        text,
-                                      )
+                                    ? _passBottom(l, pass, width, scale, text)
                                     : visitorYes
                                     ? _yesBottom(l, ink, text)
                                     : _say(ink, text),
@@ -204,8 +206,46 @@ class _ResultViewState extends State<ResultView> {
       ),
     );
 
-    final action = outcome.action;
-    if (action == null) return panel;
+    final quiet = [
+      for (final (label, onPressed) in [
+        (l.chipTie, widget.onTieChip),
+        (l.chipEnd, widget.onEndChip),
+      ])
+        if (onPressed != null)
+          _ActionButton(
+            label: label,
+            ground: verdict.ground,
+            ink: ink,
+            quiet: true,
+            onPressed: onPressed,
+          ),
+    ];
+    final main = switch (outcome.action) {
+      null => null,
+      final action => _ActionButton(
+        label: switch (action) {
+          AnswerAction.goesOut => l.actionGoesOut,
+          AnswerAction.comeInAnyway => l.actionComeInAnyway,
+        },
+        ground: verdict.ground,
+        ink: ink,
+        onPressed: widget.onAction,
+      ),
+    };
+    if (main == null && quiet.isEmpty) return panel;
+    // Sideways everything shares one line, or the answer had no room left.
+    final sideways = MediaQuery.sizeOf(context).height < 500;
+    final rows = [
+      if (sideways)
+        [?main, ...quiet]
+      else ...[
+        if (main != null) [main],
+        if (scale > 1.15)
+          for (final button in quiet) [button]
+        else if (quiet.isNotEmpty)
+          quiet,
+      ],
+    ];
     // Below the answer, outside its one sentence, so that it can be reached.
     return ColoredBox(
       color: verdict.ground,
@@ -215,14 +255,21 @@ class _ResultViewState extends State<ResultView> {
           Expanded(child: panel),
           Padding(
             padding: const EdgeInsets.fromLTRB(24, 0, 24, 12),
-            child: _ActionButton(
-              label: switch (action) {
-                AnswerAction.goesOut => l.actionGoesOut,
-                AnswerAction.comeInAnyway => l.actionComeInAnyway,
-              },
-              ground: verdict.ground,
-              ink: ink,
-              onPressed: widget.onAction,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                for (final (index, row) in rows.indexed) ...[
+                  if (index > 0) const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      for (final (index, button) in row.indexed) ...[
+                        if (index > 0) const SizedBox(width: 10),
+                        Expanded(child: button),
+                      ],
+                    ],
+                  ),
+                ],
+              ],
             ),
           ),
         ],
@@ -568,10 +615,7 @@ class _PlaceField extends StatelessWidget {
         children: [
           SymbolIcon(place.symbol, size: size, color: color),
           if (!good)
-            CustomPaint(
-              size: const Size.square(size),
-              painter: _Strike(color),
-            ),
+            CustomPaint(size: const Size.square(size), painter: _Strike(color)),
         ],
       ),
     );
@@ -603,7 +647,11 @@ class _PlaceField extends StatelessWidget {
           )
         : Column(
             mainAxisSize: MainAxisSize.min,
-            children: [icon, const SizedBox(height: 4), _Sized(child: word)],
+            children: [
+              icon,
+              const SizedBox(height: 4),
+              _Sized(child: word),
+            ],
           );
     return CustomPaint(
       painter: good ? null : _DashedBox(ink),
@@ -611,10 +659,7 @@ class _PlaceField extends StatelessWidget {
         key: ValueKey('place_${place.name}_${good ? 'good' : 'not'}'),
         padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
         decoration: good
-            ? BoxDecoration(
-                color: ink,
-                borderRadius: BorderRadius.circular(10),
-              )
+            ? BoxDecoration(color: ink, borderRadius: BorderRadius.circular(10))
             : null,
         child: content,
       ),
@@ -690,6 +735,7 @@ class _ActionButton extends StatelessWidget {
     required this.ground,
     required this.ink,
     required this.onPressed,
+    this.quiet = false,
   });
 
   final String label;
@@ -697,16 +743,23 @@ class _ActionButton extends StatelessWidget {
   final Color ink;
   final VoidCallback? onPressed;
 
+  /// An outline only: most guests do without it.
+  final bool quiet;
+
   @override
   Widget build(BuildContext context) => FocusRing(
     child: FilledButton(
       onPressed: onPressed,
       style: FilledButton.styleFrom(
-        backgroundColor: ink,
-        foregroundColor: ground,
-        minimumSize: const Size(64, 60),
-        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
-        textStyle: KadenzBrand.text(18, weight: FontWeight.w600),
+        backgroundColor: quiet ? ground : ink,
+        foregroundColor: quiet ? ink : ground,
+        side: quiet ? BorderSide(color: ink, width: 2) : null,
+        minimumSize: Size(64, quiet ? 52 : 60),
+        padding: EdgeInsets.symmetric(
+          horizontal: quiet ? 12 : 20,
+          vertical: 10,
+        ),
+        textStyle: KadenzBrand.text(quiet ? 17 : 18, weight: FontWeight.w600),
         shape: const StadiumBorder(),
       ),
       // It stays on screen under the answer, so it grows only so far.
