@@ -610,5 +610,6 @@
   "chipEndAsk": "Diesen Chip entfernen?",
   "chipEndedHint": "Handys ohne Netz nehmen ihn noch an, bis sie wieder Netz haben.",
   "reasonChipEnded": "Chip galt nicht mehr",
-  "chipNotShown": "Scann das Ticket und tipp auf „Chip zuordnen“."
+  "chipNotShown": "Scann das Ticket und tipp auf „Chip zuordnen“.",
+  "resultSameAgain": "Dasselbe Ticket noch einmal"
 }

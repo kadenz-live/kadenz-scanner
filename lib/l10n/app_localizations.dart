@@ -2086,6 +2086,12 @@ abstract class AppLocalizations {
   /// In de, this message translates to:
   /// **'Scann das Ticket und tipp auf „Chip zuordnen“.'**
   String get chipNotShown;
+
+  /// No description provided for @resultSameAgain.
+  ///
+  /// In de, this message translates to:
+  /// **'Dasselbe Ticket noch einmal'**
+  String get resultSameAgain;
 }
 
 class _AppLocalizationsDelegate

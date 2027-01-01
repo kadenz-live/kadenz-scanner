@@ -116,8 +116,13 @@ class FakeServer {
     if (path.endsWith('/chips')) return _tieChip(body);
     if (path.contains('/chips/')) {
       final id = request.url.pathSegments.last;
+      final before = _chips.length;
       _chips.removeWhere((_, chip) => chip.id == id);
-      return http.Response('', 204);
+      return _chips.length < before
+          ? http.Response('', 204)
+          : _json({
+              'error': {'type': 'chip_unknown', 'message': ''},
+            }, 404);
     }
     if (path.endsWith('/tickets/validate')) {
       final chip = body['chip'] as String?;

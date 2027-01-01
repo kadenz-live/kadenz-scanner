@@ -9,12 +9,24 @@ import 'package:kadenz_scanner/dev/fake_server.dart';
 import 'package:kadenz_scanner/models/reconcile_result.dart';
 import 'package:kadenz_scanner/scanning/verdict.dart';
 import 'package:kadenz_scanner/screens/conflict_list_screen.dart';
+import 'package:kadenz_scanner/screens/result_view.dart';
 import 'package:kadenz_scanner/screens/scanner_screen.dart';
 
 import 'support/door.dart';
 
 const String chip = FakeChipReader.chip;
 const String otherChip = FakeChipReader.otherChip;
+
+Color _ground(WidgetTester tester) => tester
+    .widget<ColoredBox>(
+      find
+          .descendant(
+            of: find.byType(ResultView),
+            matching: find.byType(ColoredBox),
+          )
+          .first,
+    )
+    .color;
 
 void main() {
   setUpAll(loadAppFonts);
@@ -195,6 +207,92 @@ void main() {
       final door = await show(tester);
       await hold(tester, door, null);
       expect(door.feedback.played, isEmpty);
+      await leave(tester);
+    });
+  });
+
+  group('code, then chip of one ticket', () {
+    /// The ticket has [chip]; its first scan is still a yes.
+    Future<void> withChip(Door door) async {
+      await elsewhere(door, 'door_codes/t-ok', {}, method: 'PUT');
+      await elsewhere(door, 'chips', {'door_code_id': 't-ok', 'uid': chip});
+    }
+
+    for (final (name, size, scale, language, line) in const [
+      ('on a phone', Size(390, 844), 1.0, 'de', 'Dasselbe Ticket noch einmal'),
+      (
+        'on a small phone with text at 200 %',
+        Size(320, 568),
+        2.0,
+        'de',
+        'Dasselbe Ticket noch einmal',
+      ),
+      ('in English', Size(390, 844), 1.0, 'en', 'The same ticket again'),
+      (
+        'held sideways',
+        Size(844, 390),
+        1.0,
+        'de',
+        'Dasselbe Ticket noch einmal',
+      ),
+    ]) {
+      testWidgets('is one quiet line $name', (tester) async {
+        final door = await show(
+          tester,
+          size: size,
+          textScale: scale,
+          language: language,
+          exits: true,
+          before: withChip,
+        );
+        await scan(tester, door);
+        final said = find.text(line);
+        final word = find.text(language == 'de' ? 'JA' : 'YES');
+        final remove = find.text(
+          language == 'de' ? 'Chip entfernen' : 'Remove chip',
+        );
+        final tie = find.text(language == 'de' ? 'Chip zuordnen' : 'Link chip');
+        expect(word, findsOneWidget);
+        expect(said, findsNothing);
+        final places = [tester.getRect(remove), tester.getRect(tie)];
+        final wordSize = tester.getSize(word);
+        final ground = _ground(tester);
+
+        await hold(tester, door, chip);
+        expect(said, findsOneWidget);
+        expect(word, findsOneWidget);
+        expect(tester.getSize(word), wordSize);
+        expect(_ground(tester), ground);
+        expect([tester.getRect(remove), tester.getRect(tie)], places);
+        expect(door.feedback.played, [Tone.yes]);
+        // There without scrolling, on one line.
+        final box = tester.getRect(said);
+        expect(box.top, greaterThanOrEqualTo(0));
+        expect(box.bottom, lessThan(places.first.top));
+        expectNoCutWords(tester);
+        expect(find.bySemanticsLabel(RegExp('^$line[.] ')), findsOneWidget);
+        expect(tester.takeException(), isNull);
+        await leave(tester);
+      });
+    }
+
+    testWidgets('on "already in" too, and not after a while', (tester) async {
+      final door = await show(tester, exits: true, before: withChip);
+      final said = find.text('Dasselbe Ticket noch einmal');
+      await scan(tester, door);
+      await tester.pump(const Duration(seconds: 9));
+      await scan(tester, door);
+      expect(find.text('SCHON'), findsOneWidget);
+      await hold(tester, door, chip);
+      expect(find.text('SCHON'), findsOneWidget);
+      expect(said, findsOneWidget);
+      expect(door.feedback.played, [Tone.yes, Tone.already]);
+
+      await tester.pump(const Duration(seconds: 4));
+      await hold(tester, door, chip);
+      expect(find.text('SCHON'), findsOneWidget);
+      expect(said, findsNothing);
+      expect(door.feedback.played, [Tone.yes, Tone.already, Tone.already]);
       await leave(tester);
     });
   });

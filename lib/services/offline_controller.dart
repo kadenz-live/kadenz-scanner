@@ -544,8 +544,7 @@ class OfflineController extends ChangeNotifier {
   /// Once per name and day of the event: all that is kept about a pass.
   Future<void> _noteArrival(String eventNameId) async {
     final at = now();
-    // A night counts to the evening before until six.
-    final day = at.toLocal().subtract(const Duration(hours: 6));
+    final day = at.toLocal().subtract(OfflineStore.nightEnds);
     await _store.addArrival(
       eventId,
       PassArrival(

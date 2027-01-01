@@ -200,8 +200,8 @@ class ApiService {
     });
   }
 
-  /// Safe to repeat: a chip that has ended already answers the same, and one
-  /// that is not there any more (404) stands for nobody either.
+  /// Safe to repeat: a chip that is not there any more (`chip_unknown`) stands
+  /// for nobody either. Every other 404 is a failure.
   Future<void> endChip(String eventId, String chipId) async {
     final url = await _url('events/$eventId/chips/$chipId');
     final headers = await _headers();
@@ -209,7 +209,14 @@ class ApiService {
       () => _client.delete(url, headers: headers),
       timeouts.check,
     );
-    if (res.statusCode != 404) _ensureOk(res);
+    if (res.statusCode == 204) return;
+    if (res.statusCode == 404) {
+      final error = _jsonObject(res)?['error'];
+      if (error is Map && error['type'] == 'chip_unknown') return;
+    }
+    _ensureOk(res);
+    // Only 204 says that it has ended.
+    throw UnexpectedAnswerException(res.statusCode);
   }
 
   static Map<String, Object?> _way(

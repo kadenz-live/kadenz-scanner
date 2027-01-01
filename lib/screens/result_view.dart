@@ -21,6 +21,7 @@ class ResultView extends StatefulWidget {
     required this.eventTitle,
     required this.now,
     this.retrying = false,
+    this.again = false,
     this.serial = 0,
     this.onTap,
     this.onAction,
@@ -32,6 +33,9 @@ class ResultView extends StatefulWidget {
   final String eventTitle;
   final DateTime now;
   final bool retrying;
+
+  /// The same ticket was read once more while this answer stood.
+  final bool again;
 
   /// A new number is a new announcement, also for the same words again.
   final int serial;
@@ -98,6 +102,8 @@ class _ResultViewState extends State<ResultView> {
     final passYes = verdict == Verdict.yes && pass != null;
     final visitorYes = verdict == Verdict.yes && pass == null;
     final announcement = [
+      // First: heard after the word it would pass for a second answer.
+      if (widget.again) l.resultSameAgain,
       verdict.label(l),
       if (outcome.reason == Reason.back) l.resultBack,
       ?since,
@@ -163,26 +169,33 @@ class _ResultViewState extends State<ResultView> {
                             children: [
                               Column(
                                 crossAxisAlignment: CrossAxisAlignment.stretch,
-                                children: passYes
-                                    ? _passTop(
-                                        l,
-                                        pass,
-                                        ink,
-                                        width,
-                                        height,
-                                        scale,
-                                      )
-                                    : visitorYes
-                                    ? _yesTop(l, ink, width, height, scale)
-                                    : _otherTop(
-                                        l,
-                                        ink,
-                                        width,
-                                        height,
-                                        scaler,
-                                        since,
-                                        text,
-                                      ),
+                                children: [
+                                  // On top, where it shows without scrolling
+                                  // also with large text.
+                                  if (widget.again)
+                                    _againLine(l, ink, width, scaler),
+                                  if (passYes)
+                                    ..._passTop(
+                                      l,
+                                      pass,
+                                      ink,
+                                      width,
+                                      height,
+                                      scale,
+                                    )
+                                  else if (visitorYes)
+                                    ..._yesTop(l, ink, width, height, scale)
+                                  else
+                                    ..._otherTop(
+                                      l,
+                                      ink,
+                                      width,
+                                      height,
+                                      scaler,
+                                      since,
+                                      text,
+                                    ),
+                                ],
                               ),
                               Padding(
                                 padding: const EdgeInsets.only(top: 12),
@@ -289,6 +302,29 @@ class _ResultViewState extends State<ResultView> {
     textScaler: TextScaler.noScaling,
     style: KadenzBrand.display(size, color: ink, height: 1.13),
   );
+
+  /// Always one line, so that it takes little from the answer below it.
+  Widget _againLine(
+    AppLocalizations l,
+    Color ink,
+    double width,
+    TextScaler scaler,
+  ) {
+    final line = l.resultSameAgain;
+    final style = KadenzBrand.text(17, weight: FontWeight.w600, color: ink);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 4),
+      child: Text(
+        line,
+        maxLines: 1,
+        softWrap: false,
+        textScaler: TextScaler.noScaling,
+        style: style.copyWith(
+          fontSize: fitSize(line, style, width, scaler.scale(17)),
+        ),
+      ),
+    );
+  }
 
   List<Widget> _yesTop(
     AppLocalizations l,

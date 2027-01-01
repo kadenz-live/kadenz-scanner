@@ -101,8 +101,17 @@ because a test has no camera.
 - Signing out deletes the manifests, the event list, the admission times and
   who was scanned in or out.
   Ids of admitted tickets stay until the event is over, and queued scans until
-  they are sent. If the server says the account may no longer work a door, its
-  manifest is deleted.
+  they are sent, also when the manifest goes.
+- A manifest is also deleted
+  - when the app starts or shows the events, with or without a network, once it
+    has run out and the day of its event is over. A night counts to the evening
+    before until six. Where the phone's clock and the last known time of the
+    server differ, the earlier one counts.
+  - when the server no longer names an event whose day is over.
+  - when the server says the account may no longer work this door, and all of
+    them when it may work no door.
+
+  Until one of these happens it stays on the phone.
 
 Code: [`door_machine.dart`](lib/scanning/door_machine.dart),
 [`manifest_verifier.dart`](lib/services/manifest_verifier.dart),
@@ -115,13 +124,14 @@ Code: [`door_machine.dart`](lib/scanning/door_machine.dart),
 An NFC chip can stand for a free or guest ticket for one evening, for example on
 a wristband. Held to the phone it gets the same answer as the code of the
 ticket, in and out, with and without a network. Camera and chip work side by
-side; the code and the chip of one ticket, read one after the other, count once.
+side; the code and the chip of one ticket, read one after the other, count once,
+and the answer says "The same ticket again".
 
 - **Link**: after a yes, and when the ticket is in already, "Link chip" asks to hold the chip to the phone. This
   needs a network, and it can be undone. The ticket has to be there: its code
   goes along, so after a yes to a chip only an account that may search by name
-  is offered it. A chip that stands for another ticket is moved only after a
-  question.
+  is offered it, and so it is for a ticket that is in already and has a chip. A
+  chip that stands for another ticket is moved only after a question.
 - **Remove**: "Remove chip" is on every answer for a ticket with a chip and
   beside the ticket in the search. Phones without a network accept the chip
   until they are back online.
@@ -133,8 +143,8 @@ side; the code and the chip of one ticket, read one after the other, count once.
   ticket, the SHA-256 digest of a chip's digest. The digest itself is an
   HMAC-SHA256 of the number with that key. Only the digest, never the number, is
   kept with a waiting scan, in the secure storage. Key and digests are part of
-  the list and go with it, on signing out and after the event. A chip the list
-  does not have is "not in the list"; the code on the ticket still works.
+  the list and go when it goes (see above). A chip the list does not have is
+  "not in the list"; the code on the ticket still works.
 
 What the phone needs:
 

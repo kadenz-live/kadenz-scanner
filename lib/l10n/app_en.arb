@@ -332,5 +332,6 @@
   "chipEndAsk": "Remove this chip?",
   "chipEndedHint": "Phones without signal still accept it until they have signal again.",
   "reasonChipEnded": "Chip was no longer valid",
-  "chipNotShown": "Scan the ticket and tap “Link chip”."
+  "chipNotShown": "Scan the ticket and tap “Link chip”.",
+  "resultSameAgain": "The same ticket again"
 }

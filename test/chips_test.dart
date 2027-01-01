@@ -167,14 +167,46 @@ void main() {
               },
             );
       await rig.see('good');
+      final first = rig.machine.state as Answered;
+      expect(first.again, isFalse);
       await tap(rig);
       expect(rig.verdict, Verdict.yes);
       expect(rig.machine.inside, 138);
+      expect(rig.machine.history.length, 1);
+
+      // The same answer with the same buttons, and it says so.
+      final second = rig.machine.state as Answered;
+      expect(second.again, isTrue);
+      expect(second.silent, isTrue);
+      expect(second.serial, isNot(first.serial));
+      expect(second.outcome, same(first.outcome));
+      expect(second.asked, same(first.asked));
+      expect(second.chipId, 'c1');
+      rig.machine.tapAnswer();
+      expect((rig.machine.state as Answered).again, isTrue);
 
       // Later it is somebody else with the same ticket.
       await tester.pump(const Duration(seconds: 4));
       await tap(rig);
       expect(rig.verdict, Verdict.alreadyIn);
+      expect((rig.machine.state as Answered).again, isFalse);
+      await rig.close();
+    });
+
+    testWidgets('another ticket right after is not the same again', (
+      tester,
+    ) async {
+      final rig = await start(tester);
+      rig.server.onCheck = (body) => body['chip'] == null
+          ? rig.server.admit(freeTicket())
+          : rig.server.refuse(
+              'already_used',
+              ticket: {'id': 't-two', ...freeTicket()},
+            );
+      await rig.see('good');
+      await tap(rig);
+      expect(rig.verdict, Verdict.alreadyIn);
+      expect((rig.machine.state as Answered).again, isFalse);
       await rig.close();
     });
 
@@ -274,8 +306,13 @@ void main() {
       final rig = await start(tester);
       rig.server.network = false;
       await tap(rig);
+      expect((rig.machine.state as Answered).again, isFalse);
       await rig.see('good');
       expect(rig.verdict, Verdict.yes);
+      expect((rig.machine.state as Answered).again, isTrue);
+      expect((rig.machine.state as Answered).silent, isTrue);
+      expect(rig.machine.history.length, 1);
+      expect(rig.machine.inside, 138);
       expect(rig.list.queuedCount, 1);
       await tester.pump(const Duration(seconds: 4));
       await rig.see('good');
@@ -371,6 +408,67 @@ void main() {
       await rig.close();
     });
 
+    testWidgets(
+      'one that is in with a chip keeps it, but for who reads names',
+      (tester) async {
+        for (final (names, offered) in [(false, null), (true, 't-good')]) {
+          // The server says it has one.
+          final rig = await start(tester, listKnowsChip: false, names: names);
+          rig.server.onCheck = (_) => rig.server.refuse(
+            'already_used',
+            ticket: {
+              'id': 't-good',
+              ...freeTicket(chip: 'c1'),
+            },
+          );
+          await rig.see('good');
+          expect(rig.verdict, Verdict.alreadyIn);
+          expect(rig.machine.tiesFrom(rig.machine.state as Answered), offered);
+          await rig.close();
+        }
+      },
+    );
+
+    testWidgets('and so without a network, where the list says it', (
+      tester,
+    ) async {
+      for (final (names, listed, offered) in [
+        (false, true, null),
+        (true, true, 't-good'),
+        (false, false, 't-good'),
+      ]) {
+        final rig = await start(tester, names: names);
+        rig.server.entryExtra = {
+          'good': {'state': 'inside', if (listed) 'chip': listDigest},
+        };
+        await rig.list.prepareOffline();
+        rig.server.network = false;
+        await rig.see('good');
+        expect(rig.verdict, Verdict.alreadyIn);
+        expect(rig.machine.tiesFrom(rig.machine.state as Answered), offered);
+        await rig.close();
+      }
+    });
+
+    testWidgets('right after removing one, the ticket takes another', (
+      tester,
+    ) async {
+      // The list in hand still has the old chip.
+      final rig = await start(tester);
+      rig.server.onEndChip = (_) => http.Response('', 204);
+      expect(await rig.machine.endChip('c1'), ChipResult.done);
+      rig.server.onCheck = (_) => rig.server.refuse(
+        'already_used',
+        ticket: {'id': 't-good', ...freeTicket()},
+      );
+      await rig.see('good');
+      final answer = rig.machine.state as Answered;
+      expect(rig.list.hasChip('t-good'), isTrue);
+      expect(rig.machine.replacesChip(answer), isFalse);
+      expect(rig.machine.tiesFrom(answer), 't-good');
+      await rig.close();
+    });
+
     testWidgets('a bought ticket carries no chip', (tester) async {
       final rig = await start(tester);
       rig.server.onCheck = (_) => rig.server.admit({'source': 'paid'});
@@ -437,11 +535,40 @@ void main() {
 
     testWidgets('a chip that is gone has ended', (tester) async {
       final rig = await start(tester);
-      for (final status in [204, 404]) {
-        rig.server.onEndChip = (_) => http.Response('', status);
+      for (final answer in [
+        http.Response('', 204),
+        rig.server.json({
+          'error': {'type': 'chip_unknown', 'message': 'gone'},
+        }, 404),
+      ]) {
+        rig.server.onEndChip = (_) => answer;
         expect(await rig.machine.endChip('c1'), ChipResult.done);
       }
       expect(rig.server.calls.last, 'DELETE scanner/events/e1/chips/c1');
+      await rig.close();
+    });
+
+    testWidgets('every other answer leaves it in place', (tester) async {
+      final rig = await start(tester);
+      for (final answer in [
+        http.Response('', 404),
+        http.Response('<html></html>', 404),
+        rig.server.json({'error': 'chip_unknown'}, 404),
+        rig.server.json({
+          'error': {'type': 'not_found', 'message': ''},
+        }, 404),
+        rig.server.json({
+          'error': {'type': 'chip_unknown', 'message': ''},
+        }, 422),
+        http.Response('<html></html>', 200),
+      ]) {
+        rig.server.onEndChip = (_) => answer;
+        expect(
+          await rig.machine.endChip('c1'),
+          ChipResult.failed,
+          reason: '${answer.statusCode} ${answer.body}',
+        );
+      }
       await rig.close();
     });
 

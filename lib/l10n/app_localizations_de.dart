@@ -1250,4 +1250,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get chipNotShown => 'Scann das Ticket und tipp auf „Chip zuordnen“.';
+
+  @override
+  String get resultSameAgain => 'Dasselbe Ticket noch einmal';
 }

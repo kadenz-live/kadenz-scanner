@@ -407,6 +407,7 @@ class _ScannerScreenState extends State<ScannerScreen>
                     eventTitle: widget.event.title,
                     now: _services.clock(),
                     retrying: answered.retrying,
+                    again: answered.again,
                     serial: answered.serial,
                     onTap: machine.tapAnswer,
                     onAction: () => unawaited(machine.act(answered.serial)),

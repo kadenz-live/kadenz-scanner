@@ -39,6 +39,15 @@ class AppServices {
 
   final DateTime Function() clock;
 
+  /// Lists that are of no use any more go, with or without a network.
+  Future<void> dropSpentLists() async {
+    try {
+      await store.dropSpentLists(clock());
+    } catch (_) {
+      // Next time.
+    }
+  }
+
   /// Forgets what belongs to the session, then ends it.
   Future<void> signOut() async {
     try {
