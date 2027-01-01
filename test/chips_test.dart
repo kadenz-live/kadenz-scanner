@@ -15,7 +15,7 @@ import 'door_machine_test.dart' show Rig;
 // Invented. The digests were made with openssl, not with the code under test.
 const String uid = '04A1A2A3A4A5A6';
 const String otherUid = '04B1B2B3B4B5B6';
-const String chipKey = 'AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=';
+final String chipKey = base64.encode([for (var i = 0; i < 32; i++) i]);
 const String scanDigest =
     '4c297faa099e1d273cd26645af8ca79c218a1aa2ef303de6d196f46b095a2bce';
 const String listDigest =
