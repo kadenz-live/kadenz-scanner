@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:kadenz_chip_reader/kadenz_chip_reader.dart';
 
 import '../app_services.dart';
 import '../camera/scan_camera.dart';
@@ -40,6 +41,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
   /// The camera row says its new value once it has been used.
   bool _switched = false;
 
+  /// Whether this phone reads chips; null until it has said so.
+  ChipRadio? _radio;
+
   /// What came of loading the list by hand.
   String? _loadResult;
 
@@ -50,6 +54,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
     super.initState();
     _machine.addListener(_changed);
     unawaited(_loadUser());
+    unawaited(_loadRadio());
+  }
+
+  Future<void> _loadRadio() async {
+    final radio = await widget.services.chips.radio();
+    if (mounted) setState(() => _radio = radio);
   }
 
   Future<void> _loadUser() async {
@@ -297,6 +307,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     detail: _email,
                     onTap: () => unawaited(_signOut()),
                   ),
+                  if (_radio case final radio?) ...[
+                    _Label(l.moreChips),
+                    Text(switch (radio) {
+                      ChipRadio.ready => l.moreChipsReady,
+                      ChipRadio.off => l.moreChipsOff,
+                      ChipRadio.none => l.moreChipsNone,
+                    }, style: KadenzBrand.text(16, color: KadenzBrand.soft)),
+                    const SizedBox(height: 8),
+                  ],
                 ],
               ),
             ),

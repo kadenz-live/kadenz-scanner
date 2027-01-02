@@ -52,7 +52,7 @@ jobs:
           "$RUNNER_TEMP/osv-scanner" scan source --lockfile=pubspec.lock
       - run: flutter analyze --fatal-warnings --fatal-infos
       - name: Run tests with coverage
-        run: flutter test --coverage --reporter expanded
+        run: flutter test --coverage --reporter expanded test packages/kadenz_chip_reader/test
 
   # Native compile check: analyze + test never build the platform plugins.
   build-android:
@@ -89,4 +89,6 @@ jobs:
           channel: stable
           cache: true
       - run: ./setup.sh
+        env:
+          IOS_NFC: "true"
       - run: flutter build ios --debug --no-codesign

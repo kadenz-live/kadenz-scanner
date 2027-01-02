@@ -8,7 +8,9 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
+import 'package:kadenz_chip_reader/kadenz_chip_reader.dart';
 import 'package:kadenz_scanner/app_services.dart';
+import 'package:kadenz_scanner/dev/fake_chip_reader.dart';
 import 'package:kadenz_scanner/dev/fake_server.dart';
 import 'package:kadenz_scanner/feedback/door_feedback.dart';
 import 'package:kadenz_scanner/l10n/app_localizations.dart';
@@ -30,7 +32,17 @@ class RecordingFeedback extends DoorFeedback {
 }
 
 class Door {
-  Door._(this.server, this.camera, this.feedback, this.services, this.store);
+  Door._(
+    this.server,
+    this.camera,
+    this.feedback,
+    this.services,
+    this.store,
+    this.chips,
+  );
+
+  /// Without a radio unless the test gives it one.
+  final FakeChipReader chips;
 
   final FakeServer server;
   final FakeScanCamera camera;
@@ -46,7 +58,9 @@ class Door {
     http.Client Function(DateTime Function() clock)? client,
     bool exits = false,
     bool passes = false,
+    FakeChipReader? chips,
   }) {
+    final radio = chips ?? FakeChipReader(state: ChipRadio.none);
     FlutterSecureStorage.setMockInitialValues({
       'device_id': 'dev-test',
       if (signedIn) ...{
@@ -71,9 +85,10 @@ class Door {
       cameraFactory: () => camera,
       feedback: feedback,
       store: store,
+      chips: radio,
       clock: clock,
     );
-    return Door._(server, camera, feedback, services, store);
+    return Door._(server, camera, feedback, services, store, radio);
   }
 
   ScannerEvent get event => ScannerEvent(
@@ -83,6 +98,7 @@ class Door {
     venue: 'Zeche Nord',
     ticketsTotal: 240,
     ticketsUsed: 137,
+    names: true,
   );
 }
 

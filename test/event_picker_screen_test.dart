@@ -215,6 +215,37 @@ void main() {
     expect(await door.store.admittedTicketIds('old'), isEmpty);
   });
 
+  testWidgets('no right to any door: every list goes, what waits stays', (
+    tester,
+  ) async {
+    usePhone(tester);
+    final door = Door.make(
+      tester,
+      client: scripted((s) {
+        s.onEvents = (_) => s.json(<String, Object>{}, 403);
+        s.onReconcile = (_) => s.json(<String, Object>{}, 403);
+      }),
+    );
+    await door.store.saveRawManifest('e1', '{}');
+    await door.store.saveRawManifest('e2', '{}');
+    await door.store.enqueue(
+      'e2',
+      QueuedScan(
+        ticketId: 't2',
+        scannedAt: DateTime(2027, 1, 16),
+        deviceId: 'd',
+        accountId: 'u1',
+      ),
+    );
+    await tester.pumpWidget(inApp(EventPickerScreen(services: door.services)));
+    await settle(tester);
+
+    expect(find.byType(NoDoorView), findsOneWidget);
+    expect(await door.store.loadRawManifest('e1'), isNull);
+    expect(await door.store.loadRawManifest('e2'), isNull);
+    expect(await door.store.loadQueue('e2'), hasLength(1));
+  });
+
   testWidgets('"Abmelden" goes back to the sign-in', (tester) async {
     final door = await show(tester);
     await tester.tap(find.text('Abmelden'));

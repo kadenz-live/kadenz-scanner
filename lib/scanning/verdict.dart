@@ -64,6 +64,9 @@ enum Reason {
   listInvalid,
   passEnded,
   typedUnknown,
+
+  /// A chip that stands for no ticket here, or does so no more.
+  chipUnknown,
   serverSilent,
   noList,
   listTooOld,
@@ -117,7 +120,8 @@ class PassInfo {
   final DateTime? validFrom;
   final DateTime? validUntil;
 
-  bool goodFor(Place place) => place == Place.door || areas.contains(place.name);
+  bool goodFor(Place place) =>
+      place == Place.door || areas.contains(place.name);
 }
 
 /// One answer with what the screen shows beside it.
@@ -140,6 +144,8 @@ class Outcome {
     this.reentry,
     this.stampBefore,
     this.notKept = false,
+    this.ticketId,
+    this.orByName = false,
   });
 
   final Verdict verdict;
@@ -175,6 +181,12 @@ class Outcome {
 
   /// A typed code that could not be checked: nothing is kept to send later.
   final bool notKept;
+
+  /// The free or guest ticket it is about: only to these can a chip be tied.
+  final String? ticketId;
+
+  /// The account may search for a name: the other way without a ticket.
+  final bool orByName;
 
   bool get fromList => listAt != null;
 }

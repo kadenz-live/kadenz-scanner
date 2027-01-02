@@ -15,11 +15,14 @@
 ///
 /// Search: `bran` finds bookings, `mara` guests, `kim` passes. Each ticket says
 /// where its holder is, and by name they go out and back in.
+///
+/// Chips can be tied to whoever was let in, and ended from the search.
 library;
 
 import 'dart:convert';
 import 'dart:io' show HttpDate;
 
+import 'package:crypto/crypto.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 
@@ -57,6 +60,13 @@ class FakeServer {
 
   /// Where each one let in by name is, and since when they are out.
   final Map<String, DateTime?> _outSince = {};
+
+  /// Made up, like the chips.
+  static final List<int> chipKey = List.generate(32, (i) => i);
+
+  /// The chips that count: number to id and ticket.
+  final Map<String, ({String id, String ticket})> _chips = {};
+  int _chipCount = 0;
 
   /// Scans taken from a phone, so that none counts twice.
   final Set<String> _reconciled = {};
@@ -103,7 +113,20 @@ class FakeServer {
     if (path.endsWith('/auth/sign_out')) return http.Response('', 204);
     if (path.endsWith('/scanner/events')) return _events();
     if (path.endsWith('/manifest')) return _manifest();
+    if (path.endsWith('/chips')) return _tieChip(body);
+    if (path.contains('/chips/')) {
+      final id = request.url.pathSegments.last;
+      final before = _chips.length;
+      _chips.removeWhere((_, chip) => chip.id == id);
+      return _chips.length < before
+          ? http.Response('', 204)
+          : _json({
+              'error': {'type': 'chip_unknown', 'message': ''},
+            }, 404);
+    }
     if (path.endsWith('/tickets/validate')) {
+      final chip = body['chip'] as String?;
+      if (chip != null) return _scanChip(chip, body);
       return _scan(body['payload'] as String, body);
     }
     if (path.endsWith('/validate_code')) {
@@ -199,6 +222,7 @@ class FakeServer {
       'tickets_used': used,
       'exits': exits,
       if (exits) 'reentry': 'scan',
+      'names': true,
     };
     final today = DateTime(now.year, now.month, now.day, 20);
     return _json({
@@ -224,8 +248,79 @@ class FakeServer {
     });
   }
 
+  http.Response _tieChip(Map<String, dynamic> body) {
+    final uid = body['uid'] as String;
+    final ticket = body['door_code_id'] as String;
+    http.Response refusal(String type, {String? chip}) => _json({
+      'error': {
+        'type': type,
+        'code': type,
+        'messages': [type],
+        if (chip != null) 'chip': {'id': chip},
+      },
+    }, 422);
+    final held = _chips[uid];
+    if (held != null && held.ticket != ticket) {
+      return refusal('chip_taken', chip: held.id);
+    }
+    if (!_admitted.contains(ticket)) return refusal('chip_not_in');
+    if (held == null) {
+      // A second chip ends the first.
+      _chips
+        ..removeWhere((_, chip) => chip.ticket == ticket)
+        ..[uid] = (id: 'chip-${++_chipCount}', ticket: ticket);
+    }
+    return _json({
+      'chip': {'id': _chips[uid]!.id, 'door_code_id': ticket},
+    }, held == null ? 201 : 200);
+  }
+
+  Map<String, Object>? _chipOf(String ticket) {
+    for (final chip in _chips.values) {
+      if (chip.ticket == ticket) return {'id': chip.id};
+    }
+    return null;
+  }
+
+  http.Response _scanChip(String uid, Map<String, dynamic> body) {
+    final chip = _chips[uid];
+    if (chip == null) {
+      return _json({
+        'ok': false,
+        'status': 'unknown',
+        'reason': 'chip_unknown',
+        'ticket': null,
+        'message': 'unknown',
+      }, 404);
+    }
+    // A chip does not tell the code of its ticket.
+    if (chip.ticket == 't-ok') {
+      final answer = _scan('fake:ok', body);
+      final said = jsonDecode(answer.body) as Map<String, dynamic>;
+      (said['ticket'] as Map<String, dynamic>?)?.remove('code');
+      return _json(said, answer.statusCode);
+    }
+    // The others are found by name only; what happens to them is the same.
+    final answer = _scanByName(chip.ticket, body);
+    final said = jsonDecode(answer.body) as Map<String, dynamic>;
+    final error = said['error'] as Map<String, dynamic>?;
+    return _json({
+      'ok': error == null,
+      'status': error?['code'] ?? said['status'],
+      'message': '',
+      'direction': body['direction'],
+      'ticket': _ticket(chip.ticket)..remove('code'),
+    }, answer.statusCode);
+  }
+
   http.Response _manifest() {
     final now = _clock().toUtc();
+    final digests = {
+      for (final chip in _chips.entries)
+        chip.value.ticket: OfflineManifest.digestOf(
+          Hmac(sha256, chipKey).convert(ascii.encode(chip.key)).toString(),
+        ),
+    };
     Map<String, Object> entry(String id, String payload, String status) => {
       'id': id,
       'digest': OfflineManifest.digestOf(payload),
@@ -241,6 +336,7 @@ class FakeServer {
             : _inside!
             ? 'inside'
             : 'out',
+      'chip': ?digests[id],
     };
     Map<String, Object> pass(
       String name, {
@@ -272,6 +368,7 @@ class FakeServer {
       'event_state': 'open',
       'exits': exits,
       if (exits) 'reentry': 'scan',
+      if (digests.isNotEmpty) 'chip_key': base64.encode(chipKey),
       'tickets': [
         entry('t-ok', 'fake:ok', 'active'),
         entry('t-used', 'fake:already_used', 'used'),
@@ -328,6 +425,7 @@ class FakeServer {
     'number': number,
     'source': 'free_place',
     'ticket_type': {'id': null, 'name': 'Frei'},
+    'chip': ?_chipOf(id),
     'event': {
       'id': eventId,
       'title': 'Lautes Wochenende',
@@ -360,6 +458,7 @@ class FakeServer {
     switch (status) {
       case 'ok' || 'returned':
         if (status == 'ok') _used++;
+        _admitted.add('t-ok');
         _inside = true;
         _lastIn = now;
       case 'went_out':
@@ -429,6 +528,7 @@ class FakeServer {
       'source': 'free_place',
       'checked_in_at': ?checkedInAt,
       'ticket_type': {'id': null, 'name': 'Frei'},
+      'chip': ?_chipOf('t-$name'),
       'event': {
         'id': eventId,
         'title': 'Lautes Wochenende',
@@ -448,6 +548,7 @@ class FakeServer {
         return refusal(name, ticket: ticket());
       case 'ok':
         _used++;
+        _admitted.add('t-ok');
         return _json({
           'ok': true,
           'status': 'ok',
@@ -559,6 +660,7 @@ class FakeServer {
         : _outSince[id] == null
         ? 'inside'
         : 'out',
+    'chip': ?_chipOf(id),
   };
 
   http.Response _letIn(String id) {
@@ -635,8 +737,7 @@ class FakeServer {
     var accepted = 0;
     final conflicts = <Object>[];
     final duplicates = <Object>[];
-    for (final scan
-        in (body['scans'] as List).cast<Map<String, dynamic>>()) {
+    for (final scan in (body['scans'] as List).cast<Map<String, dynamic>>()) {
       final scanId = scan['scan_id'] as String?;
       final ticketId = scan['ticket_id'] as String;
       final code = scan['code'] as String?;

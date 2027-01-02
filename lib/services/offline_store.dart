@@ -1,6 +1,8 @@
 import 'dart:convert';
+
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../models/offline_manifest.dart';
 import '../models/queued_scan.dart';
 import '../scanning/presence.dart';
 import 'auth_service.dart';
@@ -94,6 +96,7 @@ class OfflineStore {
   String _notedKey(String eventId) => '$_notedPrefix$eventId';
   String _tokenKey(String scanId) => 'offline_token_$scanId';
   String _codeKey(String scanId) => 'offline_code_$scanId';
+  String _chipKey(String scanId) => 'offline_chip_$scanId';
 
   /// The way, kept for the event last worked only.
   static const String _wayKey = 'door_way';
@@ -190,6 +193,7 @@ class OfflineStore {
           : scan.withSecrets(
               token: await _secrets.read(_tokenKey(scan.scanId!)),
               code: await _secrets.read(_codeKey(scan.scanId!)),
+              chipDigest: await _secrets.read(_chipKey(scan.scanId!)),
             ),
   ];
 
@@ -222,6 +226,10 @@ class OfflineStore {
         final code = scan.code;
         if (code != null && scanId != null) {
           await _secrets.write(_codeKey(scanId), code);
+        }
+        final chip = scan.chipDigest;
+        if (chip != null && scanId != null) {
+          await _secrets.write(_chipKey(scanId), chip);
         }
         final queue = await _queue(eventId)
           ..add(scan);
@@ -278,6 +286,7 @@ class OfflineStore {
           if (scanId == null) continue;
           await _secrets.delete(_tokenKey(scanId));
           await _secrets.delete(_codeKey(scanId));
+          await _secrets.delete(_chipKey(scanId));
         }
         return remaining.length;
       });
@@ -414,6 +423,63 @@ class OfflineStore {
   }
 
   Future<void> dropList(String eventId) => _kv.delete(_manifestKey(eventId));
+
+  /// For an account that may work no door any more. Waiting scans stay.
+  Future<void> dropAllLists() => _serialised(() async {
+    for (final key in await _kv.keys()) {
+      if (key.startsWith(_manifestPrefix)) await _kv.delete(key);
+    }
+  });
+
+  /// A night counts to the evening before until six.
+  static const Duration nightEnds = Duration(hours: 6);
+
+  /// Deletes each list that has run out, once the day of its event is over.
+  /// Needs no network. Waiting scans and the ids of admitted tickets stay.
+  ///
+  /// [phone] is the phone's clock. The stored difference to the server may be
+  /// from before that clock was set right, so the earlier of both times counts:
+  /// in doubt the list stays.
+  Future<void> dropSpentLists(DateTime phone) => _serialised(() async {
+    final offset = await serverOffset() ?? Duration.zero;
+    final now = offset.isNegative ? phone.add(offset) : phone;
+    final starts = await _starts();
+    for (final key in await _kv.keys()) {
+      if (!key.startsWith(_manifestPrefix)) continue;
+      final eventId = key.substring(_manifestPrefix.length);
+      final start = DateTime.tryParse(starts[eventId] ?? '');
+      // The day first: on the evening itself no list has to be read.
+      if (start != null && !_dayIsOver(start, now)) continue;
+      final list = await _datesOf(eventId);
+      if (list == null || !list.isStaleHard(now)) continue;
+      if (start == null && !_dayIsOver(list.generatedAt, now)) continue;
+      await _kv.delete(key);
+    }
+  });
+
+  static bool _dayIsOver(DateTime start, DateTime now) {
+    DateTime day(DateTime t) => DateTime(t.year, t.month, t.day);
+    return day(
+      start.toLocal(),
+    ).isBefore(day(now.toLocal().subtract(nightEnds)));
+  }
+
+  /// The stored list without its tickets, or null where it cannot be read.
+  Future<OfflineManifest?> _datesOf(String eventId) async {
+    try {
+      final j = jsonDecode((await loadRawManifest(eventId))!) as Map;
+      final until = j['valid_until'] as String?;
+      return OfflineManifest(
+        eventId: eventId,
+        eventTitle: '',
+        generatedAt: DateTime.parse(j['generated_at'] as String),
+        validUntil: until == null ? null : DateTime.parse(until),
+        entries: const [],
+      );
+    } catch (_) {
+      return null;
+    }
+  }
 
   /// What goes with a sign-out: every list, the events, the times of admission
   /// and who was seen going in or out. Waiting scans stay for their account,

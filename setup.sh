@@ -40,6 +40,19 @@ if [ -f "$PATCH_DIR/ios/Info.plist.patch.plist" ]; then
   echo "✓ Replaced ios/Runner/Info.plist with camera-enabled version"
 fi
 
+# Chips on an iPhone need the capability "NFC Tag Reading" on the app id and a
+# provisioning profile made with it. A build that is signed without it fails, so
+# this is asked for. Needs macOS.
+if [ "${IOS_NFC:-false}" = "true" ]; then
+  cp "$PATCH_DIR/ios/Runner.entitlements" ios/Runner/Runner.entitlements
+  /usr/libexec/PlistBuddy -c "Add :KadenzReadsChips bool true" ios/Runner/Info.plist
+  for config in Debug Release; do
+    grep -q '^CODE_SIGN_ENTITLEMENTS' "ios/Flutter/$config.xcconfig" ||
+      printf '\nCODE_SIGN_ENTITLEMENTS = Runner/Runner.entitlements\n' >> "ios/Flutter/$config.xcconfig"
+  done
+  echo "✓ Turned on reading chips on an iPhone"
+fi
+
 if [ -f "$PATCH_DIR/android/AndroidManifest.debug.xml" ]; then
   cp "$PATCH_DIR/android/AndroidManifest.debug.xml" android/app/src/debug/AndroidManifest.xml
   echo "✓ Allowed cleartext HTTP in Android debug builds only"

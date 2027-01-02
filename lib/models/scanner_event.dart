@@ -16,6 +16,10 @@ class ScannerEvent {
   final Reentry? reentryBefore;
   final DateTime? reentryChangedAt;
 
+  /// Whether this account may read the names at the door, and so search for
+  /// them.
+  final bool names;
+
   ScannerEvent({
     required this.id,
     required this.title,
@@ -27,6 +31,7 @@ class ScannerEvent {
     this.reentry = Reentry.scan,
     this.reentryBefore,
     this.reentryChangedAt,
+    this.names = false,
   });
 
   factory ScannerEvent.fromJson(Map<String, dynamic> j) => ScannerEvent(
@@ -43,6 +48,7 @@ class ScannerEvent {
       final String value => DateTime.tryParse(value),
       _ => null,
     },
+    names: j['names'] == true,
   );
 
   /// What the phone keeps for a start without a network.
@@ -57,5 +63,6 @@ class ScannerEvent {
     'reentry': reentry.name,
     'reentry_before': reentryBefore?.name,
     'reentry_changed_at': reentryChangedAt?.toIso8601String(),
+    'names': names,
   };
 }

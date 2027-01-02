@@ -159,9 +159,21 @@ class OfflineController extends ChangeNotifier {
   bool get listSaysExits => _manifest?.exits ?? false;
   bool get hasPasses => _manifest?.passes.isNotEmpty ?? false;
 
+  /// Whether the list knows chips: it has their key only where some count.
+  bool get hasChips => _manifest?.chipKey != null;
+
+  /// Whether the list has a chip for the ticket.
+  bool hasChip(String ticketId) =>
+      _manifest?.entries.any((e) => e.id == ticketId && e.chip != null) ??
+      false;
+
+  /// The ticket behind a scan, as far as the list knows it. Nothing is judged
+  /// or counted.
+  String? ticketIdOf(String value, {bool typed = false, bool chip = false}) =>
+      _validator?.entryOf(value, typed: typed, chip: chip)?.id;
+
   /// Whether some typed codes can be checked without a network.
-  bool get typesCodes =>
-      hasPasses || (_manifest?.listsTicketCodes ?? false);
+  bool get typesCodes => hasPasses || (_manifest?.listsTicketCodes ?? false);
 
   /// How many are outside now, as far as this phone knows, and whether anybody
   /// was ever scanned out. No count for fire safety.
@@ -194,6 +206,7 @@ class OfflineController extends ChangeNotifier {
     }
     return (out: out, any: any);
   }
+
   DateTime? get manifestGeneratedAt => _manifest?.generatedAt;
   int get manifestTicketCount => _manifest?.ticketCount ?? 0;
 
@@ -426,8 +439,9 @@ class OfflineController extends ChangeNotifier {
   ///
   /// [scanId] is that of an earlier online check of this code that got no
   /// answer: the server then knows the two as one. [typed] is a `PASS-…` code.
-  /// The result's ticket carries `checked_in_at` when this phone knows when the
-  /// ticket went in.
+  /// With [chip], [qrToken] is the number of a chip; what is kept and sent is
+  /// its digest. The result's ticket carries `checked_in_at` when this phone
+  /// knows when the ticket went in.
   Future<ValidationResult> validateOffline(
     String qrToken, {
     String? scanId,
@@ -435,6 +449,7 @@ class OfflineController extends ChangeNotifier {
     Place place = Place.door,
     bool confirm = false,
     bool typed = false,
+    bool chip = false,
   }) async {
     final validator = _validator;
     if (validator == null) {
@@ -452,19 +467,21 @@ class OfflineController extends ChangeNotifier {
         message: 'manifest_stale',
       );
     }
-    final outcome = typed
+    final outcome = chip
+        ? validator.validateChip(
+            qrToken,
+            way: way,
+            place: place,
+            confirm: confirm,
+          )
+        : typed
         ? validator.validateCode(
             qrToken,
             way: way,
             place: place,
             confirm: confirm,
           )
-        : validator.validate(
-            qrToken,
-            way: way,
-            place: place,
-            confirm: confirm,
-          );
+        : validator.validate(qrToken, way: way, place: place, confirm: confirm);
     final arrived = outcome.arrivedNameId;
     if (arrived != null) await _noteArrival(arrived);
 
@@ -497,8 +514,9 @@ class OfflineController extends ChangeNotifier {
           direction: way.wire,
           confirm: confirm,
           listLoadedAt: validator.manifest.generatedAt,
-          token: typed ? null : qrToken,
+          token: typed || chip ? null : qrToken,
           code: typed ? qrToken : null,
+          chipDigest: chip ? validator.manifest.chipDigestOf(qrToken) : null,
           firstEntry: first,
         ),
         admits: outcome.accepted,
@@ -526,8 +544,7 @@ class OfflineController extends ChangeNotifier {
   /// Once per name and day of the event: all that is kept about a pass.
   Future<void> _noteArrival(String eventNameId) async {
     final at = now();
-    // A night counts to the evening before until six.
-    final day = at.toLocal().subtract(const Duration(hours: 6));
+    final day = at.toLocal().subtract(OfflineStore.nightEnds);
     await _store.addArrival(
       eventId,
       PassArrival(

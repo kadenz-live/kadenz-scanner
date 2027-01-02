@@ -32,6 +32,8 @@ class Script {
   Answer? onReconcile;
   Answer? onSearch;
   Answer? onLetIn;
+  Answer? onTieChip;
+  Answer? onEndChip;
 
   int used = 137;
 
@@ -67,6 +69,8 @@ class Script {
     if (path.endsWith('/reconcile')) return await (onReconcile ?? accept)(body);
     if (path.endsWith('/door_codes/search')) return await onSearch!(body);
     if (path.contains('/door_codes/')) return await onLetIn!(body);
+    if (path.endsWith('/chips')) return await onTieChip!(body);
+    if (path.contains('/chips/')) return await onEndChip!(body);
     final answer = await onCheck(body);
     return echoesWay ? _echo(answer, body['direction']) : answer;
   });

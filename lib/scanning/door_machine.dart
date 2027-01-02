@@ -16,6 +16,9 @@
 /// * The list for no network loads by itself, renews itself and takes over by
 ///   itself. A code it does not have is "not in the list", never "no ticket".
 /// * No answer is ever turned into a verdict on a guest.
+/// * A chip held to the phone is judged like the code of its ticket. Code and
+///   chip of one ticket, read one after the other, are one showing, and the
+///   answer says that it was read again.
 library;
 
 import 'dart:async';
@@ -56,6 +59,8 @@ final class Answered extends DoorState {
     this.retrying = false,
     this.held = false,
     this.silent = false,
+    this.again = false,
+    this.chipId,
   });
 
   final Outcome outcome;
@@ -72,11 +77,17 @@ final class Answered extends DoorState {
   /// The first answer shown again: no second sound.
   final bool silent;
 
+  /// The same ticket was read once more, from its other side: code or chip.
+  final bool again;
+
   /// The app is still asking by itself.
   final bool retrying;
 
   /// Stays on screen until it is closed or the next code is read.
   final bool held;
+
+  /// The chip that stands for the ticket, where the server names one.
+  final String? chipId;
 }
 
 /// How "let in" by name ended.
@@ -102,11 +113,35 @@ enum LetIn {
   paused,
 }
 
+/// How tying a chip to a ticket, or ending one, went.
+enum ChipResult {
+  done,
+
+  /// Not one of the chips that can stand for a ticket.
+  notFit,
+
+  /// It stands for another ticket of this event.
+  taken,
+
+  /// The ticket does not count any more.
+  ticketOut,
+
+  /// The ticket was not let in yet.
+  notIn,
+
+  /// The ticket itself has to be scanned first.
+  notShown,
+  noNetwork,
+  noAnswer,
+  failed,
+}
+
 @immutable
 class DoorTiming {
   const DoorTiming({
     this.inView = const Duration(seconds: 3),
     this.yesFor = const Duration(seconds: 2),
+    this.tieFor = const Duration(seconds: 5),
     this.otherFor = const Duration(seconds: 8),
     this.retryAfter = const Duration(seconds: 1),
     this.maxRetryAfter = const Duration(seconds: 10),
@@ -118,11 +153,16 @@ class DoorTiming {
     this.keepAttempt = const Duration(minutes: 2),
     this.sendBeforeCheck = const Duration(seconds: 4),
     this.readFor = const Duration(seconds: 3),
+    this.chipAfter = const Duration(seconds: 1),
+    this.renewListAfterChip = const Duration(minutes: 1),
   });
 
   /// A code seen again within this time is the same showing.
   final Duration inView;
   final Duration yesFor;
+
+  /// A yes after which a chip may be tied, where chips are in use.
+  final Duration tieFor;
   final Duration otherFor;
   final Duration retryAfter;
   final Duration maxRetryAfter;
@@ -148,6 +188,13 @@ class DoorTiming {
   /// With a screen reader no new code is taken for this long after an answer,
   /// so that it can be heard.
   final Duration readFor;
+
+  /// A chip held to the phone during a check is read this long after its
+  /// answer: a chip is felt once, not seen again like a code.
+  final Duration chipAfter;
+
+  /// The age at which the list is renewed once chips were tied or ended here.
+  final Duration renewListAfterChip;
 }
 
 /// One check, with the way and place it was asked for.
@@ -155,6 +202,7 @@ class ScanRequest {
   ScanRequest(
     this.value, {
     this.typed = false,
+    this.chip = false,
     this.way,
     this.place,
     this.confirm = false,
@@ -164,6 +212,16 @@ class ScanRequest {
 
   final String value;
   final bool typed;
+
+  /// [value] is the number of a chip.
+  final bool chip;
+
+  /// Typed codes and chips do not come back by themselves, as a code in view
+  /// does.
+  bool get once => typed || chip;
+
+  /// A chip's number apart from every code.
+  String get key => chip ? 'chip|$value' : value;
 
   /// Set when the check starts, from what the phone says then.
   Direction? way;
@@ -177,7 +235,7 @@ class ScanRequest {
   /// Changes whenever the way or the place is switched.
   int? epoch;
 
-  String get attempt => '${way?.wire}|${place?.name}|$value';
+  String get attempt => '${way?.wire}|${place?.name}|$key';
 }
 
 /// A scan id that still waits for its answer.
@@ -215,6 +273,17 @@ class DoorMachine extends ChangeNotifier {
   /// Whether a screen reader is on: answers are then held by default.
   bool screenReader = false;
 
+  bool _readsChips = false;
+
+  /// Whether this phone can read chips right now. Without it nothing here
+  /// speaks of chips.
+  bool get readsChips => _readsChips;
+  set readsChips(bool value) {
+    if (value == _readsChips) return;
+    _readsChips = value;
+    _notify();
+  }
+
   DoorState _state = const Watching();
   DateTime? _answeredAt;
   bool _offline = false;
@@ -237,7 +306,7 @@ class DoorMachine extends ChangeNotifier {
   static const String _byNamePrefix = 'door:';
 
   static bool _isByName(ScanRequest request) =>
-      request.value.startsWith(_byNamePrefix);
+      request.typed && request.value.startsWith(_byNamePrefix);
 
   /// What the search knows of those it sent out or back in: the answer of the
   /// server names nobody.
@@ -248,6 +317,25 @@ class DoorMachine extends ChangeNotifier {
 
   /// The last answer of the server for each check, for a repeat.
   final Map<String, ({Outcome outcome, ScanStatus status})> _shown = {};
+
+  /// The ticket last answered, to know it again from its other side: code or
+  /// chip.
+  ({
+    String id,
+    ScanRequest asked,
+    Outcome outcome,
+    String? chipId,
+    DateTime at,
+  })?
+  _last;
+
+  /// A chip held to the phone while a check was running.
+  ({String uid, DateTime at})? _heldChip;
+  Timer? _chipTimer;
+
+  /// Chips were tied or ended here since the list was made.
+  bool _chipsChanged = false;
+  bool _tiedHere = false;
 
   Direction _way = Direction.enter;
   Place? _place;
@@ -364,19 +452,30 @@ class DoorMachine extends ChangeNotifier {
 
   /// A scan source reports [payload]: the camera today, any [Stream] of codes.
   /// The same code reported again while it stays in view changes nothing.
-  void see(String payload) {
+  void see(String payload) => _see(ScanRequest(payload));
+
+  /// A chip with the number [uid] was held to the phone.
+  void seeChip(String uid) => _see(ScanRequest(uid, chip: true));
+
+  void _see(ScanRequest request) {
     // Nothing is checked before the phone knows where it stands.
-    if (_closed || _paused || payload.isEmpty || askPlace) return;
+    if (_closed || _paused || request.value.isEmpty || askPlace) return;
     final now = _clock();
-    final last = _seen[payload];
+    final last = _seen[request.key];
     if (last != null && now.difference(last) < timing.inView) {
-      _seen[payload] = now;
+      _seen[request.key] = now;
       return;
     }
-    // Not recorded: it is picked up again once the running check is done.
-    if (_inFlight) return;
+    if (_inFlight) {
+      // A code is picked up again once the running check is done. A chip is
+      // not: it is kept.
+      if (request.chip) _heldChip = (uid: request.value, at: now);
+      return;
+    }
     final answeredAt = _answeredAt;
+    // Holding a chip to the phone is meant, also over a spoken answer.
     if (screenReader &&
+        !request.chip &&
         _state is Answered &&
         answeredAt != null &&
         now.difference(answeredAt) < timing.readFor) {
@@ -384,8 +483,128 @@ class DoorMachine extends ChangeNotifier {
     }
     _seen
       ..removeWhere((_, at) => now.difference(at) >= timing.inView)
-      ..[payload] = now;
-    unawaited(_check(ScanRequest(payload), 1));
+      ..[request.key] = now;
+    unawaited(_check(request, 1));
+  }
+
+  void _takeHeldChip() {
+    final held = _heldChip;
+    _heldChip = null;
+    _chipTimer?.cancel();
+    if (held == null || _gone) return;
+    // Long ago it was held there by somebody who has given up.
+    if (_clock().difference(held.at) >= timing.inView) return;
+    _chipTimer = Timer(timing.chipAfter, () => seeChip(held.uid));
+  }
+
+  /// The ticket a chip can be tied to from this answer: a free or guest ticket
+  /// whose person is in. Null where there is nothing to offer.
+  String? tiesFrom(Answered answer) =>
+      _tiesFrom(answer.asked, answer.outcome) &&
+          // One that is in already keeps its chip, unless the name says whose
+          // ticket it is.
+          (answer.outcome.verdict != Verdict.alreadyIn ||
+              event.names ||
+              !replacesChip(answer))
+      ? answer.outcome.ticketId
+      : null;
+
+  bool _tiesFrom(ScanRequest asked, Outcome outcome) =>
+      _readsChips &&
+      // A chip shows no ticket: then only who may search by name ties another.
+      (!asked.chip || event.names) &&
+      asked.way == Direction.enter &&
+      asked.place == Place.door &&
+      // Also later, at a table for the chips, where the ticket is in already.
+      (outcome.verdict == Verdict.yes ||
+          outcome.verdict == Verdict.alreadyIn) &&
+      outcome.ticketId != null;
+
+  /// Whether a chip has to be expected here: the list knows some, or this phone
+  /// has tied one.
+  bool get hasChips => _tiedHere || list.hasChips;
+
+  /// Whether tying a chip to the ticket of this answer ends another one. The
+  /// server names the chip with each answer; the list is asked only where it
+  /// answered, since it may still have a chip that was just removed.
+  bool replacesChip(Answered answer) {
+    final id = answer.outcome.ticketId;
+    return answer.chipId != null ||
+        (answer.outcome.fromList && id != null && list.hasChip(id));
+  }
+
+  /// Ties the chip [uid] to the ticket. Safe to repeat after a lost answer.
+  /// The chip's id comes with [ChipResult.done], and with [ChipResult.taken]
+  /// where the server says which one it is. [shown] is the check that let the
+  /// ticket in: its code goes along.
+  Future<({ChipResult result, String? chipId})> tieChip(
+    String ticketId,
+    String uid, {
+    ScanRequest? shown,
+  }) async {
+    await _restored;
+    // The server ties only who it knows to be in.
+    await _sendBeforeAsking(evenOffline: true);
+    final code = shown == null || shown.chip || _isByName(shown) ? null : shown;
+    final answer = await _askChip(
+      () => api.tieChip(
+        event.id,
+        ticketId,
+        uid,
+        payload: code == null || code.typed ? null : code.value,
+        code: code != null && code.typed ? code.value : null,
+      ),
+    );
+    if (answer.result == ChipResult.done) {
+      _tiedHere = true;
+      // Still lying on the phone, it is not a guest.
+      _seen[ScanRequest(uid, chip: true).key] = _clock();
+    }
+    return (result: answer.result, chipId: answer.value);
+  }
+
+  /// Ends the chip with the id [chipId]: its ticket counts on without it.
+  Future<ChipResult> endChip(String chipId) async {
+    final answer = await _askChip(() async {
+      await api.endChip(event.id, chipId);
+      return chipId;
+    });
+    return answer.result;
+  }
+
+  Future<({ChipResult result, String? value})> _askChip(
+    Future<String> Function() call,
+  ) async {
+    ({ChipResult result, String? value}) failed(ChipResult why) =>
+        (result: why, value: null);
+    if (_closed) return failed(ChipResult.failed);
+    try {
+      final value = await call();
+      _chipsChanged = true;
+      return (result: ChipResult.done, value: value);
+    } on NoNetworkException {
+      if (list.isReady) _goOffline();
+      return failed(ChipResult.noNetwork);
+    } on ServerSilentException {
+      return failed(ChipResult.noAnswer);
+    } on SessionEndedException {
+      _endSession();
+      return failed(ChipResult.failed);
+    } on ForbiddenException {
+      _loseAccess();
+      return failed(ChipResult.failed);
+    } on UnexpectedAnswerException catch (e) {
+      return switch (e.code) {
+        'chip_not_fit' => failed(ChipResult.notFit),
+        'chip_taken' => (result: ChipResult.taken, value: e.chipId),
+        'chip_ticket_out' => failed(ChipResult.ticketOut),
+        'chip_not_in' => failed(ChipResult.notIn),
+        'chip_ticket_not_shown' => failed(ChipResult.notShown),
+        _ => failed(ChipResult.failed),
+      };
+    } on ApiException {
+      return failed(ChipResult.failed);
+    }
   }
 
   /// A whole code typed by hand: `TIX-…`, `PASS-…` or the twelve characters
@@ -407,6 +626,7 @@ class DoorMachine extends ChangeNotifier {
       AnswerAction.goesOut => ScanRequest(
         asked.value,
         typed: asked.typed,
+        chip: asked.chip,
         way: Direction.leave,
         place: asked.place,
         byButton: true,
@@ -415,6 +635,7 @@ class DoorMachine extends ChangeNotifier {
       AnswerAction.comeInAnyway => ScanRequest(
         asked.value,
         typed: asked.typed,
+        chip: asked.chip,
         way: Direction.enter,
         place: asked.place,
         confirm: true,
@@ -633,6 +854,8 @@ class DoorMachine extends ChangeNotifier {
         asked: current.asked,
         retrying: current.retrying,
         silent: current.silent,
+        again: current.again,
+        chipId: current.chipId,
         held: true,
       ),
     );
@@ -641,6 +864,8 @@ class DoorMachine extends ChangeNotifier {
   /// No codes are read while another screen covers the camera.
   void pause() {
     _paused = true;
+    _heldChip = null;
+    _chipTimer?.cancel();
     _retryTimer?.cancel();
     _settle();
   }
@@ -693,7 +918,50 @@ class DoorMachine extends ChangeNotifier {
       );
     } finally {
       _inFlight = false;
+      _takeHeldChip();
     }
+  }
+
+  /// Whether the ticket [id] was just answered from its other side: somebody
+  /// holds up code and chip.
+  bool _isOtherSide(String? id, ScanRequest request) {
+    final last = _last;
+    return last != null &&
+        last.id == id &&
+        !request.byButton &&
+        last.asked.chip != request.chip &&
+        last.asked.way == request.way &&
+        last.asked.place == request.place &&
+        _clock().difference(last.at) < timing.inView;
+  }
+
+  void _remember(
+    String? id,
+    ScanRequest request,
+    Outcome outcome, {
+    String? chipId,
+  }) {
+    if (id == null) return;
+    _last = (
+      id: id,
+      asked: request,
+      outcome: outcome,
+      chipId: chipId,
+      at: _clock(),
+    );
+  }
+
+  /// The first answer stays as it was, with its buttons, and says that the same
+  /// ticket was read again. No sound, and nothing is counted.
+  void _sayAgain({String? chipId}) {
+    final last = _last!;
+    _answer(
+      last.asked,
+      last.outcome,
+      silent: true,
+      again: true,
+      chipId: last.chipId ?? chipId,
+    );
   }
 
   /// The server has to know what this phone already let in and out.
@@ -717,6 +985,16 @@ class DoorMachine extends ChangeNotifier {
     try {
       result = _isByName(request)
           ? await _askByName(request)
+          : request.chip
+          ? await api.validateChip(
+              uid: request.value,
+              eventId: event.id,
+              direction: request.way!,
+              place: request.place!,
+              scanId: scanId,
+              deviceId: list.deviceId,
+              confirm: request.confirm,
+            )
           : request.typed
           ? await api.validateByCode(
               eventId: event.id,
@@ -747,10 +1025,11 @@ class DoorMachine extends ChangeNotifier {
       return;
     } on ServerSilentException catch (e) {
       _touch(key);
-      // A typed code is not seen again by the camera: it is asked once more at
-      // once, and then the list answers, where it knows codes.
-      final byList =
-          request.typed && !_isByName(request) && list.typesCodes;
+      // A typed code or a chip is not seen again by itself: it is asked once
+      // more at once, and then the list answers, where it knows codes.
+      final byList = request.chip
+          ? list.isReady
+          : request.typed && !_isByName(request) && list.typesCodes;
       if (byList &&
           e.statusCode != 429 &&
           attempt < timing.attemptsBeforeList) {
@@ -761,12 +1040,12 @@ class DoorMachine extends ChangeNotifier {
       if (e.statusCode == 429 ||
           attempt < timing.attemptsBeforeList ||
           !list.isReady ||
-          (request.typed && !byList)) {
+          (request.once && !byList)) {
         _failed(request, attempt, Reason.serverSilent);
         return;
       }
       _goOffline();
-      if (request.byButton || request.typed || _stillThere(request)) {
+      if (request.byButton || request.once || _stillThere(request)) {
         await _checkWithList(request);
       } else {
         _answer(
@@ -825,8 +1104,7 @@ class DoorMachine extends ChangeNotifier {
         status == ScanStatus.passOk;
     final wrongWay =
         (status == ScanStatus.wentOut && !out) ||
-        (out &&
-            (status == ScanStatus.ok || status == ScanStatus.returned));
+        (out && (status == ScanStatus.ok || status == ScanStatus.returned));
     if ((yes && (!result.ok || !echoed)) ||
         (out && saysWhere && !echoed && !byName) ||
         wrongWay) {
@@ -836,14 +1114,23 @@ class DoorMachine extends ChangeNotifier {
 
     final passAnswer = _passAnswer(request, result);
     if (passAnswer != null) {
-      _answer(request, passAnswer);
+      _answer(request, passAnswer, chipId: result.chipId);
+      return;
+    }
+
+    final again =
+        result.repeat ||
+        status == ScanStatus.alreadyUsed ||
+        status == ScanStatus.alreadyOut;
+    if (again && _isOtherSide(result.ticketId, request)) {
+      _sayAgain(chipId: result.chipId);
       return;
     }
 
     final key = request.attempt;
     final shown = _shown[key];
     if (result.repeat && shown != null && shown.status == status) {
-      _answer(request, shown.outcome, silent: true);
+      _answer(request, shown.outcome, silent: true, chipId: result.chipId);
       return;
     }
 
@@ -855,12 +1142,7 @@ class DoorMachine extends ChangeNotifier {
           when !result.repeat && id != null && list.hasAdmitted(id):
         // Let in on this phone before, whatever the server knows of it.
         final since = (await list.admissionTimes())[id];
-        outcome = _withTicket(
-          Verdict.alreadyIn,
-          request,
-          result,
-          since: since,
-        );
+        outcome = _withTicket(Verdict.alreadyIn, request, result, since: since);
       case ScanStatus.ok || ScanStatus.returned:
         if (status == ScanStatus.ok && !result.repeat) _admittedSince++;
         outcome = _withTicket(
@@ -874,10 +1156,7 @@ class DoorMachine extends ChangeNotifier {
         outcome = _withTicket(Verdict.wentOut, request, result);
         if (id != null) then = () => list.recordExit(id);
       case ScanStatus.alreadyUsed:
-        final free =
-            byName ||
-            result.source == 'free_place' ||
-            result.source == 'guest';
+        final free = _isFree(request, result);
         final understood = byName || echoed;
         outcome = _withTicket(
           Verdict.alreadyIn,
@@ -895,9 +1174,16 @@ class DoorMachine extends ChangeNotifier {
         outcome = _refusal(request, result);
     }
     _shown[key] = (outcome: outcome, status: status);
-    _answer(request, outcome);
+    _remember(id, request, outcome, chipId: result.chipId);
+    _answer(request, outcome, chipId: result.chipId);
     await then?.call();
   }
+
+  /// A free or a guest ticket: they alone go out again and carry chips.
+  static bool _isFree(ScanRequest request, ValidationResult result) =>
+      _isByName(request) ||
+      result.source == 'free_place' ||
+      result.source == 'guest';
 
   bool _canGoOut(Place at) =>
       at == Place.door && exits && reentry == Reentry.scan;
@@ -905,7 +1191,8 @@ class DoorMachine extends ChangeNotifier {
   /// Every answer about a pass, or null for one about a ticket.
   Outcome? _passAnswer(ScanRequest request, ValidationResult result) {
     final at = request.place!;
-    final named = OfflineManifest.namesPass(request.value) == true ||
+    final named =
+        OfflineManifest.namesPass(request.value) == true ||
         request.value.startsWith('PASS-') ||
         request.value.startsWith('pass:');
     final info = PassInfo(
@@ -963,17 +1250,29 @@ class DoorMachine extends ChangeNotifier {
           : Reentry.fromWire(result.reentryBefore),
       result.reentryChangedAt ?? _reentryChangedAt,
     ),
+    ticketId: _isFree(request, result) ? result.ticketId : null,
   );
 
   /// Once the host switched away from stamps, one from before is still good.
   DateTime? _stampBefore(Reentry? before, DateTime? changedAt) =>
       before == Reentry.stamp && reentry != Reentry.stamp ? changedAt : null;
 
+  static const String _chipUnknown = 'chip_unknown';
+
   Outcome _refusal(ScanRequest request, ValidationResult result) {
     final noTicket = Outcome(
       Verdict.noTicket,
-      reason: request.typed ? Reason.typedUnknown : Reason.none,
+      reason: request.chip
+          ? Reason.chipUnknown
+          : request.typed
+          ? Reason.typedUnknown
+          : Reason.none,
+      orByName: request.chip && event.names,
     );
+    // Said as the status or beside it.
+    if (request.chip && [result.reason, result.status].contains(_chipUnknown)) {
+      return noTicket;
+    }
     Outcome notValid(Reason reason) =>
         Outcome(Verdict.notValid, reason: reason);
     Outcome since(Verdict verdict, AnswerAction? action) => _withTicket(
@@ -984,10 +1283,7 @@ class DoorMachine extends ChangeNotifier {
       action: action,
     );
     return switch (result.scanStatus) {
-      ScanStatus.justLeft => since(
-        Verdict.justLeft,
-        AnswerAction.comeInAnyway,
-      ),
+      ScanStatus.justLeft => since(Verdict.justLeft, AnswerAction.comeInAnyway),
       ScanStatus.alreadyOut => since(Verdict.alreadyOut, null),
       ScanStatus.notInYet => _withTicket(Verdict.notInYet, request, result),
       ScanStatus.noReentry => _withTicket(Verdict.noReentry, request, result),
@@ -1039,6 +1335,17 @@ class DoorMachine extends ChangeNotifier {
       );
       return;
     }
+    // Before the list judges it: judging counts.
+    final id = list.ticketIdOf(
+      request.value,
+      typed: request.typed,
+      chip: request.chip,
+    );
+    if (id != null && !list.isListStale && _isOtherSide(id, request)) {
+      _unanswered.remove(request.attempt);
+      _sayAgain();
+      return;
+    }
     final result = await list.validateOffline(
       request.value,
       scanId: _unanswered[request.attempt]?.scanId ?? request.scanId,
@@ -1046,6 +1353,7 @@ class DoorMachine extends ChangeNotifier {
       place: at,
       confirm: request.confirm,
       typed: request.typed,
+      chip: request.chip,
     );
     if (_accessLost) return;
     if (result.status == 'needs_network') {
@@ -1081,6 +1389,7 @@ class DoorMachine extends ChangeNotifier {
               validFrom: result.passValidFrom,
               validUntil: result.passValidUntil,
             ),
+      ticketId: free ? id : null,
     );
 
     final Outcome outcome;
@@ -1098,8 +1407,7 @@ class DoorMachine extends ChangeNotifier {
         outcome = of(
           Verdict.alreadyIn,
           since: result.lastInAt ?? result.checkedInAt,
-          action:
-              request.way == Direction.enter && free && _canGoOut(at)
+          action: request.way == Direction.enter && free && _canGoOut(at)
               ? AnswerAction.goesOut
               : null,
         );
@@ -1130,7 +1438,10 @@ class DoorMachine extends ChangeNotifier {
       case 'void':
         outcome = of(Verdict.notValid, reason: Reason.listInvalid);
       case 'not_found':
-        outcome = of(Verdict.notInList);
+        outcome = of(
+          Verdict.notInList,
+          reason: request.chip ? Reason.chipUnknown : Reason.none,
+        );
       case 'unreadable':
         outcome = _unreadable;
       case 'manifest_stale':
@@ -1147,12 +1458,13 @@ class DoorMachine extends ChangeNotifier {
         );
     }
     _unanswered.remove(request.attempt);
+    _remember(result.ticketId, request, outcome);
     _answer(request, outcome);
   }
 
   void _failed(ScanRequest request, int attempt, Reason reason) {
     final retry =
-        !request.typed &&
+        !request.once &&
         !request.byButton &&
         !_paused &&
         request.epoch == _epoch;
@@ -1179,7 +1491,7 @@ class DoorMachine extends ChangeNotifier {
   }
 
   bool _stillThere(ScanRequest request) {
-    final last = _seen[request.value];
+    final last = _seen[request.key];
     return last != null && _clock().difference(last) < timing.inView;
   }
 
@@ -1205,13 +1517,15 @@ class DoorMachine extends ChangeNotifier {
     Outcome outcome, {
     bool retrying = false,
     bool silent = false,
+    bool again = false,
+    String? chipId,
   }) {
     if (_gone || _accessLost) return;
     final current = _state;
     final repeat =
         current is Answered &&
         current.retrying &&
-        current.key == request.value &&
+        current.asked.key == request.key &&
         current.outcome.verdict == outcome.verdict &&
         current.outcome.reason == outcome.reason;
     if (!repeat) {
@@ -1228,9 +1542,11 @@ class DoorMachine extends ChangeNotifier {
         retrying: retrying,
         held: held,
         silent: silent,
+        again: again,
+        chipId: chipId,
       ),
     );
-    if (!retrying && !held) _clearLater(outcome);
+    if (!retrying && !held) _clearLater(request, outcome);
   }
 
   /// Stops asking; the answer on screen clears like any other.
@@ -1245,18 +1561,23 @@ class DoorMachine extends ChangeNotifier {
         held: current.held,
       ),
     );
-    if (!current.held) _clearLater(current.outcome);
+    if (!current.held) _clearLater(current.asked, current.outcome);
   }
 
-  void _clearLater(Outcome outcome) {
+  void _clearLater(ScanRequest asked, Outcome outcome) {
     _clearTimer?.cancel();
-    // A yes is quick; one with something to read or to tap stays.
+    // A yes is quick; one with something to read or to tap stays. The offer to
+    // tie a chip holds nothing up where nobody uses them, or has one already.
     final quick =
         outcome.verdict == Verdict.yes &&
         outcome.pass == null &&
         outcome.reason != Reason.back;
     _clearTimer = Timer(
-      quick ? timing.yesFor : timing.otherFor,
+      !quick
+          ? timing.otherFor
+          : hasChips && !asked.chip && _tiesFrom(asked, outcome)
+          ? timing.tieFor
+          : timing.yesFor,
       () => _show(const Watching()),
     );
   }
@@ -1383,11 +1704,15 @@ class DoorMachine extends ChangeNotifier {
     final at = _listLoadedAt;
     return !list.isReady ||
         at == null ||
-        _clock().difference(at) >= timing.renewListAfter;
+        _clock().difference(at) >=
+            (_chipsChanged ? timing.renewListAfterChip : timing.renewListAfter);
   }
 
   Future<bool> _loadList() async {
     var loaded = false;
+    // A chip tied while the list is on its way is not on it yet.
+    final changed = _chipsChanged;
+    _chipsChanged = false;
     try {
       await list.prepareOffline();
       _listLoadedAt = _clock();
@@ -1401,6 +1726,7 @@ class DoorMachine extends ChangeNotifier {
     } catch (_) {
       // Refused or unreadable: the list in hand stays; "more" says why.
     }
+    if (!loaded && changed) _chipsChanged = true;
     _notify();
     return loaded;
   }
@@ -1439,6 +1765,7 @@ class DoorMachine extends ChangeNotifier {
   @override
   void dispose() {
     _gone = true;
+    _chipTimer?.cancel();
     _clearTimer?.cancel();
     _retryTimer?.cancel();
     _beatTimer?.cancel();

@@ -70,8 +70,11 @@ class _ConflictRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context)!;
-    final code = conflict.ticketCode ?? conflict.ticketId;
-    final suffix = code.length <= 3 ? code : code.substring(code.length - 3);
+    // Not every scan gets its code back: one by a chip does not.
+    final code = conflict.ticketCode;
+    final suffix = code == null || code.length <= 3
+        ? code
+        : code.substring(code.length - 3);
     final elsewhere = conflict.alreadyCheckedInAt;
     final here = conflict.scannedAt;
     final style = KadenzBrand.text(17);
@@ -80,6 +83,8 @@ class _ConflictRow extends StatelessWidget {
       'not_eligible' => l.reasonNotEligible,
       'door_closed' => l.reasonDoorClosed,
       'unknown' => l.reasonUnknown,
+      // Somebody had a good ticket; only the chip had ended by then.
+      'chip_ended' => l.reasonChipEnded,
       _ => l.reasonOther,
     };
 
@@ -94,7 +99,9 @@ class _ConflictRow extends StatelessWidget {
           children: [
             // The joiner keeps the line from breaking after the ellipsis.
             Headline(
-              l.doublesTicket('\u2060${suffix.toUpperCase()}'),
+              suffix == null
+                  ? l.doublesTicketPlain
+                  : l.doublesTicket('\u2060${suffix.toUpperCase()}'),
               size: 32,
             ),
             if (reason != null) Text(reason, style: style),

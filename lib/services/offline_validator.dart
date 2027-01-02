@@ -63,11 +63,13 @@ class OfflineValidator {
        _presence = presence ?? <String, LocalPresence>{},
        _pending = pending ?? <String>{},
        _byDigest = manifest.byDigest,
+       _byChip = {for (final e in manifest.entries) ?e.chip: e},
        _passes = {for (final p in manifest.passes) p.digest: p},
        _clock = clock ?? DateTime.now;
 
   final OfflineManifest manifest;
   final Map<String, ManifestEntry> _byDigest;
+  final Map<String, ManifestEntry> _byChip;
   final Map<String, PassEntry> _passes;
   final Set<String> _alreadyScanned;
   final Map<String, LocalPresence> _presence;
@@ -106,7 +108,6 @@ class OfflineValidator {
     bool confirm,
     DateTime now,
   ) {
-
     // Allow-list: only `active` and `used` are read. A status a newer server
     // may introduce is refused too, without saying anything about the ticket.
     if (entry.status == 'void') return _reject('void');
@@ -226,9 +227,42 @@ class OfflineValidator {
         if (pass.codeDigest == digest) return _pass(pass, place, now);
       }
     }
-    final maybeTicket =
-        !code.startsWith('PASS-') && !manifest.listsTicketCodes;
+    final maybeTicket = !code.startsWith('PASS-') && !manifest.listsTicketCodes;
     return _reject(maybeTicket ? 'needs_network' : 'not_found');
+  }
+
+  /// The ticket behind a scan, without judging it. Null for a pass and for what
+  /// the list does not know.
+  ManifestEntry? entryOf(
+    String value, {
+    bool typed = false,
+    bool chip = false,
+  }) {
+    if (chip) {
+      final digest = manifest.chipDigestOf(value);
+      return digest == null ? null : _byChip[OfflineManifest.digestOf(digest)];
+    }
+    if (!typed) return _byDigest[OfflineManifest.digestOf(value)];
+    final code = value.contains('-') ? value : 'TIX-$value';
+    final digest = OfflineManifest.codeDigestOf(code);
+    for (final entry in manifest.entries) {
+      if (entry.codeDigest == digest) return entry;
+    }
+    return null;
+  }
+
+  /// A chip, by its number [uid]. Only tickets have one.
+  OfflineScanOutcome validateChip(
+    String uid, {
+    Direction way = Direction.enter,
+    Place place = Place.door,
+    bool confirm = false,
+  }) {
+    final now = _clock();
+    if (manifest.isStaleHard(now)) return _stale();
+    final entry = entryOf(uid, chip: true);
+    if (entry == null) return _reject('not_found');
+    return _ticket(entry, way, place, confirm, now);
   }
 
   OfflineScanOutcome _pass(PassEntry pass, Place place, DateTime now) {

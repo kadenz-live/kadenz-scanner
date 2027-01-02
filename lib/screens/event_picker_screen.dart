@@ -72,6 +72,7 @@ class _EventPickerScreenState extends State<EventPickerScreen> {
       _busy = true;
       _trouble = null;
     });
+    await _services.dropSpentLists();
     final user = await _services.auth.currentUser();
     _email = user?.email ?? '';
     try {
@@ -89,6 +90,7 @@ class _EventPickerScreenState extends State<EventPickerScreen> {
     } on SessionEndedException {
       if (mounted) await _signInAgain(then: _load);
     } on ForbiddenException {
+      await _dropAllLists();
       if (!mounted) return;
       setState(() {
         _noAccess = true;
@@ -128,6 +130,14 @@ class _EventPickerScreenState extends State<EventPickerScreen> {
         listed: {for (final e in events) e.id},
         isOver: (start) => _Groups.day(start.toLocal()).isBefore(today),
       );
+    } catch (_) {
+      // Next time.
+    }
+  }
+
+  Future<void> _dropAllLists() async {
+    try {
+      await _services.store.dropAllLists();
     } catch (_) {
       // Next time.
     }

@@ -1,3 +1,4 @@
+import 'door_search.dart';
 import 'scan_status.dart';
 
 /// The answer to one check: from the server, or from the list on this phone.
@@ -22,7 +23,15 @@ class ValidationResult {
     this.lastOutAt,
     this.reentryBefore,
     this.reentryChangedAt,
+    this.reason,
+    this.chipId,
   });
+
+  /// Why, where the status alone does not say it: `chip_unknown`.
+  final String? reason;
+
+  /// The chip that stands for this ticket, where there is one.
+  final String? chipId;
 
   /// What a scan of a pass says about it; then there is no [ticket].
   final Map<String, dynamic>? pass;
@@ -54,6 +63,8 @@ class ValidationResult {
     lastOutAt: lastOutAt,
     reentryBefore: reentryBefore,
     reentryChangedAt: reentryChangedAt,
+    reason: reason,
+    chipId: chipId,
   );
 
   factory ValidationResult.fromJson(Map<String, dynamic> j) {
@@ -75,6 +86,11 @@ class ValidationResult {
       lastOutAt: _time(j['last_out_at']),
       reentryBefore: _string(j['reentry_before']),
       reentryChangedAt: _time(j['reentry_changed_at']),
+      reason: _string(j['reason']) ?? _errorType(j),
+      // Beside the ticket or in it.
+      chipId:
+          chipIdOf(j) ??
+          chipIdOf(ticket is Map<String, dynamic> ? ticket : null),
     );
   }
 
@@ -121,6 +137,11 @@ class ValidationResult {
     final value = ticket?[key];
     return value is Map<String, dynamic> ? value : null;
   }
+
+  static String? _errorType(Map<String, dynamic> j) => switch (j['error']) {
+    {'type': final String type} => type,
+    _ => null,
+  };
 
   static String? _string(Object? value) =>
       value is String && value.isNotEmpty ? value : null;

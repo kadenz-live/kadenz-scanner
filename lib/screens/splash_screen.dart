@@ -61,6 +61,8 @@ class _SplashScreenState extends State<SplashScreen>
       if (!minDelay.isCompleted) minDelay.complete();
     });
 
+    // Also where nobody is signed in any more.
+    await widget.services?.dropSpentLists();
     final user = await widget.authService.currentUser();
     final token = await widget.authService.token();
     final ends = token == null
