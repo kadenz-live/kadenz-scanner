@@ -219,21 +219,21 @@ void main() {
     }
 
     for (final (name, size, scale, language, line) in const [
-      ('on a phone', Size(390, 844), 1.0, 'de', 'Dasselbe Ticket noch einmal'),
+      ('on a phone', Size(390, 844), 1.0, 'de', 'Dasselbe Ticket wie eben'),
       (
         'on a small phone with text at 200 %',
         Size(320, 568),
         2.0,
         'de',
-        'Dasselbe Ticket noch einmal',
+        'Dasselbe Ticket wie eben',
       ),
-      ('in English', Size(390, 844), 1.0, 'en', 'The same ticket again'),
+      ('in English', Size(390, 844), 1.0, 'en', 'Same ticket as before'),
       (
         'held sideways',
         Size(844, 390),
         1.0,
         'de',
-        'Dasselbe Ticket noch einmal',
+        'Dasselbe Ticket wie eben',
       ),
     ]) {
       testWidgets('is one quiet line $name', (tester) async {
@@ -278,7 +278,7 @@ void main() {
 
     testWidgets('on "already in" too, and not after a while', (tester) async {
       final door = await show(tester, exits: true, before: withChip);
-      final said = find.text('Dasselbe Ticket noch einmal');
+      final said = find.text('Dasselbe Ticket wie eben');
       await scan(tester, door);
       await tester.pump(const Duration(seconds: 9));
       await scan(tester, door);

@@ -125,7 +125,7 @@ An NFC chip can stand for a free or guest ticket for one evening, for example on
 a wristband. Held to the phone it gets the same answer as the code of the
 ticket, in and out, with and without a network. Camera and chip work side by
 side; the code and the chip of one ticket, read one after the other, count once,
-and the answer says "The same ticket again".
+and the answer says "Same ticket as before".
 
 - **Link**: after a yes, and when the ticket is in already, "Link chip" asks to hold the chip to the phone. This
   needs a network, and it can be undone. The ticket has to be there: its code

@@ -2090,7 +2090,7 @@ abstract class AppLocalizations {
   /// No description provided for @resultSameAgain.
   ///
   /// In de, this message translates to:
-  /// **'Dasselbe Ticket noch einmal'**
+  /// **'Dasselbe Ticket wie eben'**
   String get resultSameAgain;
 }
 

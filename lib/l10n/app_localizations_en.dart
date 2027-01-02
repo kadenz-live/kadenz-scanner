@@ -1239,5 +1239,5 @@ class AppLocalizationsEn extends AppLocalizations {
   String get chipNotShown => 'Scan the ticket and tap “Link chip”.';
 
   @override
-  String get resultSameAgain => 'The same ticket again';
+  String get resultSameAgain => 'Same ticket as before';
 }
